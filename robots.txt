@@ -1,0 +1,7 @@
+User-agent: *
+Disallow: /review.html
+Disallow: /test.html
+Disallow: /test_new.html
+Disallow: /auth/
+
+Sitemap: https://do.nulloongzi.com/sitemap.xml
