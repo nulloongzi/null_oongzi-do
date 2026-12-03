@@ -11,6 +11,7 @@
 //  · 인원이 모자라면 막지 않고 빈 자리를 (필요)로 표시
 //  · 6인제 5-1 / 6-2, 9인제 포메이션(속공 수)별 자리 이름
 //  · 확정 → 기록 · 지난 라운드
+//  · 날짜별 안치기 · 뽑아 둔 배치 저장 · 이름 바꾸기 · ☕ 첫 경기 쉬기
 'use strict';
 
 const { test, expect } = require('@playwright/test');
@@ -138,7 +139,7 @@ test('인원이 모자라면 막지 않고 빈 자리를 (필요)로 남긴다',
     expect(Math.abs(perSide[0] - perSide[1])).toBeLessThanOrEqual(2);
 });
 
-test('6인제 6-2: 코트에 세터가 둘, 하나는 라이트 자리', async ({ page }) => {
+test('6인제 6-2: 코트에 세터가 둘, 하나는 OP 자리', async ({ page }) => {
     await page.goto('/anchigi.html');
     await seedRoster(page, 12);
     await page.click('.tab[data-t="0"]');
@@ -148,7 +149,7 @@ test('6인제 6-2: 코트에 세터가 둘, 하나는 라이트 자리', async (
 
     const setters = page.locator('.side').first().locator('.pos.S');
     await expect(setters).toHaveCount(2);
-    await expect(page.locator('.side').first()).toContainText('세터 · 라이트');
+    await expect(page.locator('.side').first()).toContainText('S · OP');
 });
 
 test('9인제: 포메이션 셋 + 자리 이름이 코트에 나온다', async ({ page }) => {
@@ -199,20 +200,75 @@ test('확정: 기록에 쌓이고 지난 라운드로 넘어간다', async ({ pa
     expect(played.every((x) => Number(x) > 0)).toBe(true);
 });
 
-test('모임 보관: 기록만 새로 시작하고 명단은 남는다', async ({ page }) => {
+test('날짜별: 새 날짜는 명단·기록이 따로, 돌아가면 그대로', async ({ page }) => {
+    const errors = [];
+    collectPageErrors(page, errors);
+    await page.goto('/anchigi.html');
+    await seedRoster(page, 12);
+    await page.click('.tab[data-t="0"]');
+    await draw(page);
+    await page.locator('.action-bar #fix').click();
+    const firstDay = await page.locator('#daySel').inputValue();
+
+    // ＋ 새 날짜 — 명단은 비우고 시작
+    await page.click('#dayNew');
+    await page.click('#dfSave');
+    await expect(page.locator('#dfErr')).toBeVisible();          // 날짜를 안 고르면 막는다
+    await page.fill('#dfDate', '2026-12-27');
+    await page.fill('#dfTitle', '연말 픽업');
+    await page.click('#dfSave');
+    await expect(page.locator('#daySel option')).toHaveCount(2);
+    await expect(page.locator('#daySel option:checked')).toContainText('연말 픽업');
+    await expect(page.locator('#goRoster')).toBeVisible();        // 빈 명단 안내
+
+    // 원래 날짜로 — 명단 · 지난 라운드가 그대로
+    await page.selectOption('#daySel', firstDay);
+    await expect(page.locator('.past-round')).toHaveCount(1);
+    await expect(page.locator('#go')).toContainText('2R');
+
+    // 새로고침해도 연 날짜가 이어진다
+    await page.reload();
+    await expect(page.locator('#daySel')).toHaveValue(firstDay);
+    expect(errors, errors.map(String).join('\n')).toEqual([]);
+});
+
+test('뽑아 둔 배치는 새로고침해도 남는다', async ({ page }) => {
+    await page.goto('/anchigi.html');
+    await seedRoster(page, 12);
+    await page.click('.tab[data-t="0"]');
+    await draw(page);
+    const before = await page.locator('.game').first().innerText();
+    await page.reload();
+    await expect(page.locator('.action-bar')).toBeVisible();
+    expect(await page.locator('.game').first().innerText()).toBe(before);
+});
+
+test('이름 바꾸기 ✎: 지난 라운드 이름도 바뀐다', async ({ page }) => {
     await page.goto('/anchigi.html');
     await seedRoster(page, 12);
     await page.click('.tab[data-t="0"]');
     await draw(page);
     await page.locator('.action-bar #fix').click();
 
-    await page.click('.tab[data-t="2"]');
-    page.once('dialog', (d) => d.accept());
-    await page.click('#arch');
-
-    // 보관한 모임 줄(날짜 + 라운드 수). 해가 바뀌어도 깨지지 않게 형태로 본다.
-    await expect(page.locator('#p2')).toContainText(/\d{4}-\d{2}-\d{2}/);
-    await expect(page.locator('#p2 tbody tr')).toHaveCount(0); // 누적 기록은 비었다
     await page.click('.tab[data-t="1"]');
-    await expect(page.locator('.prow')).toHaveCount(12);       // 명단은 그대로
+    page.once('dialog', (d) => d.accept('누룽지'));
+    await page.locator('.prow').first().locator('[data-act="rename"]').click();
+    await expect(page.locator('.prow').first().locator('.nm')).toHaveText('누룽지');
+
+    await page.click('.tab[data-t="0"]');
+    await page.locator('.past-round > summary').click();
+    await expect(page.locator('.past-round')).toContainText('누룽지');
+    await expect(page.locator('.past-round')).not.toContainText(/선수1(?!\d)/);
+});
+
+test('☕ 첫 경기 쉬기: 첫 경기 대기에 ☕ 로 뜬다', async ({ page }) => {
+    await page.goto('/anchigi.html');
+    // 13명이면 A · B · C 가 6 · 6 · 1 — ☕ 한 명이 C 코어로 가 첫 경기(A vs B)를 쉰다
+    await seedRoster(page, 13);
+    const rest = page.locator('.prow').first().locator('[data-act="rest"]');
+    await rest.click();
+    await expect(rest).toHaveAttribute('aria-pressed', 'true');
+    await page.click('.tab[data-t="0"]');
+    await draw(page);
+    await expect(page.locator('.game .bench').first()).toContainText('☕ 선수1');
 });
