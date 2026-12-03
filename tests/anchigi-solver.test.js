@@ -461,3 +461,190 @@ describe('공정성', () => {
         assert.ok(gap <= 3, '출전 편차가 3경기를 넘지 않아야 한다 (실제 ' + gap + ')');
     });
 });
+
+/** 같은 저장소로 다시 연 것처럼 — 지금 sandbox 의 localStorage 를 새 sandbox 에 넣는다. */
+function reopen(old) {
+    const seed = {};
+    ['players', 'stat', 'round', 'past', 'days', 'day', 'sport'].forEach((n) => {
+        const k = 'anchigi.' + n + '.v1';
+        const v = old.localStorage.getItem(k);
+        if (v != null) seed[k] = v;
+    });
+    return makeSandbox(seed);
+}
+
+/** 명단 · 설정을 직접 꾸린다(draw 와 달리 구성 템플릿을 고를 수 있다). */
+function setup(box, people, { mode = 'free', prio = 'custom', allowed = ['mb2'] } = {}) {
+    box.sport = 'v6';
+    box.POS = box.POS_BY_SPORT.v6;
+    box.mode = mode;
+    box.prio = prio;
+    box.nGames = 3;
+    box.flexSlots = null;
+    box.tactic = '5-1';
+    box.allowed = allowed;
+    box.stat = {};
+    box.round = 1;
+    box.players = people.map((p) => box.normalizePlayer(p));
+    return box.players;
+}
+
+describe('☕ 첫 경기 쉬기', () => {
+    let realRandom;
+    beforeEach(() => { realRandom = Math.random; Math.random = seededRandom(20261203); });
+    afterEach(() => { Math.random = realRandom; });
+
+    test('자유 편성: 첫 경기 대기로 간다', () => {
+        const people = roster(14, V6_MAIN);
+        people[0].restFirst = true; people[1].restFirst = true;
+        const ps = setup(box, people);
+        const games = box.solveRound(ps, 3);
+        assert.ok(games);
+        const bench0 = games[0].bench.map((b) => b.id).sort();
+        assert.deepStrictEqual(bench0, [ps[0].id, ps[1].id].sort());
+        assertLineupSane(box, games);
+    });
+
+    test('A · B · C: C 코어로 가서 첫 경기(A vs B)를 쉰다', () => {
+        // P2(OH · MB)는 어느 코어에 가도 팀이 짜인다. (OP 가능자가 둘뿐인 P4 를 C 로 빼면
+        // A · B 중 한쪽에 OP 가 없어 코어가 안 나온다 — 그럴 땐 '되도록'이라 못 쉰다.)
+        const people = roster(14, V6_MAIN);
+        people[1].restFirst = true;
+        const ps = setup(box, people, { mode: 'abc' });
+        const games = box.solveRound(ps, 3);
+        assert.ok(games);
+        assert.ok(games[0].bench.some((b) => b.id === ps[1].id), '첫 경기 대기에 있어야 한다');
+        assert.ok(games[0].cores[2].some((x) => x.id === ps[1].id), 'C 코어여야 한다');
+    });
+
+    test('그 사람 없이는 자리가 비면 들어간다', () => {
+        const people = roster(12, V6_MAIN);
+        people[0].restFirst = true;
+        const ps = setup(box, people);
+        const games = box.solveRound(ps, 3);
+        assert.ok(games);
+        const on = games[0].teams[0].concat(games[0].teams[1]);
+        assert.strictEqual(on.filter((x) => x.empty).length, 0, '빈 자리가 없어야 한다');
+        assert.ok(on.some((x) => x.id === ps[0].id));
+    });
+
+    test('켠 사람만 저장본에 남는다', () => {
+        assert.strictEqual('restFirst' in box.normalizePlayer({ name: 'A', tier: {}, restFirst: false }), false);
+        assert.strictEqual(box.normalizePlayer({ name: 'B', tier: {}, restFirst: true }).restFirst, true);
+    });
+});
+
+describe('같이 뛴 사람 섞기', () => {
+    let realRandom;
+    beforeEach(() => { realRandom = Math.random; Math.random = seededRandom(20261203); });
+    afterEach(() => { Math.random = realRandom; });
+
+    test('늘 같이 뛴 무리끼리만 한 팀이 되지 않는다', () => {
+        const ps = setup(box, roster(12, null), { prio: 'variety' });
+        // P1~P6, P7~P12 가 각각 늘 같은 팀이었다고 친다
+        ps.forEach((p, i) => {
+            const s = box.st(p.id);
+            s.mates = {};
+            ps.forEach((q, j) => { if (i !== j && (i < 6) === (j < 6)) s.mates[q.id] = 20; });
+        });
+        const games = box.solveRound(ps, 3);
+        assert.ok(games);
+        const g1 = new Set(ps.slice(0, 6).map((p) => p.id));
+        games.forEach((g) => g.teams.forEach((t) => {
+            const same = t.filter((x) => g1.has(x.id)).length;
+            assert.ok(same >= 2 && same <= 4, '한 팀이 한 무리로만 차면 안 된다 (' + same + '/6)');
+        }));
+    });
+
+    test('라운드 안에서도 경기마다 같이 뛴 횟수가 쌓인다', () => {
+        const ps = setup(box, roster(12, null));
+        const sc = box.snapshot(ps);
+        const g = box.solveRound(ps, 1)[0];
+        box.applyGame(sc, g);
+        const a = g.teams[0][0].id, b = g.teams[0][1].id, c = g.teams[1][0].id;
+        assert.strictEqual(sc[a].mates[b], 1);
+        assert.strictEqual(sc[a].mates[c] || 0, 0);
+    });
+});
+
+describe('날짜별 안치기', () => {
+    test('처음 쓰면 오늘 날짜 하나로 시작한다', () => {
+        assert.strictEqual(box.days.length, 1);
+        assert.strictEqual(box.days[0].date, box.todayStr());
+    });
+
+    test('날짜 기능 전의 저장본은 날짜 미정 하나로 이어진다', () => {
+        const old = makeSandbox({
+            'anchigi.players.v1': JSON.stringify([{ id: 'p1', name: '옛 사람', tier: { S: 'main' }, here: true }]),
+            'anchigi.round.v1': '3',
+        });
+        assert.strictEqual(old.days.length, 1);
+        assert.strictEqual(old.days[0].date, '');
+        assert.strictEqual(old.players[0].name, '옛 사람');
+        assert.strictEqual(old.round, 3);
+    });
+
+    test('새 날짜는 명단 · 기록이 따로이고, 돌아가면 그대로다', () => {
+        box.players.push(box.normalizePlayer({ name: '가', tier: { S: 'main' }, here: false, leave: '15:00' }));
+        box.st(box.players[0].id).play = 4;
+        box.round = 2;
+        box.persist();
+        const firstId = box.dayId;
+
+        box.addDay('2026-12-27', '연말 픽업', true);
+        assert.strictEqual(box.days.length, 2);
+        assert.strictEqual(box.players.length, 1, '명단을 가져왔다');
+        assert.strictEqual(box.players[0].here, true, '참석은 그날 다시 정한다');
+        assert.strictEqual(box.players[0].leave, null);
+        assert.strictEqual(box.round, 1, '기록은 새로');
+        assert.deepStrictEqual(Object.keys(box.stat), []);
+
+        box.switchDay(firstId);
+        assert.strictEqual(box.round, 2);
+        assert.strictEqual(box.st(box.players[0].id).play, 4);
+        assert.strictEqual(box.players[0].here, false);
+    });
+
+    test('뽑아 둔 배치는 다시 열어도 남는다', () => {
+        const ps = setup(box, roster(12, V6_MAIN));
+        box.current = { round: 1, games: box.solveRound(ps, 3), sport: 'v6', mode: 'free' };
+        box.persist();
+        const again = reopen(box);
+        assert.ok(again.current, '배치가 남아 있어야 한다');
+        assert.strictEqual(again.current.games.length, 3);
+    });
+
+    test('마지막 날짜는 지울 수 없다', () => {
+        box.deleteDay();
+        assert.strictEqual(box.days.length, 1);
+    });
+});
+
+describe('이름 바꾸기', () => {
+    test('지난 라운드 · 뽑아 둔 배치의 이름도 같이 바뀐다', () => {
+        const ps = setup(box, roster(12, V6_MAIN));
+        const games = box.solveRound(ps, 3);
+        box.pastRounds = [{ round: 1, games: JSON.parse(JSON.stringify(games)), mode: 'free', sport: 'v6' }];
+        box.current = { round: 2, games: games, sport: 'v6', mode: 'free' };
+        const id = ps[0].id;
+        box.renamePlayer(id, '새 이름');
+        assert.strictEqual(box.players[0].name, '새 이름');
+        const names = (gs) => gs.flatMap((g) => g.teams.flat().concat(g.bench)).filter((x) => x.id === id).map((x) => x.n);
+        assert.ok(names(box.pastRounds[0].games).every((n) => n === '새 이름'));
+        assert.ok(names(box.current.games).every((n) => n === '새 이름'));
+        assert.ok(names(box.current.games).length > 0);
+    });
+});
+
+describe('☕ 와 A · B · C', () => {
+    test('C 로 빼면 코어가 안 나오는 사람이어도 A · B · C 를 포기하지 않는다', () => {
+        // OP 가능자가 P4 · P10 둘뿐(5-1 MB 2 구성) — P4 · P10 이 둘 다 ☕ 면 C 로 보낼 수 없다
+        const people = roster(14, V6_MAIN);
+        people[3].restFirst = true; people[9].restFirst = true;
+        const ps = setup(box, people, { mode: 'abc' });
+        const games = box.solveRound(ps, 3);
+        assert.ok(games);
+        assert.strictEqual(box.abcFellBack, false, '자유 편성으로 내려가면 안 된다');
+        assert.ok(games[0].cores, 'A · B · C 코어가 있어야 한다');
+    });
+});
