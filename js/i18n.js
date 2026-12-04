@@ -25,6 +25,7 @@
 
         // 지도 위 버튼 이름(aria-label·툴팁) — 이모지만 보이는 버튼. 앱 strings.dart 와 같은 키
         fab_lunchbox: { ko: '도시락', en: 'Lunchbox' },
+        fab_anchigi: { ko: '안치기', en: 'Lineup' },
         fab_profile: { ko: '프로필', en: 'Profile' },
         fab_register: { ko: '팀 등록하기', en: 'Register a team' },
         fab_pickup_create: { ko: '픽업 등록', en: 'Add a pickup game' },

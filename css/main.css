@@ -3329,8 +3329,14 @@
             bottom: calc(46vh + 14px);
         }
 
+        /* 안치기(🏐)는 왼쪽, 📍·📝 와 같은 높이 — 앱 _pkFabBottom 과 같은 줄 */
+        body.pickup-mode .fab-anchigi {
+            bottom: calc(46vh + 14px);
+        }
+
         /* 상세 모드(72vh)에선 FAB을 올려도 화면 상단에 걸리므로 숨긴다 — 목록으로 돌아오면 복귀 */
-        body.pickup-mode.pickup-detail .fab-group {
+        body.pickup-mode.pickup-detail .fab-group,
+        body.pickup-mode.pickup-detail .fab-anchigi {
             display: none;
         }
 

@@ -43,6 +43,8 @@
         // → 픽업 탭에선 숨기고, 지도 조작인 📍(내 위치)만 목록 위로 올린다(CSS).
         show($('fabLunchbox'), !isPickup);
         show($('fabProfile'), !isPickup);
+        // 안치기(🏐)는 픽업 탭에서만 — 앱 픽업 탭 왼쪽 FAB 과 같은 자리
+        show($('fabAnchigi'), isPickup);
         document.body.classList.toggle('pickup-mode', isPickup);
 
         // 픽업 리스트 패널
