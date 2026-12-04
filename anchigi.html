@@ -12,20 +12,26 @@
     :root {
       --white: #fff;
       --nurungji-yellow: #fac710;
-      --nurungji-brown: #8d6e63;
+      /* 값은 tokens/design-tokens.json 과 같다(누룽지 디자인 토큰) */
+      --nurungji-brown: #84675d;
       --nurungji-dark: #4e342e;
       --nurungji-bg: #fff8e1;
       --nurungji-light: #fffde7;
       --urgent-color: #ff7043;
       --shadow: 0 8px 32px rgba(93, 64, 55, .15);
       --shadow-sm: 0 4px 12px rgba(93, 64, 55, .12);
-      --line: rgba(141, 110, 99, .22);
+      --line: rgba(132, 103, 93, .22);
+      /* 자리 색 — 웹 · 앱 같은 한 벌(앱 lib/widgets/anchigi/anchigi_colors.dart).
+         토큰 색을 쓰되 흰 글자가 4.5:1 넘게: OP 는 주황(#ff7043, 2.7:1) 대신 urgent-ink,
+         Lib 는 픽업 청록(#13a89e, 3.0:1) 대신 한 단계 짙은 청록. S 는 노랑 바탕에 진갈 글자. */
       --pos-s: #fac710;
       --pos-s-fg: #4e342e;
-      --pos-op: #ff7043;
-      --pos-oh: #8d6e63;
+      --pos-s-ink: #8a6400;   /* 흰 바탕에 S 글자(테두리 칩) — 노랑 글자는 안 읽혀서 */
+      --pos-op: #bf360c;
+      --pos-oh: #84675d;
       --pos-mb: #4e342e;
-      --pos-li: #00897b;
+      --pos-li: #00796b;
+      --pos-ch: #5c6bc0;
     }
 
     * {
@@ -119,14 +125,25 @@
       line-height: 1.6;
     }
 
-    /* tabs */
-    .tabs {
+    /* 날짜 막대 + 탭 — 앱처럼 스크롤해도 늘 위에 붙어 있다(어떤 날의 안치기인지 안 잊게) */
+    .stickyhead {
       position: sticky;
       top: 0;
       z-index: 10;
+      margin: 0 -14px 14px;
+      padding: 10px 14px 8px;
+      background: rgba(255, 248, 225, .93);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+    /* 뽑은 뒤 결과로 내려갈 때 붙어 있는 머리에 안 가리게 */
+    #go { scroll-margin-top: 140px; }
+
+    /* tabs */
+    .tabs {
       display: flex;
       gap: 5px;
-      margin: 16px 0 14px;
+      margin: 8px 0 0;
       padding: 7px;
       background: rgba(255, 248, 225, .93);
       backdrop-filter: blur(10px);
@@ -155,7 +172,7 @@
     }
 
     .card {
-      background: var(--white);
+      background: var(--nurungji-light);
       border: 1px solid var(--line);
       border-radius: 18px;
       box-shadow: var(--shadow-sm);
@@ -293,7 +310,7 @@
 
     .ptoggle button[data-tier="sub"][data-p="S"],
     .ptoggle button[data-tier="want"][data-p="S"] {
-      color: #a67c00;
+      color: var(--pos-s-ink);
     }
 
     .ptoggle button[data-tier="sub"][data-p="OP"],
@@ -623,7 +640,7 @@
     }
 
     .pos.CH {
-      background: #5c6bc0;
+      background: var(--pos-ch);
     }
 
     .pos.BK {
@@ -1052,7 +1069,7 @@
     .past-round > *:not(summary), .fold-card > *:not(summary) { padding: 0 14px; }
     .past-round > *:last-child, .fold-card > *:last-child { padding-bottom: 12px; }
 
-    .fold-card { background: var(--white); border-color: var(--line); border-radius: 18px; }
+    .fold-card { background: var(--nurungji-light); border-color: var(--line); border-radius: 18px; }
     .fold-card > summary { border-radius: 18px; padding: 15px; font-size: 14.5px; }
     .fold-card[open] > summary { border-radius: 18px 18px 0 0; }
 
@@ -1121,7 +1138,6 @@
       display: flex;
       align-items: center;
       gap: 6px;
-      margin: 16px 0 0;
     }
     .daybar select {
       flex: 1;
@@ -1204,15 +1220,16 @@
         온 사람만 체크하고 <b>뽑기</b>를 누르세요.</div>
     </header>
 
+    <div class="stickyhead">
     <div class="daybar" id="dayBar"></div>
-    <div id="dayForm"></div>
-
     <div class="tabs" role="tablist">
       <button class="tab" type="button" aria-selected="true" data-t="0" data-i18n="tab_lineup">배치</button>
       <button class="tab" type="button" aria-selected="false" data-t="1" data-i18n="tab_roster">명단</button>
       <button class="tab" type="button" aria-selected="false" data-t="2" data-i18n="tab_record">기록</button>
       <button class="tab" type="button" aria-selected="false" data-t="3" data-i18n="tab_help">설명</button>
     </div>
+    </div>
+    <div id="dayForm"></div>
 
     <section id="p0"></section>
     <section id="p1" style="display:none"></section>
@@ -3670,8 +3687,13 @@
         [].forEach.call(tabs, function (x, j) { x.setAttribute('aria-selected', j === t ? 'true' : 'false'); });
         [0, 1, 2, 3].forEach(function (j) { document.getElementById('p' + j).style.display = j === t ? '' : 'none'; });
         renderActionBar();
-        var tabBar = document.querySelector('.tabs');
-        if (tabBar) tabBar.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        /* 머리(날짜 · 탭)가 위에 붙어 있으니, 새 탭 내용이 머리 바로 아래부터 보이게만 올린다 */
+        var head = document.querySelector('.stickyhead');
+        var panel = document.getElementById('p' + t);
+        if (head && panel) {
+          var gap = panel.getBoundingClientRect().top - head.getBoundingClientRect().bottom;
+          if (gap < 0) window.scrollBy({ top: gap - 4, behavior: 'smooth' });
+        }
       };
     });
 
