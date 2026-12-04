@@ -648,3 +648,93 @@ describe('☕ 와 A · B · C', () => {
         assert.ok(games[0].cores, 'A · B · C 코어가 있어야 한다');
     });
 });
+
+describe('신청 포지션 다 해보기', () => {
+    let realRandom;
+    beforeEach(() => { realRandom = Math.random; Math.random = seededRandom(20261227); });
+    afterEach(() => { Math.random = realRandom; });
+
+    // 21명 · 7인 팀(MB 2 + 리베로) — 세터만 · OP만 · 리베로만 하는 사람이 셋씩이라
+    // A · B · C 의 7인 코어마다 한 명씩 들어가 그 자리를 늘 차지하는 명단.
+    const TRYOUT = [
+        { OH: 'main', MB: 'sub' }, { OH: 'main', MB: 'sub' },
+        { MB: 'main', S: 'sub', OH: 'sub', Li: 'sub', OP: 'sub' },
+        { OH: 'main', MB: 'sub' }, { OH: 'main', MB: 'sub' },
+        { Li: 'main' }, { Li: 'main' }, { OH: 'main', MB: 'sub' },
+        { OP: 'main' }, { MB: 'main' }, { S: 'main', OH: 'sub' },
+        { OP: 'main', OH: 'sub' }, { S: 'main' }, { S: 'main' }, { S: 'main' },
+        { OP: 'main' }, { OP: 'sub', S: 'main', OH: 'sub', Li: 'sub' },
+        { OH: 'main', MB: 'sub' }, { MB: 'main' }, { OP: 'main' }, { Li: 'main' },
+    ];
+
+    function playRounds(box, n) {
+        const rounds = [];
+        for (let r = 0; r < n; r++) {
+            const games = box.solveRound(box.players.filter((p) => p.here), 3);
+            assert.ok(games, r + 1 + 'R 배치가 나와야 한다');
+            rounds.push(games);
+            box.current = { round: box.round, games: games, mode: box.mode, sport: 'v6' };
+            box.commit();
+        }
+        return rounds;
+    }
+    function untriedOf(box) {
+        const out = [];
+        box.players.forEach((p) => {
+            const s = box.stat[p.id];
+            Object.keys(p.tier).forEach((P) => { if (!(s && s.pos[P] > 0)) out.push(p.name + ':' + P); });
+        });
+        return out;
+    }
+
+    test('끄면 A · B · C 에서 세터 자리는 세터 전용만 선다(옵션이 필요한 이유)', () => {
+        setup(box, TRYOUT.map((t, i) => ({ name: 'P' + (i + 1), tier: t, here: true })), { mode: 'abc', allowed: ['mb2li'] });
+        box.flexSlots = 2;
+        playRounds(box, 3);
+        const left = untriedOf(box);
+        assert.ok(left.includes('P11:S'), 'S 주 · OH 가능인 P11 은 세터를 못 서 봐야 한다: ' + left);
+    });
+
+    test('켜면 A · B · C 4라운드 안에 모두 신청한 자리를 한 번씩 선다', () => {
+        setup(box, TRYOUT.map((t, i) => ({ name: 'P' + (i + 1), tier: t, here: true })), { mode: 'abc', allowed: ['mb2li'] });
+        box.flexSlots = 2;
+        box.tryAll = true;
+        const rounds = playRounds(box, 4);
+        assert.deepStrictEqual(untriedOf(box), []);
+        rounds.forEach((games) => assertLineupSane(box, games));
+    });
+
+    test('켜도 A · B · C 를 지키고, 쉬는 팀에서 데려온 사람은 안 서 본 자리에만 선다', () => {
+        setup(box, TRYOUT.map((t, i) => ({ name: 'P' + (i + 1), tier: t, here: true })), { mode: 'abc', allowed: ['mb2li'] });
+        box.flexSlots = 2;
+        box.tryAll = true;
+        for (let r = 0; r < 3; r++) {
+            const before = JSON.parse(JSON.stringify(box.stat));
+            const games = box.solveRound(box.players.filter((p) => p.here), 3);
+            assert.ok(games && games[0].cores, 'A · B · C 코어가 있어야 한다');
+            assert.strictEqual(box.abcFellBack, false);
+            const coreOf = {};
+            games[0].cores.forEach((c, i) => c.forEach((x) => { coreOf[x.id] = box.TEAM_NAME[i]; }));
+            const seen = {};
+            games.forEach((g) => {
+                g.teams.forEach((t, ti) => t.forEach((x) => {
+                    if (x.empty || coreOf[x.id] === g.names[ti]) return;
+                    const prev = (before[x.id] && before[x.id].pos[x.p]) || 0;
+                    assert.strictEqual(prev + (seen[x.id + x.p] || 0), 0, x.n + ' 은 ' + x.p + ' 를 이미 서 봤다');
+                    assert.ok(box.players.find((p) => p.id === x.id).tier[x.p], x.n + ' 의 신청 자리여야 한다');
+                }));
+                g.teams.forEach((t) => t.forEach((x) => { if (!x.empty) seen[x.id + x.p] = (seen[x.id + x.p] || 0) + 1; }));
+            });
+            box.current = { round: box.round, games: games, mode: 'abc', sport: 'v6' };
+            box.commit();
+        }
+    });
+
+    test('자유 편성에서도 4라운드 안에 모두 신청한 자리를 선다', () => {
+        setup(box, TRYOUT.map((t, i) => ({ name: 'P' + (i + 1), tier: t, here: true })), { mode: 'free', allowed: ['mb2li'] });
+        box.flexSlots = 2;
+        box.tryAll = true;
+        playRounds(box, 4);
+        assert.deepStrictEqual(untriedOf(box), []);
+    });
+});
