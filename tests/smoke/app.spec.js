@@ -126,6 +126,7 @@ test('픽업 탭: 로그인 전용 FAB 숨김 + 등록 FAB 스왑', async ({ pag
     await expect(page.locator('#fabProfile')).toBeVisible();
     await expect(page.locator('#fabClubRegister')).toBeVisible();
     await expect(page.locator('#fabPickupCreate')).toBeHidden();
+    await expect(page.locator('#fabAnchigi')).toBeHidden();
 
     await page.locator('#tabPickup').click();
 
@@ -134,6 +135,8 @@ test('픽업 탭: 로그인 전용 FAB 숨김 + 등록 FAB 스왑', async ({ pag
     await expect(page.locator('#fabProfile')).toBeHidden();
     await expect(page.locator('#fabClubRegister')).toBeHidden();
     await expect(page.locator('#fabPickupCreate')).toBeVisible();
+    // 안치기 입구(🏐)는 픽업 탭 왼쪽에 — 앱과 같다
+    await expect(page.locator('#fabAnchigi')).toBeVisible();
     // 지도 조작인 내 위치는 남고, 목록 패널이 뜬다
     await expect(page.locator('#pickupListPanel')).toBeVisible();
     await expect(page.locator('body')).toHaveClass(/pickup-mode/);
@@ -144,6 +147,7 @@ test('픽업 탭: 로그인 전용 FAB 숨김 + 등록 FAB 스왑', async ({ pag
     await expect(page.locator('#fabProfile')).toBeVisible();
     await expect(page.locator('#fabClubRegister')).toBeVisible();
     await expect(page.locator('#fabPickupCreate')).toBeHidden();
+    await expect(page.locator('#fabAnchigi')).toBeHidden();
     await expect(page.locator('body')).not.toHaveClass(/pickup-mode/);
 });
 

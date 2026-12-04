@@ -59,7 +59,7 @@ describe('디자인 규칙', () => {
 
     test('지도 위 버튼은 이름 있는 <button> (design-references U6)', () => {
         const html = read('index.html');
-        ['fabLunchbox', 'fabProfile', 'fabClubRegister', 'fabPickupCreate'].forEach((id) => {
+        ['fabLunchbox', 'fabProfile', 'fabAnchigi', 'fabClubRegister', 'fabPickupCreate'].forEach((id) => {
             const tag = (html.match(new RegExp('<[a-z]+[^>]*id="' + id + '"[^>]*>')) || [''])[0];
             assert.match(tag, /^<button type="button"/, id + ' 는 <button>');
             assert.match(tag, /data-i18n-aria="[a-z_]+"/, id + ' 에 이름(data-i18n-aria)');
