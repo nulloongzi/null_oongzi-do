@@ -78,6 +78,7 @@
 | 시트 잡는 띠 | 45 (손잡이 5 + 위아래 20) | `.sheet-handle-area` | `MapDetailPanel` |
 | 검색·필터 결과 0 | 탭 아래 떠 있는 알약: "조건에 맞는 팀이 없어요" + 옐로 '필터 지우기' | `#emptyResult` | `_emptyResult()` |
 | 급구 지도 라벨 | 흰 알약 + `urgent` 테두리·맥박 + `urgent-ink` 글자 · 🔥 | `.label.urgent` | `_labeledIcon(urgent:)` |
+| 인스타그램 링크 | 탭 줄 높이 오른쪽 끝, 유리 바탕 원 40(누르는 곳 44) · 글리프 다크 · 새 탭으로 `@null_oongzi_do`. **웹만** — 웹은 처음 오는 사람이 많은 문, 앱은 이미 설치한 사람이라 지도를 비워 둔다 | `#instaLink` `.insta-link` | — |
 | 지도 위 버튼 이름 | 이모지 버튼마다 KO/EN 이름 | `<button aria-label data-i18n-aria>` | `Semantics(label:)` |
 | 공유 메뉴 | **가운데 팝업**(시트 위에 시트를 겹치지 않는다) · 모서리 `radius-dialog` 20 | `.share-menu` | `share_menu.dart` `Dialog` |
 | 폰 뒤로가기 | 열린 창을 위에서부터 하나씩 닫는다 → 다 닫히면 기본 동작(웹: 이전 페이지 · 앱: 두 번 눌러 종료) | `js/back-nav.js` | `map_screen.dart` `PopScope` |
