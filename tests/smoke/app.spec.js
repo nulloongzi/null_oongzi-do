@@ -57,6 +57,18 @@ test('패리티 DOM: 핵심 UI 요소 존재', async ({ page }) => {
     await expect(page.locator('#filterBtnIcon')).toBeVisible();
 });
 
+test('첫 화면: 누룽지도 인스타그램 링크 (새 탭, 이름 있음, 탭 줄과 안 겹침)', async ({ page }) => {
+    await page.goto('/');
+    const insta = page.locator('#instaLink');
+    await expect(insta).toBeVisible();
+    await expect(insta).toHaveAttribute('href', 'https://www.instagram.com/null_oongzi_do/');
+    await expect(insta).toHaveAttribute('target', '_blank');
+    await expect(insta).toHaveAttribute('rel', /noopener/);
+    await expect(insta).toHaveAttribute('aria-label', /Instagram|인스타그램/);
+    const [tab, link] = await Promise.all([page.locator('.tab-bar').boundingBox(), insta.boundingBox()]);
+    expect(link.x).toBeGreaterThanOrEqual(tab.x + tab.width);
+});
+
 test('인터랙션: 필터 시트 열기', async ({ page }) => {
     await page.goto('/');
     await page.locator('#filterBtnIcon').click();

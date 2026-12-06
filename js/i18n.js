@@ -30,6 +30,7 @@
         fab_register: { ko: '팀 등록하기', en: 'Register a team' },
         fab_pickup_create: { ko: '픽업 등록', en: 'Add a pickup game' },
         fab_my_location: { ko: '내 위치', en: 'My location' },
+        insta_link: { ko: '누룽지도 인스타그램', en: 'Nulloongzi-do on Instagram' },
         sheet_close: { ko: '닫기', en: 'Close' }, // 시트 손잡이(화면 낭독기·키보드용 이름)
         geo_unavailable: { ko: '이 기기에선 위치를 쓸 수 없어요', en: "Location isn't available on this device." },
         pk_delete_error: { ko: '게임을 지우지 못했어요. 잠시 후 다시 해 주세요.', en: "Couldn't delete the game. Please try again in a moment." },
