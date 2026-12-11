@@ -1,0 +1,63 @@
+# Muse(폰·안경)로 남긴 이슈를 Claude가 받아 일하는 흐름.
+# 1) 저장소 주인이 이슈를 열면 → 계획 댓글만 단다(코드 안 건드림).
+# 2) 주인이 이슈·PR에 "@claude ..." 댓글을 달면 → claude/ 브랜치에서 고치고 초안 PR을 연다.
+# 머지는 사람이 PC에서 한다. 비밀값 CLAUDE_CODE_OAUTH_TOKEN 은 저장소 Settings → Secrets 에만 둔다.
+name: Claude (Muse 이슈)
+
+on:
+  issues:
+    types: [opened]
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+  id-token: write
+
+concurrency:
+  group: claude-${{ github.event.issue.number || github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    if: github.event_name == 'issues' && github.event.issue.user.login == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            저장소 ${{ github.repository }} 의 이슈 #${{ github.event.issue.number }} 는 주인이 말로(Muse) 남긴 아이디어·할 일이다.
+            코드는 고치지 말고, 이슈와 CLAUDE.md·관련 코드를 읽은 뒤 이슈에 한국어 댓글 하나만 단다:
+            1. 이렇게 이해했다(한두 줄) 2. 고칠 파일과 방법(짧게) 3. 바뀔 줄 수 어림 4. 애매해서 물을 것(없으면 생략)
+            마지막 줄: "진행하려면 이 이슈에 `@claude 진행` 이라고 댓글을 달아 주세요."
+            말로 받아 적은 글이라 오타·빠진 말이 있을 수 있다. 코드 작업이 아닌 메모·아이디어면 그렇다고 적고 계획만 정리한다.
+            댓글은 gh issue comment ${{ github.event.issue.number }} --body-file 로 단 뒤 gh issue edit ${{ github.event.issue.number }} --add-label muse 를 한다.
+          claude_args: |
+            --allowedTools "Read,Glob,Grep,Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh issue edit:*),Write(/tmp/**)"
+
+  work:
+    if: >-
+      (github.event_name == 'issue_comment' || github.event_name == 'pull_request_review_comment') &&
+      contains(github.event.comment.body, '@claude') &&
+      github.event.comment.user.login == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          claude_args: |
+            --allowedTools "Bash(gh pr create:*),Bash(gh pr view:*)"
+            --append-system-prompt "한국어로 답한다. 이슈에 이미 단 계획 댓글이 있으면 그대로 따른다. CLAUDE.md 규칙을 지킨다. 비밀값·배포·DB 변경은 하지 않고 PR 설명에 사람이 할 일로 적는다. 이슈에서 작업했으면 브랜치를 푸시한 뒤 gh pr create --draft 로 초안 PR을 열고(본문에 Closes #이슈번호) 링크를 댓글에 남긴다. main 에 직접 푸시하지 않는다."
