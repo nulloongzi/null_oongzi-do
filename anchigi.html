@@ -1256,6 +1256,13 @@
     /* 6인제는 한국어 화면에서도 공식 약어(S · OP · OH · MB · Lib)로 쓴다.
        '센터 · 라이트 · 레프트'는 동호회마다 가리키는 자리가 갈려 헷갈린다.
        9인제 역할(속공 · 차 · 백…)은 우리말 이름 말고는 통하는 약어가 없어 그대로 둔다. */
+    /* 일괄 추가에서 알아듣는 포지션 말 → 자리 키(9인제 · 6인제 둘 다 아는 것은 둘 다) */
+    var BULK_POS = {
+      '세터': ['S9', 'S'], 'S': ['S9', 'S'], '속공': ['QK'], '레프트': ['L9', 'OH'], '라이트': ['R9', 'OP'],
+      '차': ['CH'], '앞차': ['CH'], '빽차': ['CH'], '백': ['BK'], '수비': ['BK'],
+      'OH': ['OH'], 'OP': ['OP'], 'MB': ['MB'], '센터': ['MB'], 'LI': ['Li'], 'LIB': ['Li'], '리베로': ['Li']
+    };
+    function sportOfPos(P) { return POS_BY_SPORT.v9.indexOf(P) >= 0 ? 'v9' : 'v6'; }
     var POS_KO = {
       S: 'S', OP: 'OP', OH: 'OH', MB: 'MB', Li: 'Lib',
       S9: '세터', QK: '속공', L9: '레프트', R9: '라이트', CH: '차', BK: '백'
@@ -3559,14 +3566,26 @@
         var names = (ta.value || '').split(/[\n,·]+/).map(function (x) { return x.trim(); })
           .filter(function (x) { return x.length; });
         if (!names.length) return;
-        /* '남/홍길동/삼육대' 처럼 성별 · 소속을 같이 적어도 된다(순서 무관, 첫 글자가 이름) */
+        /* '남/홍길동/삼육대 세터 차' 처럼 성별 · 소속 · 포지션을 같이 적어도 된다.
+           '/' 와 띄어쓰기로 끊고, 성별 · 포지션 말이 아닌 첫 낱말이 이름, 둘째가 소속.
+           포지션은 처음 적은 것이 주, 나머지는 가능. */
         names.forEach(function (nm) {
-          var parts = nm.split('/').map(function (x) { return x.trim(); }).filter(function (x) { return x; });
+          var words = nm.split(/[\/\s]+/).filter(function (x) { return x; });
           var o = { tier: {}, here: true }, rest = [];
-          parts.forEach(function (x) {
-            if (/^(남|남자|m|M)$/.test(x)) o.g = 'm';
-            else if (/^(여|여자|f|F|w|W)$/.test(x)) o.g = 'f';
-            else rest.push(x);
+          words.forEach(function (x) {
+            if (/^(남|남자|m|M)$/.test(x)) { o.g = 'm'; return; }
+            if (/^(여|여자|f|F|w|W)$/.test(x)) { o.g = 'f'; return; }
+            var keys = BULK_POS[x] || BULK_POS[x.toUpperCase()];
+            if (keys) {
+              keys.forEach(function (P) {
+                if (o.tier[P]) return;
+                /* 종목마다 처음 나온 자리가 주 */
+                var first = !Object.keys(o.tier).some(function (Q) { return o.tier[Q] === 'main' && sportOfPos(Q) === sportOfPos(P); });
+                o.tier[P] = first ? 'main' : 'sub';
+              });
+              return;
+            }
+            rest.push(x);
           });
           o.name = rest[0] || nm;
           if (rest[1]) o.grp = rest[1];
