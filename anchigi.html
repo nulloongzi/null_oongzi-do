@@ -2607,6 +2607,8 @@
         var pi = byFlex[i], key = {};
         order.forEach(function (c) {
           key[c] = mateWith(pi, cores[c]) - (szs[c] - cores[c].length) * 0.75 + Math.random() * 2.0;
+          /* 성별을 정해 둔 사람은 세 코어에 고르게 — 같은 성별이 적은 코어부터 */
+          if (pi.g) key[c] += cores[c].filter(function (q) { return q.g === pi.g; }).length * 10;
         });
         order.sort(function (a, b) { return key[a] - key[b]; });
         if (!order.length) return null;

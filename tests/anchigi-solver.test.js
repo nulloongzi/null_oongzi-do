@@ -824,3 +824,21 @@ describe('경기 종류(남자겜 · 여자겜)와 소속 묶기', () => {
         assert.strictEqual(p.grp, undefined);
     });
 });
+
+describe('A · B · C 코어 성별 고르게', () => {
+    test('남 19 · 여 8 이면 세 코어에 남 6~7 · 여 2~3', () => {
+        const people = [];
+        for (let i = 0; i < 19; i++) people.push({ name: 'M' + i, g: 'm', tier: {}, here: true });
+        for (let i = 0; i < 8; i++) people.push({ name: 'W' + i, g: 'f', tier: {}, here: true });
+        for (let r = 0; r < 5; r++) {
+            const games = draw(box, people, { sport: 'v9', mode: 'abc' });
+            assert.ok(games && games[0].cores);
+            const byId = {};
+            box.players.forEach((p) => { byId[p.id] = p; });
+            games[0].cores.forEach((c) => {
+                const m = c.filter((x) => byId[x.id].g === 'm').length;
+                assert.ok(m === 6 || m === 7, '남 ' + m);
+            });
+        }
+    });
+});
