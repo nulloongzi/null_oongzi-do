@@ -738,3 +738,89 @@ describe('신청 포지션 다 해보기', () => {
         assert.deepStrictEqual(untriedOf(box), []);
     });
 });
+
+describe('경기 종류(남자겜 · 여자겜)와 소속 묶기', () => {
+    /* 12/19 픽업 같은 명단: 남 15(그중 한 소속 9) · 여 7(그중 같은 소속 2) */
+    const V9 = [
+        { S9: 'main', BK: 'sub' }, { QK: 'main', CH: 'sub' }, { L9: 'main', BK: 'sub' },
+        { CH: 'main', R9: 'sub' }, { BK: 'main', L9: 'sub' }, { R9: 'main', CH: 'sub' },
+        { BK: 'main', CH: 'sub' }, { CH: 'main', BK: 'sub' }, { BK: 'main', QK: 'sub' },
+    ];
+    function day() {
+        const out = [];
+        for (let i = 0; i < 15; i++) {
+            out.push({ name: 'M' + (i + 1), g: 'm', grp: i < 9 ? '삼육대' : '', tier: Object.assign({}, V9[i % 9]), here: true });
+        }
+        for (let i = 0; i < 7; i++) {
+            out.push({ name: 'W' + (i + 1), g: 'f', grp: i < 2 ? '삼육대' : '', tier: Object.assign({}, V9[(i + 3) % 9]), here: true });
+        }
+        return out;
+    }
+    function count(box, team, fn) {
+        const byId = {};
+        box.players.forEach((p) => { byId[p.id] = p; });
+        return team.filter((x) => !x.empty && fn(byId[x.id])).length;
+    }
+
+    test('남자겜은 남자 전원 출전, 양 팀 남자 수 차이 1 이하', () => {
+        box.gameKinds = ['m', 'm', 'm'];
+        box.grpBind = '';
+        for (let r = 0; r < 5; r++) {
+            const games = draw(box, day(), { sport: 'v9' });
+            assert.ok(games);
+            games.forEach((g) => {
+                const m = g.teams.map((t) => count(box, t, (p) => p.g === 'm'));
+                assert.strictEqual(m[0] + m[1], 15);
+                assert.ok(Math.abs(m[0] - m[1]) <= 1, '남자 ' + m.join(':'));
+                assert.ok(!g.relaxed);
+                assert.strictEqual(g.kind, 'm');
+            });
+        }
+    });
+
+    test('여자겜은 여자 전원 출전, 양 팀 여자 수 차이 1 이하', () => {
+        box.gameKinds = ['f', 'f', 'f'];
+        box.grpBind = '';
+        for (let r = 0; r < 5; r++) {
+            const games = draw(box, day(), { sport: 'v9' });
+            assert.ok(games);
+            games.forEach((g) => {
+                const f = g.teams.map((t) => count(box, t, (p) => p.g === 'f'));
+                assert.strictEqual(f[0] + f[1], 7);
+                assert.ok(Math.abs(f[0] - f[1]) <= 1, '여자 ' + f.join(':'));
+                assert.strictEqual(g.bench.length, 4);
+                assert.ok(!g.relaxed);
+            });
+        }
+    });
+
+    test('남자겜 + 소속 묶기: 같은 소속 남자는 한 팀, 남자는 전원 출전', () => {
+        box.gameKinds = ['m', 'f', 'm'];
+        box.grpBind = 'm';
+        for (let r = 0; r < 5; r++) {
+            const games = draw(box, day(), { sport: 'v9' });
+            assert.ok(games);
+            games.forEach((g) => {
+                if (g.kind === 'm') {
+                    // 남자겜에서는 남자 소속원만 묶는다(여자 소속원은 상대 팀 빈자리를 채울 수 있다)
+                    const s = g.teams.map((t) => count(box, t, (p) => p.grp === '삼육대' && p.g === 'm'));
+                    assert.ok(s[0] === 0 || s[1] === 0, '소속이 두 팀에 갈렸다 ' + s.join(':'));
+                    assert.ok(s[0] === 9 || s[1] === 9);
+                    const m = g.teams.map((t) => count(box, t, (p) => p.g === 'm'));
+                    assert.strictEqual(m[0] + m[1], 15);
+                    assert.ok(!g.relaxed);
+                } else {
+                    const f = g.teams.map((t) => count(box, t, (p) => p.g === 'f'));
+                    assert.strictEqual(f[0] + f[1], 7);
+                    assert.ok(Math.abs(f[0] - f[1]) <= 1);
+                }
+            });
+        }
+    });
+
+    test('일괄 추가에 성별 · 소속을 같이 적을 수 있다', () => {
+        const p = box.normalizePlayer({ name: 'x', g: 'x', grp: '  ', tier: {} });
+        assert.strictEqual(p.g, undefined);
+        assert.strictEqual(p.grp, undefined);
+    });
+});
