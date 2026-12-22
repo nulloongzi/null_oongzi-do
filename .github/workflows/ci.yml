@@ -70,6 +70,7 @@ jobs:
   smoke:
     name: Headless smoke (Playwright)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: lint-and-unit
     steps:
       - uses: actions/checkout@v4
