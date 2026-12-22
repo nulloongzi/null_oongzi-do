@@ -42,16 +42,16 @@
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-storage-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-functions-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-analytics-compat.js"></script>
-    <script src="js/firebase-init.js?v=66"></script>
-    <script src="js/dom-utils.js?v=66"></script>
-    <script src="js/urgent.js?v=66"></script>
-    <script src="js/this-week.js?v=66"></script>
-    <script src="js/back-nav.js?v=66"></script>
-    <script src="js/toast.js?v=66"></script>
-    <script src="js/field-error.js?v=66"></script>
-    <script src="js/dialog.js?v=66"></script>
+    <script src="js/firebase-init.js?v=67"></script>
+    <script src="js/dom-utils.js?v=67"></script>
+    <script src="js/urgent.js?v=67"></script>
+    <script src="js/this-week.js?v=67"></script>
+    <script src="js/back-nav.js?v=67"></script>
+    <script src="js/toast.js?v=67"></script>
+    <script src="js/field-error.js?v=67"></script>
+    <script src="js/dialog.js?v=67"></script>
     <!-- 소셜 로그인 진행 오버레이 — 첫 페인트 전에 상태를 잡아야 해서 head에서 로드 -->
-    <script src="js/auth-loading.js?v=66"></script>
+    <script src="js/auth-loading.js?v=67"></script>
 
 
     <!-- QR 코드 (인스타 스토리 카드의 ?spot= 딥링크) — 폰트와 동일 CDN(jsDelivr) 핀.
@@ -77,52 +77,73 @@
 
     <div id="map"></div>
 
-    <div class="search-container">
-        <div class="search-icon-box">🔎</div>
-        <input type="text" id="topSearchInput" class="main-search-input" placeholder="팀명, 지역으로 검색..." data-i18n-placeholder="search_ph" onkeyup="onSearchInput()">
-        <div class="separator"></div>
-        <div class="lang-toggle" id="langToggle" onclick="toggleLang()" title="한국어 / English"><span id="langToggleLabel">EN</span></div>
-        <div class="separator"></div>
-        <div id="filterBtnIcon" class="filter-btn-icon" onclick="openFilterSheet()">⚙️<div id="filterBadge" class="filter-badge"></div></div>
-    </div>
+    <!-- 지도 위쪽 한 줄: 고객센터 · 사용설명서 · 탭 · 자리 · 검색. 누르면 아이콘에서 창이 펴진다 (js/top-bar.js) -->
+    <div id="topBar" class="top-bar">
+        <div id="topBarVeil" class="tb-veil" hidden></div>
+        <svg id="topBarInk" class="tb-ink" aria-hidden="true" focusable="false"></svg>
+        <button type="button" id="tbHelp" class="tb-icon" aria-label="고객센터" data-i18n-aria="sp_title" aria-expanded="false" aria-controls="helpPanel">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5.5h16A1.5 1.5 0 0 1 21.5 7v8.5A1.5 1.5 0 0 1 20 17h-8l-4.5 3.8V17H4a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 4 5.5ZM8 11.2h.01M12 11.2h.01M16 11.2h.01"/></svg>
+        </button>
+        <button type="button" id="tbGuide" class="tb-icon" aria-label="누룽지도 사용법" data-i18n-aria="gd_title" aria-expanded="false" aria-controls="guidePanel">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 6.5C10 4.8 6.5 4.3 3 5v13.5c3.5-.7 7-.2 9 1.5 2-1.7 5.5-2.2 9-1.5V5c-3.5-.7-7-.2-9 1.5ZM12 6.5V20"/></svg>
+        </button>
+        <div class="tab-bar" role="tablist">
+            <button type="button" id="tabClubs" class="tab-btn active" role="tab" aria-selected="true" onclick="switchTab('clubs')" data-i18n="tab_clubs">동호회</button>
+            <button type="button" id="tabPickup" class="tab-btn" role="tab" aria-selected="false" onclick="switchTab('pickup')" data-i18n="tab_pickup">픽업</button>
+        </div>
+        <button type="button" id="tbRoom" class="tb-icon" aria-label="이번 주 자리 있는 곳" data-i18n-aria="tb_room" aria-expanded="false" aria-controls="thisWeekOverlay">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 10v4h3.5L17 19V5l-9.5 5ZM8 14.5l1.2 5h2.6l-1-4M20 9.5a4 4 0 0 1 0 5"/></svg><span id="twBadge" class="tb-badge" hidden></span>
+        </button>
+        <button type="button" id="tbSearch" class="tb-icon" aria-label="검색과 필터" data-i18n-aria="tb_search" aria-expanded="false" aria-controls="searchPanel">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5l5 5"/></svg><span id="searchDot" class="tb-dot" hidden></span>
+        </button>
 
-    <div class="tab-bar" role="tablist">
-        <button type="button" id="tabClubs" class="tab-btn active" role="tab" aria-selected="true" onclick="switchTab('clubs')" data-i18n="tab_clubs">동호회</button>
-        <button type="button" id="tabPickup" class="tab-btn" role="tab" aria-selected="false" onclick="switchTab('pickup')" data-i18n="tab_pickup">픽업</button>
-    </div>
+        <!-- 자리 띠: 갈 곳이 있으면 처음부터 켜져 있다. 다가오는 운동 한 줄(4초마다), 누르면 전체 목록 (js/this-week-ui.js) -->
+        <button type="button" id="thisWeekStrip" class="this-week-strip">
+            <span class="tw-strip-roll" aria-live="off"><span id="twStripRoll"></span></span>
+            <span class="tw-strip-chev" aria-hidden="true">›</span>
+        </button>
 
-    <!-- 누룽지도 인스타그램(@null_oongzi_do): 첫 화면에서 바로 보이게 탭 줄 오른쪽 끝. 페이지를 떠나는 링크라 <a>(새 탭) -->
-    <a id="instaLink" class="insta-link" href="https://www.instagram.com/null_oongzi_do/" target="_blank" rel="noopener" aria-label="누룽지도 인스타그램" data-i18n-aria="insta_link" onclick="window.track && window.track('insta_click', { from: 'home' })">
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="5.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.3" cy="6.7" r="1.25" fill="currentColor"/></svg>
-    </a>
+        <!-- 🍚 여기 자리 있어요? 전체: 종류 칩 · 날짜 칩 · 날짜별 줄 -->
+        <section id="thisWeekOverlay" class="tb-panel tw-sheet" aria-labelledby="twTitle">
+            <h3 id="twTitle" data-i18n="tw_title">여기 자리 있어요?</h3>
+            <p class="tb-sub" data-i18n="tw_sub">이번 주에 가서 뛸 수 있는 곳</p>
+            <div id="twKindChips" class="tw-chips"></div>
+            <div id="twDayChips" class="tw-chips tw-days"></div>
+            <div id="twBody" class="tw-body"></div>
+        </section>
+
+        <section id="helpPanel" class="tb-panel" aria-labelledby="helpTitle">
+            <h3 id="helpTitle" data-i18n="sp_title">고객센터</h3>
+            <p class="tb-sub" data-i18n="sp_intro">보낸 문의와 신고, 누룽지도의 답글을 볼 수 있어요.</p>
+            <p id="helpMsg" class="hp-msg" role="status" hidden></p>
+            <ul id="helpList" class="hp-list"></ul>
+            <button type="button" id="helpInquiry" class="tb-main" data-i18n="iq_open">문의하기</button>
+            <a id="supportLink" class="tb-link" href="support.html" data-i18n="sp_full">전체 화면으로 보기</a>
+        </section>
+
+        <!-- 사용설명서: 인스타 '사용법' 릴스 표지를 전자책 서재처럼 (js/top-panels.js) -->
+        <section id="guidePanel" class="tb-panel" aria-labelledby="guideTitle">
+            <h3 id="guideTitle" data-i18n="gd_title">누룽지도 사용법</h3>
+            <p class="tb-sub" data-i18n="gd_sub">표지를 누르면 짧은 영상으로 알려 줘요</p>
+            <div id="guideShelves"></div>
+            <a id="instaLink" class="tb-link" href="https://www.instagram.com/null_oongzi_do/" target="_blank" rel="noopener" onclick="window.track && window.track('insta_click', { from: 'guide' })"><span data-i18n="gd_insta">인스타그램</span> @null_oongzi_do</a>
+        </section>
+
+        <section id="searchPanel" class="tb-panel" aria-label="검색과 필터" data-i18n-aria="tb_search">
+            <input type="search" id="topSearchInput" class="main-search-input" placeholder="팀명, 지역으로 검색..." data-i18n-placeholder="search_ph" autocomplete="off" enterkeyhint="search" oninput="onSearchInput()">
+            <div class="tb-row">
+                <button type="button" id="filterBtnIcon" class="filter-btn" onclick="openFilterSheet()"><span data-i18n="tb_filter">지역·요일·대상 고르기</span><span id="filterBadge" class="filter-badge"></span></button>
+                <button type="button" id="langToggle" class="lang-toggle" onclick="toggleLang()" aria-label="언어 바꾸기 / Change language"><span id="langToggleLabel">EN</span></button>
+            </div>
+        </section>
+    </div>
 
     <!-- 검색·필터 결과가 0일 때만: 지도가 텅 빈 이유 + 다음 할 일 하나 (design-references U13) -->
     <div id="emptyResult" class="empty-result" role="status" hidden>
         <span class="empty-mark" aria-hidden="true"></span>
         <span data-i18n="empty_result">조건에 맞는 팀이 없어요</span>
         <button type="button" class="empty-result-reset" onclick="resetFilters()" data-i18n="empty_result_reset">필터 지우기</button>
-    </div>
-
-    <!-- 🍚 여기 자리 있어요?띠 — 예전 급구 티커 자리. 동호회·픽업 탭 모두, 갈 곳이 있을 때만 (js/this-week-ui.js) -->
-    <button type="button" id="thisWeekStrip" class="this-week-strip" onclick="openThisWeek()" hidden>
-        <span class="tw-strip-head"><span id="twStripTitle"></span><span class="tw-strip-chev" aria-hidden="true">›</span></span>
-        <span class="tw-strip-roll" aria-live="off"><span id="twStripRoll"></span></span>
-    </button>
-
-    <!-- 🍚 여기 자리 있어요? 시트: 종류 칩 · 날짜 칩 · 날짜별 줄 -->
-    <div id="thisWeekOverlay" class="tw-overlay" hidden>
-        <div class="tw-sheet" role="dialog" aria-modal="true" aria-labelledby="twTitle">
-            <div class="tw-head">
-                <div class="tw-head-text">
-                    <h3 id="twTitle" data-i18n="tw_title">여기 자리 있어요?</h3>
-                    <p class="tw-sub" data-i18n="tw_sub">이번 주에 가서 뛸 수 있는 곳</p>
-                </div>
-                <button type="button" class="tw-close" onclick="closeThisWeek()" aria-label="닫기" data-i18n-aria="dlg_close">&times;</button>
-            </div>
-            <div id="twKindChips" class="tw-chips"></div>
-            <div id="twDayChips" class="tw-chips tw-days"></div>
-            <div id="twBody" class="tw-body"></div>
-        </div>
     </div>
 
     <!-- 지도 위 버튼: 이모지만 보이므로 aria-label 로 이름을 준다(data-i18n-aria → KO/EN). 앱 _fab 의 Semantics(label) 와 같은 키 -->
@@ -623,34 +644,36 @@
     <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js"></script>
 
     <!-- App modules (순서 중요) -->
-    <script src="js/i18n.js?v=66"></script>
-    <script src="js/data.js?v=66"></script>
-    <script src="js/pickup-filter.js?v=66"></script>
-    <script src="js/pickup-data.js?v=66"></script>
-    <script src="js/profile.js?v=66"></script>
-    <script src="js/friends.js?v=66"></script>
-    <script src="js/friends-share.js?v=66"></script>
-    <script src="js/inbox-card.js?v=66"></script>
-    <script src="js/auth.js?v=66"></script>
-    <script src="js/social-auth.js?v=66"></script>
-    <script src="js/lunchbox.js?v=66"></script>
-    <script src="js/share.js?v=66"></script>
-    <script src="js/my-card.js?v=66"></script>
-    <script src="js/insta-embed.js?v=66"></script>
-    <script src="js/map-core.js?v=66"></script>
-    <script src="js/support-receipts.js?v=66"></script>
-    <script src="js/support-push.js?v=66"></script>
-    <script src="js/data-trust.js?v=66"></script>
-    <script src="js/club-detail.js?v=66"></script>
-    <script src="js/filters.js?v=66"></script>
-    <script src="js/registration.js?v=66"></script>
-    <script src="js/verification.js?v=66"></script>
-    <script src="js/pickup-ui.js?v=66"></script>
-    <script src="js/tabs.js?v=66"></script>
-    <script src="js/pickup-host.js?v=66"></script>
-    <script src="js/pickup-detail.js?v=66"></script>
-    <script src="js/this-week-ui.js?v=66"></script>
-    <script src="js/app.js?v=66"></script>
-    <script src="js/app-banner.js?v=66"></script>
+    <script src="js/i18n.js?v=67"></script>
+    <script src="js/data.js?v=67"></script>
+    <script src="js/pickup-filter.js?v=67"></script>
+    <script src="js/pickup-data.js?v=67"></script>
+    <script src="js/profile.js?v=67"></script>
+    <script src="js/friends.js?v=67"></script>
+    <script src="js/friends-share.js?v=67"></script>
+    <script src="js/inbox-card.js?v=67"></script>
+    <script src="js/auth.js?v=67"></script>
+    <script src="js/social-auth.js?v=67"></script>
+    <script src="js/lunchbox.js?v=67"></script>
+    <script src="js/share.js?v=67"></script>
+    <script src="js/my-card.js?v=67"></script>
+    <script src="js/insta-embed.js?v=67"></script>
+    <script src="js/map-core.js?v=67"></script>
+    <script src="js/support-receipts.js?v=67"></script>
+    <script src="js/support-push.js?v=67"></script>
+    <script src="js/data-trust.js?v=67"></script>
+    <script src="js/club-detail.js?v=67"></script>
+    <script src="js/filters.js?v=67"></script>
+    <script src="js/registration.js?v=67"></script>
+    <script src="js/verification.js?v=67"></script>
+    <script src="js/pickup-ui.js?v=67"></script>
+    <script src="js/tabs.js?v=67"></script>
+    <script src="js/pickup-host.js?v=67"></script>
+    <script src="js/pickup-detail.js?v=67"></script>
+    <script src="js/top-bar.js?v=67"></script>
+    <script src="js/top-panels.js?v=67"></script>
+    <script src="js/this-week-ui.js?v=67"></script>
+    <script src="js/app.js?v=67"></script>
+    <script src="js/app-banner.js?v=67"></script>
 </body>
 </html>

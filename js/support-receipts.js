@@ -65,9 +65,15 @@
             title: window.t('sp_new_reply'), message: window.t('sp_new_reply_body'),
             confirm: window.t('sp_new_reply_open'), cancel: window.t('sp_new_reply_close')
         }).then(function (open) {
-            if (open) location.href = 'support.html' + (fresh.length === 1 ? '#t-' + fresh[0].id : '');
+            if (open) window.backNav.leave('support.html' + (fresh.length === 1 ? '#t-' + fresh[0].id : ''));
             else fetchMine(true).catch(function (e) { console.warn('답글 확인 표시 실패:', e && e.message); });
         });
+    }
+
+    // 보낸 글이 있을 수 있나: 로그인했거나, 로그인 없이 보낸 접수증이 있거나
+    function mayHave() {
+        var user = window.firebaseAuth && window.firebaseAuth.currentUser;
+        return (!!user && !user.isAnonymous) || read().some(function (r) { return r.uid; });
     }
 
     function find(id) { return read().filter(function (r) { return r.id === id; })[0]; }
@@ -79,7 +85,7 @@
         write(read().map(function (r) { if (r.id === id) r.push = true; return r; }));
     }
 
-    window.supportReceipts = { add: add, fetchMine: fetchMine, uidOf: uidOf, hasPush: hasPush, markPush: markPush };
+    window.supportReceipts = { add: add, fetchMine: fetchMine, mayHave: mayHave, uidOf: uidOf, hasPush: hasPush, markPush: markPush };
 
     // 고객센터에서는 목록을 바로 부르므로 여기서 확인하지 않는다.
     if (document.getElementById('supportList') || !window.firebaseAuth) return;

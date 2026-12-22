@@ -53,6 +53,7 @@
         // 검색 placeholder를 모드에 맞게 (data-i18n-placeholder를 런타임으로 덮어씀)
         var si = $('topSearchInput');
         if (si) si.setAttribute('placeholder', window.t(isPickup ? 'pk_search_ph' : 'search_ph'));
+        if (window.updateSearchDot) window.updateSearchDot();
     }
 
     window.switchTab = function (tab) {
@@ -85,6 +86,7 @@
     window.onSearchInput = function () {
         if (window.currentTab === 'pickup') {
             if (window.renderPickupList) window.renderPickupList();
+            window.updateSearchDot();
         } else {
             if (window.applyFilters) window.applyFilters();
         }

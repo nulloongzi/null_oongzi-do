@@ -14,7 +14,9 @@ const executablePath =
 // 카카오 스크립트는 일부러 끊는다. CI 에서 index.html 의 load 가 끝나지 않아 지도 테스트가
 // 전부 60초씩 기다린 일이 있었고(2026-12, 한 번에 약 1시간) 러너에 따라 멈추는 카카오 응답으로 추정한다. 스모크는
 // 카카오맵 없이도 화면이 도는지를 보므로 실제 SDK 가 필요 없다.
-const NO_KAKAO = ['--host-resolver-rules=MAP dapi.kakao.com ~NOTFOUND, MAP t1.kakaocdn.net ~NOTFOUND'];
+// Firestore 도 끊는다. 실제 팀이 늦게 도착하면 테스트가 넣은 팀을 덮어써서 띠·목록 검사가 흔들렸다(2026-12).
+const OFFLINE_HOSTS = ['dapi.kakao.com', 't1.kakaocdn.net', 'firestore.googleapis.com'];
+const NO_LIVE = ['--host-resolver-rules=' + OFFLINE_HOSTS.map((h) => `MAP ${h} ~NOTFOUND`).join(', ')];
 
 module.exports = defineConfig({
   testDir: 'tests/smoke',
@@ -25,7 +27,7 @@ module.exports = defineConfig({
   use: {
     baseURL: 'http://localhost:4173',
     headless: true,
-    launchOptions: Object.assign({ args: NO_KAKAO }, executablePath ? { executablePath } : {}),
+    launchOptions: Object.assign({ args: NO_LIVE }, executablePath ? { executablePath } : {}),
   },
   webServer: {
     command: 'node tests/smoke/serve.js 4173',

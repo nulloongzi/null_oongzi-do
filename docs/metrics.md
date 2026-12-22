@@ -51,6 +51,7 @@
 |---|---|---|---|
 | `filter_apply` | 동호회 필터 시트 '적용하기' | `scope:'club'`, `region`·`day`·`target`(쉼표 연결), `six`(1/0), `has_keyword`(1/0) | `filters.js` / `map_screen.dart` `_openFilter` |
 | `filter_apply` | 픽업 지역·레벨·English OK 변경 | `scope:'pickup'`, `region`, `level`, `english`(1/0) | `pickup-ui.js` / `map_screen.dart` `_trackPickupFilter` |
+| `guide_open` | 지도 위쪽 사용설명서에서 표지를 눌러 릴스로 감 | `no`(1~16) | `top-panels.js` |
 | `lang_switch` | KO↔EN 수동 전환 | `to` | `i18n.js` `toggleLang` / `i18n.dart` `toggleLang` |
 | 사용자 속성 `ui_lang` | 시작 시 + 전환 시 | `ko` \| `en` | `i18n.js` / `main.dart`·`i18n.dart` |
 | `sign_up` | **소셜 첫 로그인도** (`isNewUser`) | `method` | `auth.js`·`social-auth.js` / `login_screen.dart` |

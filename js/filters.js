@@ -64,6 +64,7 @@ window.applyFilters = function () {
         if (filterCount > 0) badge.classList.add('active');
         else badge.classList.remove('active');
     }
+    window.updateSearchDot();
 
     window.clusterer.clear();
     var visibleNormalMarkers = [];
