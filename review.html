@@ -8,7 +8,8 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css">
 <title>신청 심사 · 누룽지도</title>
 <!--
-  운영자 전용 — 카카오톡 알림(인증 신청 · 관리자 신청)의 ✅승인 / ❌거절 버튼이 여는 확인 페이지.
+  운영자 전용 — 알림(텔레그램 · 카카오톡)과 처리함(inbox.html)이 여는 한 건 처리 화면.
+  인증 신청 · 관리자 신청 · 소유권 클레임은 승인/거절, 신고 · 문의는 어떻게 처리했는지 고른다.
   링크에 실린 서명(k, id, t)을 들고 서버 reviewRequest 를 부른다. 링크를 연다고 바로
   처리되지 않는다 — 여기서 한 번 더 눌러야 한다. 처리는 챗봇 '인증관리' · '관리자관리'와 같은
   함수가 한다(functions/index.js). Firebase 를 싣지 않는 단독 페이지다.
@@ -39,6 +40,10 @@
   .chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
   .chip{background:#fff;min-height:40px;padding:6px 14px;border-radius:999px;border:1px solid #D7CCC8}
   .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);font-weight:800}
+  .detail{white-space:pre-line;overflow-wrap:anywhere;margin:12px 0 0}
+  .mail{display:block;text-align:center;text-decoration:none;color:inherit;background:var(--accent);border-radius:12px;
+    font-weight:800;padding:12px 14px;margin:12px 0 0;overflow-wrap:anywhere}
+  .meta a{color:inherit}
   .note{font-size:13px;color:var(--sub);margin:8px 0 0}
   .result{font-size:16px;font-weight:700;white-space:pre-line}
   .focus{outline:3px solid var(--accent);outline-offset:2px}
@@ -48,7 +53,7 @@
 <body>
 <div class="wrap">
   <h1 id="title">신청 심사</h1>
-  <p class="meta">누룽지도 운영자용 · 카카오톡 알림에서 열렸어요</p>
+  <p class="meta">누룽지도 운영자용 · <a href="inbox.html">처리함 보기</a></p>
 
   <div id="loading" class="card">불러오는 중…</div>
   <div id="msg" class="card result" hidden></div>
@@ -57,6 +62,8 @@
     <div class="card">
       <p class="team" id="team"></p>
       <p class="sub" id="info"></p>
+      <p class="detail" id="detail" hidden></p>
+      <a class="mail" id="mailLink" hidden></a>
       <a class="photo" id="photoLink" target="_blank" rel="noopener noreferrer" hidden><img id="photo" alt="증빙 사진"></a>
       <p class="nophoto" id="noPhoto" hidden>증빙 사진이 없어요.</p>
     </div>
@@ -68,10 +75,17 @@
         <p class="note" id="approveNote"></p>
       </div>
       <div class="card" id="rejectCard">
-        <h2>거절 — 사유 고르기</h2>
+        <h2 id="rejectTitle">거절 — 사유 고르기</h2>
         <div class="chips" id="reasons" role="group" aria-label="거절 사유"></div>
         <button type="button" class="primary reject" id="rejectBtn" disabled>❌ 거절하기</button>
-        <p class="note">신청한 사람에게 이 사유가 보여요.</p>
+        <p class="note" id="rejectNote">신청한 사람에게 이 사유가 보여요.</p>
+      </div>
+      <div class="card" id="reportCard" hidden>
+        <h2>어떻게 처리했나요?</h2>
+        <div class="chips" id="resolutions" role="group" aria-label="처리 결과"></div>
+        <button type="button" class="primary approve" id="resolveBtn" disabled>✅ 처리 완료</button>
+        <p class="note" id="reelsNote" hidden>팀은 두고 릴스만 내릴 수도 있어요.</p>
+        <button type="button" id="hideReelsBtn" hidden style="width:100%;background:#fff;margin-top:8px">🙈 릴스 숨기고 닫기</button>
       </div>
     </div>
   </div>
@@ -106,11 +120,48 @@
         });
     }
 
-    var STATUS = { approved: '승인됨', rejected: '거절됨', pending: '심사 중' };
+    var STATUS = { approved: '승인됨', rejected: '거절됨', pending: '기다리는 중', resolved: '처리됨' };
+    var TITLES = { verify: '팀 인증 신청', admin: '팀 관리자 신청', claim: '소유권 클레임' };
+    var needsReason = true;
+
+    function chips(box, list, btn) {
+        (list || []).forEach(function (r) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'chip';
+            b.textContent = r.label;
+            b.setAttribute('aria-pressed', 'false');
+            b.addEventListener('click', function () {
+                picked = r.code;
+                Array.prototype.forEach.call(box.children, function (c) { c.setAttribute('aria-pressed', 'false'); });
+                b.setAttribute('aria-pressed', 'true');
+                btn.disabled = false;
+            });
+            box.appendChild(b);
+        });
+    }
+
+    function renderReport(d) {
+        show('approveCard', false);
+        show('rejectCard', false);
+        show('reportCard', true);
+        if (d.contact) {
+            $('mailLink').href = 'mailto:' + encodeURIComponent(d.contact).replace('%40', '@')
+                + '?subject=' + encodeURIComponent('[누룽지도] 보내 주신 내용에 답장드려요')
+                + '&body=' + encodeURIComponent('\n\n---\n' + (d.detail || ''));
+            $('mailLink').textContent = '✉️ ' + d.contact + '에게 답장하기';
+            show('mailLink', true);
+        }
+        chips($('resolutions'), d.reasons, $('resolveBtn'));
+        show('hideReelsBtn', !!d.can_hide_reels);
+        show('reelsNote', !!d.can_hide_reels);
+        show('loading', false);
+        show('body', true);
+    }
 
     function render(d) {
-        $('title').textContent = d.kind === 'verify' ? '팀 인증 신청' : '팀 관리자 신청';
-        $('team').textContent = d.club_name || '(이름 없음)';
+        $('title').textContent = d.kind === 'report' ? (d.label || '신고') : (TITLES[d.kind] || '신청 심사');
+        $('team').textContent = d.club_name || (d.kind === 'report' ? '특정 팀 없음' : '(이름 없음)');
         if (d.club_url) {
             var a = document.createElement('a');
             a.href = d.club_url;
@@ -121,50 +172,50 @@
             $('team').appendChild(a);
         }
         var bits = [];
-        if (d.requested_at) bits.push('신청일 ' + new Date(d.requested_at).toLocaleDateString('ko-KR'));
+        if (d.requested_at) bits.push((d.kind === 'report' ? '접수일 ' : '신청일 ') + new Date(d.requested_at).toLocaleDateString('ko-KR'));
         if (d.kind === 'admin' && typeof d.admin_count === 'number') {
             bits.push('지금 관리자 ' + d.admin_count + '/' + (d.admin_max || 3) + '명');
         }
+        if (d.email_masked) bits.push('신청자 ' + d.email_masked);
+        if (d.reason) bits.push(d.reason);
         bits.push(STATUS[d.status] || d.status);
+        if (d.detail) { $('detail').textContent = d.detail; show('detail', true); }
         $('info').textContent = bits.join(' · ');
 
         if (d.status !== 'pending') {
             show('loading', false);
             show('body', true);
             show('decide', false);
-            say('이미 처리된 신청이에요 (' + (STATUS[d.status] || d.status) + ')'
+            say((d.kind === 'report' ? '이미 처리된 건이에요 (' : '이미 처리된 신청이에요 (') + (STATUS[d.status] || d.status) + ')'
                 + (d.reject_reason ? '\n사유: ' + d.reject_reason : ''));
             return;
         }
+
+        if (d.kind === 'report') { renderReport(d); return; }
 
         if (d.photo_url) {
             $('photo').src = d.photo_url;
             $('photoLink').href = d.photo_url;
             show('photoLink', true);
-        } else {
+        } else if (d.kind !== 'claim') {
             show('noPhoto', true);
         }
         if (d.kind === 'verify') {
             $('approveNote').textContent = '승인하면 인증 배지가 붙고, 신청한 사람이 이 팀 관리자가 돼요.';
+        } else if (d.kind === 'claim') {
+            $('approveNote').textContent = '팀 등록 때 받은 담당자 메일과 같은 메일로 가입한 사람이에요. 승인하면 이 팀 관리자가 돼요.';
         } else {
             $('approveNote').textContent = '승인하면 신청한 사람이 이 팀 정보를 고칠 수 있어요.';
         }
 
-        var box = $('reasons');
-        (d.reasons || []).forEach(function (r) {
-            var b = document.createElement('button');
-            b.type = 'button';
-            b.className = 'chip';
-            b.textContent = r.label;
-            b.setAttribute('aria-pressed', 'false');
-            b.addEventListener('click', function () {
-                picked = r.code;
-                Array.prototype.forEach.call(box.children, function (c) { c.setAttribute('aria-pressed', 'false'); });
-                b.setAttribute('aria-pressed', 'true');
-                $('rejectBtn').disabled = false;
-            });
-            box.appendChild(b);
-        });
+        // 고를 사유가 없는 종류(클레임)는 바로 거절할 수 있다.
+        needsReason = (d.reasons || []).length > 0;
+        if (needsReason) chips($('reasons'), d.reasons, $('rejectBtn'));
+        else {
+            $('rejectTitle').textContent = '거절';
+            show('rejectNote', false);
+            $('rejectBtn').disabled = false;
+        }
 
         // 알림에서 누른 쪽을 먼저 보인다.
         if (wanted === 'reject') $('decide').insertBefore($('rejectCard'), $('approveCard'));
@@ -176,12 +227,11 @@
 
     function decide(op) {
         if (busy) return;
-        if (op === 'reject' && !picked) return;
+        if ((op === 'resolve' || (op === 'reject' && needsReason)) && !picked) return;
         busy = true;
-        $('approveBtn').disabled = true;
-        $('rejectBtn').disabled = true;
-        call(op, op === 'reject' ? picked : null).then(function (b) {
-            if (b._status === 403) { say('이 링크로는 처리할 수 없어요. 카카오톡 알림의 버튼으로 다시 열어 주세요.'); return; }
+        ['approveBtn', 'rejectBtn', 'resolveBtn', 'hideReelsBtn'].forEach(function (id) { $(id).disabled = true; });
+        call(op, op === 'reject' || op === 'resolve' ? picked : null).then(function (b) {
+            if (b._status === 403) { say('이 링크로는 처리할 수 없어요. 알림의 버튼으로 다시 열어 주세요.'); return; }
             // 사유가 빠졌거나 서버 오류면 아무것도 쓰이지 않았다 — 다시 누를 수 있게 둔다.
             // unprocessable(관리자 신청 정보가 덜 됨)은 거절로 닫을 수 있게 남긴다.
             if (b.outcome === 'need_reason' || b.outcome === 'error' || b.outcome === 'unprocessable'
@@ -199,19 +249,23 @@
     function again(text) {
         busy = false;
         $('approveBtn').disabled = false;
-        $('rejectBtn').disabled = !picked;
+        $('rejectBtn').disabled = needsReason && !picked;
+        $('resolveBtn').disabled = !picked;
+        $('hideReelsBtn').disabled = false;
         say(text);
     }
 
     $('approveBtn').addEventListener('click', function () { decide('approve'); });
     $('rejectBtn').addEventListener('click', function () { decide('reject'); });
+    $('resolveBtn').addEventListener('click', function () { decide('resolve'); });
+    $('hideReelsBtn').addEventListener('click', function () { decide('hide_reels'); });
 
     if (!link.k || !link.id || !link.t) {
-        say('링크가 온전하지 않아요. 카카오톡 알림의 버튼으로 다시 열어 주세요.');
+        say('링크가 온전하지 않아요. 알림의 버튼으로 다시 열어 주세요.');
         return;
     }
     call('info').then(function (d) {
-        if (d._status === 403) { say('이 링크로는 처리할 수 없어요. 카카오톡 알림의 버튼으로 다시 열어 주세요.'); return; }
+        if (d._status === 403) { say('이 링크로는 처리할 수 없어요. 알림의 버튼으로 다시 열어 주세요.'); return; }
         if (d._status !== 200) { say('불러오지 못했어요. 잠시 후 다시 열어 주세요.'); return; }
         if (!d.found) { say('이 신청을 찾지 못했어요. 지워졌을 수 있어요.'); return; }
         render(d);

@@ -584,6 +584,17 @@ describe('reports 룰 (제3자 신고: 익명 허용 + 스팸 방어 + 읽기 �
         await assertFails(db.collection('reports').doc('r-noauth').set(validReport('nobody')));
     });
 
+    test('일반 문의: 내용이 있어야 하고, 답장 메일은 메일 모양만', async () => {
+        const db = testEnv.authenticatedContext('anon-reporter').firestore();
+        const q = (id, o) => db.collection('reports').doc(id)
+            .set(validReport('anon-reporter', Object.assign({ kind: 'inquiry', target_id: 'inquiry', reason: 'other' }, o)));
+        await assertSucceeds(q('q-ok', { detail: '질문 있어요', contact: 'me@example.com' }));
+        await assertSucceeds(q('q-nomail', { detail: '질문 있어요' }));
+        await assertFails(q('q-empty', { detail: '' }));
+        await assertFails(q('q-badmail', { detail: '질문 있어요', contact: '010-1234-5678' }));
+        await assertFails(q('q-longmail', { detail: '질문 있어요', contact: 'a'.repeat(120) + '@x.com' }));
+    });
+
     test('reporter_uid 위조 거부', async () => {
         const db = testEnv.authenticatedContext('anon-reporter').firestore();
         await assertFails(db.collection('reports').doc('r-forge')

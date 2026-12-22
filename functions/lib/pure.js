@@ -384,7 +384,7 @@ function verifyRejectReason(reason) {
 // 들고 서버(reviewRequest)를 부른다. 서명은 (종류, 요청 id) 에 묶여 있어 다른 요청에
 // 못 쓰고, 요청이 처리되고 나면 할 일이 없다. 링크를 연다고 바로 처리되지 않는다 —
 // 페이지에서 한 번 더 눌러야 한다(미리보기·실수 방지).
-var REVIEW_KINDS = ["verify", "admin"];
+var REVIEW_KINDS = ["verify", "admin", "claim", "report"];
 
 function reviewToken(secret, kind, id) {
     return crypto
@@ -658,7 +658,7 @@ function skillKeyMatches(provided, keys) {
 // 'chatbot' 은 카톡 채널로 들어온 제보다. 앱 신고와 한 목록에 섞이는데,
 // 모르는 값을 전부 '동호회' 로 보여주면 대상이 특정되지 않은 글을 보고
 // 운영자가 어느 팀인지 찾아 헤맨다.
-var REPORT_KIND_LABEL = { club: "동호회", pickup: "픽업", chatbot: "카톡 제보" };
+var REPORT_KIND_LABEL = { club: "동호회", pickup: "픽업", chatbot: "카톡 제보", inquiry: "문의" };
 // 신고 대상 문서의 컬렉션. 신고의 kind 는 규칙이 'club'|'pickup' 로 묶는다.
 var REPORT_KIND_COLLECTION = { club: "clubs", pickup: "pickup_games" };
 

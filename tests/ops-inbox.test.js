@@ -1,0 +1,265 @@
+// tests/ops-inbox.test.js — 처리함(adminInbox)·텔레그램 연결/알림·밀린 건 재알림·신고/클레임 처리 화면.
+//  · 텔레그램이 연결돼 있으면 그쪽으로만, 연결 전·실패면 카카오로 간다
+//  · 봇에 먼저 말을 건 아무나 운영자로 연결되지 않는다(연결 코드)
+//  · 토큰·연결 코드는 화면과 로그로 나가지 않는다
+// 실행: node --test tests/ops-inbox.test.js
+const { test, describe, before, after, beforeEach } = require('node:test');
+const assert = require('node:assert');
+const Module = require('node:module');
+const path = require('node:path');
+
+const _quiet = { log: console.log, warn: console.warn, error: console.error };
+let logged = [];
+before(() => { ['log', 'warn', 'error'].forEach((k) => { console[k] = (...a) => logged.push(a.join(' ')); }); });
+after(() => Object.assign(console, _quiet));
+
+const SECRET = 'secret';
+const TOKEN = '123456789:' + 'A'.repeat(35);
+const DAY = 86400000;
+const DEL = '<del>';
+const pure = require(path.join(process.cwd(), 'functions', 'lib', 'pure.js'));
+const ops = require(path.join(process.cwd(), 'functions', 'lib', 'ops.js'));
+
+let docs, sent, tgReply;
+const ms = (v) => (v && v.toMillis ? v.toMillis() : v instanceof Date ? v.getTime() : v);
+function apply(p, d) {
+    const next = Object.assign({}, docs[p], d);
+    Object.keys(next).forEach((k) => { if (next[k] === DEL) delete next[k]; });
+    docs[p] = next;
+}
+function ref(p) {
+    return {
+        path: p, id: p.split('/').pop(),
+        get: async () => ({ exists: Object.hasOwn(docs, p), id: p.split('/').pop(), ref: ref(p), data: () => docs[p] }),
+        set: async (d, o) => { if (!o) delete docs[p]; apply(p, d); },
+        update: async (d) => { if (!Object.hasOwn(docs, p)) throw new Error('NOT_FOUND ' + p); apply(p, d); },
+        delete: async () => { delete docs[p]; }
+    };
+}
+function query(name, conds) {
+    return {
+        where: (f, op, v) => query(name, conds.concat([[f, op, v]])),
+        limit: () => query(name, conds), orderBy: () => query(name, conds),
+        get: async () => {
+            const hit = Object.keys(docs).filter((p) => p.startsWith(name + '/')).filter((p) => conds.every(([f, op, v]) => {
+                const x = docs[p][f];
+                return op === '<=' ? x !== undefined && ms(x) <= ms(v) : x === v;
+            })).map((p) => ({ id: p.split('/').pop(), ref: ref(p), data: () => docs[p] }));
+            return { empty: !hit.length, size: hit.length, docs: hit, forEach: (fn) => hit.forEach(fn) };
+        }
+    };
+}
+const adminStub = {
+    initializeApp() {},
+    firestore: Object.assign(() => ({
+        collection: (n) => Object.assign(query(n, []), { doc: (id) => ref(n + '/' + id) }),
+        batch: () => { const w = []; return { update: (r, d) => w.push([r, d]), delete() {}, commit: async () => { w.forEach(([r, d]) => apply(r.path, d)); } }; },
+        runTransaction: async (fn) => fn({ get: (r) => r.get(), update: (r, d) => apply(r.path, d), set: (r, d) => apply(r.path, d) })
+    }), {
+        FieldValue: { serverTimestamp: () => '<ts>', delete: () => DEL },
+        Timestamp: { fromMillis: (n) => ({ toMillis: () => n }) }
+    }),
+    storage: () => ({ bucket: () => ({ file: () => ({ delete: async () => {} }) }) }),
+    auth: () => ({ getUser: async () => ({ email: 'owner@example.com', emailVerified: true }) })
+};
+const httpStub = {
+    KAPI_HOST: 'kapi.kakao.com', KAUTH_HOST: 'kauth.kakao.com',
+    isOk: (s) => s >= 200 && s < 300, secretValue: () => SECRET,
+    parseJson: (b) => JSON.parse(b || '{}'),
+    postForm: async (host, p, form) => {
+        const f = Object.fromEntries(new URLSearchParams(form));
+        sent.push({ host, path: p, form: f });
+        if (host === 'api.telegram.org') {
+            const r = tgReply(p.split('/').pop(), f);
+            return { status: r.ok ? 200 : 403, body: JSON.stringify(r) };
+        }
+        if (host === 'kauth.kakao.com') return { status: 200, body: JSON.stringify({ access_token: 'k', expires_in: 999 }) };
+        return { status: 200, body: '{}' };
+    }
+};
+class HttpsError extends Error { constructor(code, m) { super(m); this.code = code; } }
+const trig = { onDocumentCreated: (o, h) => h, onDocumentWritten: (o, h) => h, onDocumentUpdated: (o, h) => h, onDocumentDeleted: (o, h) => h };
+const stubs = {
+    'firebase-functions/v2/https': { onRequest: (o, h) => h || o, onCall: (o, h) => (typeof o === 'function' ? o : h), HttpsError },
+    'firebase-functions/v2/firestore': trig,
+    'firebase-functions/v2/scheduler': { onSchedule: (o, h) => h },
+    'firebase-functions/params': { defineSecret: () => ({ value: () => SECRET }), defineString: () => ({ value: () => '' }) }
+};
+const orig = Module._load;
+Module._load = function (req) {
+    if (Object.hasOwn(stubs, req)) return stubs[req];
+    if (req === 'firebase-admin') return adminStub;
+    if (req === './lib/provider-http') return httpStub;
+    return orig.apply(this, arguments);
+};
+const fns = require(path.join(process.cwd(), 'functions', 'index.js'));
+Module._load = orig;
+
+const op = (data) => ({ auth: { uid: 'boss' }, data });
+const at = (daysAgo) => { const t = Date.now() - daysAgo * DAY; return { toMillis: () => t }; };
+const telegram = () => sent.filter((s) => s.host === 'api.telegram.org');
+const memos = () => sent.filter((s) => s.host === 'kapi.kakao.com');
+const connected = () => { docs['system/telegram'] = { token: TOKEN, chat_id: 42, bot_username: 'nz_bot' }; };
+const created = (p) => ({ data: { id: p.split('/').pop(), ref: ref(p), data: () => docs[p] }, params: {} });
+async function review(kind, id, extra) {
+    const out = { code: 200 };
+    const res = { status(c) { out.code = c; return this; }, json(b) { out.body = b; return this; } };
+    await fns.reviewRequest({ method: 'POST', body: Object.assign({ k: kind, id, t: pure.reviewToken(SECRET, kind, id) }, extra) }, res);
+    return out;
+}
+beforeEach(() => { docs = { 'admins/boss': {} }; sent = []; logged = []; tgReply = () => ({ ok: true, result: {} }); });
+
+describe('권한', () => {
+    test('로그인 안 했거나 운영자가 아니면 목록도 설정도 못 연다', async () => {
+        for (const fn of [fns.adminInbox, fns.adminTelegram]) {
+            await assert.rejects(fn({ data: { op: 'test' } }), { code: 'unauthenticated' });
+            await assert.rejects(fn({ auth: { uid: 'someone' }, data: { op: 'test' } }), { code: 'permission-denied' });
+        }
+    });
+});
+
+describe('처리함 목록', () => {
+    test('네 갈래의 기다리는 건만, 오래된 순으로, 처리 링크와 함께', async () => {
+        docs['verification_requests/v'] = { status: 'pending', club_name: '인증팀', requested_at: at(1), photo_url: 'https://x/p' };
+        docs['verification_requests/old'] = { status: 'approved', club_name: '끝난팀', requested_at: at(9) };
+        docs['club_admin_requests/a'] = { status: 'pending', club_name: '관리팀', requested_at: at(5) };
+        docs['club_claim_requests/c'] = { status: 'pending', club_name: '클레임팀', created_at: at(2), email_masked: 'o***@x.com' };
+        docs['reports/r'] = { status: 'open', kind: 'inquiry', detail: '질문 있어요', contact: 'me@x.com', created_at: at(3) };
+        const d = await fns.adminInbox(op());
+        assert.deepStrictEqual(d.items.map((i) => i.id), ['a', 'r', 'c', 'v']);
+        d.items.forEach((i) => assert.ok(i.url.includes('t=' + pure.reviewToken(SECRET, i.kind, i.id))));
+        const q = d.items[1];
+        assert.strictEqual(q.label, '문의');
+        assert.strictEqual(q.wants_reply, true);
+        assert.ok(!JSON.stringify(d).includes('me@x.com'), '답장 메일은 처리 화면에서만');
+        assert.ok(!JSON.stringify(d).includes('https://x/p'), '증빙 사진도 처리 화면에서만');
+    });
+});
+
+describe('텔레그램 연결', () => {
+    test('토큰 확인 → 시작 → 연결. 토큰은 돌려주지도 로그에 남기지도 않는다', async () => {
+        let code = '';
+        tgReply = (m) => m === 'getMe' ? { ok: true, result: { username: 'nz_bot' } }
+            : m === 'getUpdates' ? { ok: true, result: [
+                { message: { chat: { id: 1, type: 'private' }, text: '/start' } },
+                { message: { chat: { id: 2, type: 'group' }, text: '/start ' + code } },
+                { message: { chat: { id: 42, type: 'private' }, text: '/start ' + code } },
+                { message: { chat: { id: 3, type: 'private' }, text: '/start wrong' } }] } : { ok: true };
+        const a = await fns.adminTelegram(op({ op: 'connect', token: TOKEN }));
+        code = docs['system/telegram'].link_code;
+        assert.strictEqual(a.link_url, 'https://t.me/nz_bot?start=' + code);
+        assert.strictEqual(a.connected, false);
+        const b = await fns.adminTelegram(op({ op: 'link' }));
+        assert.strictEqual(b.connected, true);
+        assert.strictEqual(docs['system/telegram'].chat_id, 42);
+        assert.ok(!JSON.stringify([a, b, logged]).includes(TOKEN));
+    });
+    test('코드 없이 말을 건 사람만 있으면 연결하지 않는다', async () => {
+        docs['system/telegram'] = { token: TOKEN, bot_username: 'nz_bot', link_code: 'abc' };
+        tgReply = () => ({ ok: true, result: [{ message: { chat: { id: 9, type: 'private' }, text: '/start' } }] });
+        await assert.rejects(fns.adminTelegram(op({ op: 'link' })), { code: 'not-found' });
+        assert.strictEqual(docs['system/telegram'].chat_id, undefined);
+    });
+    test('모양이 다른 토큰은 밖으로 보내지 않는다. 틀린 토큰은 지금 연결을 건드리지 않는다', async () => {
+        connected();
+        await assert.rejects(fns.adminTelegram(op({ op: 'connect', token: '1:x/../y' })), { code: 'invalid-argument' });
+        assert.strictEqual(sent.length, 0);
+        tgReply = () => ({ ok: false, description: 'Unauthorized' });
+        await assert.rejects(fns.adminTelegram(op({ op: 'connect', token: '999999999:' + 'B'.repeat(35) })), { code: 'invalid-argument' });
+        assert.strictEqual(docs['system/telegram'].chat_id, 42);
+    });
+});
+
+describe('새 건 알림', () => {
+    const CASES = [
+        ['verification_requests/v', 'verify', { status: 'pending', club_name: '팀', club_id: 'c' }, () => fns.onVerificationCreated],
+        ['club_admin_requests/a', 'admin', { status: 'pending', club_name: '팀', club_id: 'c', requested_by: 'u' }, () => fns.onClubAdminRequestCreated],
+        ['reports/r', 'report', { status: 'open', kind: 'inquiry', detail: '질문', contact: 'me@x.com' }, () => fns.onReportCreated]
+    ];
+    CASES.forEach(([p, kind, d, fn]) => {
+        test(kind + ': 연결돼 있으면 텔레그램으로만, 처리 링크를 단다', async () => {
+            connected(); docs[p] = d;
+            await fn()(created(p));
+            assert.strictEqual(telegram().length, 1);
+            assert.strictEqual(memos().length, 0);
+            const f = telegram()[0].form;
+            assert.strictEqual(f.chat_id, '42');
+            assert.strictEqual(JSON.parse(f.reply_markup).inline_keyboard[0][0].url,
+                pure.reviewUrl(kind, p.split('/')[1], pure.reviewToken(SECRET, kind, p.split('/')[1])));
+            assert.ok(!f.text.includes('me@x.com'), '답장 메일은 알림에 싣지 않는다');
+            assert.strictEqual(docs[p].notify_failed, false);
+        });
+        test(kind + ': 연결 전이거나 텔레그램이 실패하면 카카오로', async () => {
+            docs[p] = Object.assign({}, d);
+            await fn()(created(p));
+            assert.strictEqual(memos().length, 1);
+            connected(); sent = [];
+            tgReply = () => ({ ok: false, description: 'Forbidden: bot was blocked' });
+            await fn()(created(p));
+            assert.strictEqual(memos().length, 1);
+            assert.match(docs['system/telegram'].last_error, /blocked/);
+        });
+    });
+    test('claim: 팀마다 한 통, 결과가 요청 문서에 남는다', async () => {
+        connected();
+        docs['club_claims/c1'] = { email: 'owner@example.com' };
+        docs['clubs/c1'] = { name: '가나배구' };
+        await fns.claimMyClubs({ auth: { uid: 'u1' }, data: {} });
+        assert.strictEqual(telegram().length, 1);
+        assert.strictEqual(memos().length, 0);
+        assert.strictEqual(docs['club_claim_requests/c1__u1'].notify_failed, false);
+    });
+});
+
+describe('아침 재알림', () => {
+    test('3일 넘은 건만 알리고, 없으면 조용하다', async () => {
+        connected();
+        docs['reports/new'] = { status: 'open', kind: 'club', target_name: '새것', created_at: at(2) };
+        await fns.opsDailyDigest();
+        assert.strictEqual(sent.length, 0);
+        docs['reports/late'] = { status: 'open', kind: 'club', target_name: '밀린것', created_at: at(4) };
+        await fns.opsDailyDigest();
+        assert.match(telegram()[0].form.text, /밀린것 — 4일째/);
+        assert.ok(!telegram()[0].form.text.includes('새것'));
+    });
+    test('답장 메일은 지울 날짜가 지나면 지운다', async () => {
+        docs['reports/a'] = { status: 'resolved', contact: 'a@x.com', contact_purge_at: new Date(Date.now() - 1000) };
+        docs['reports/b'] = { status: 'resolved', contact: 'b@x.com', contact_purge_at: new Date(Date.now() + DAY) };
+        await fns.opsDailyDigest();
+        assert.strictEqual(docs['reports/a'].contact, undefined);
+        assert.strictEqual(docs['reports/b'].contact, 'b@x.com');
+    });
+});
+
+describe('처리 화면 — 신고·문의·클레임', () => {
+    test('문의: 결과를 골라야 닫히고, 메일은 90일 뒤 지울 날짜가 붙는다', async () => {
+        docs['reports/r'] = { status: 'open', kind: 'inquiry', detail: '질문', contact: 'me@x.com', created_at: at(1) };
+        const info = (await review('report', 'r', { op: 'info' })).body;
+        assert.strictEqual(info.contact, 'me@x.com');
+        assert.strictEqual(info.can_hide_reels, false);
+        assert.strictEqual((await review('report', 'r', { op: 'resolve' })).body.outcome, 'need_reason');
+        assert.strictEqual((await review('report', 'r', { op: 'approve' })).code, 400);
+        assert.strictEqual(docs['reports/r'].status, 'open');
+        assert.strictEqual((await review('report', 'r', { op: 'resolve', reason: 'answered' })).body.outcome, 'resolved');
+        assert.strictEqual(docs['reports/r'].resolution, 'answered');
+        assert.ok(Math.abs(docs['reports/r'].contact_purge_at - Date.now() - ops.CONTACT_KEEP_MS) < 5000);
+        assert.strictEqual((await review('report', 'r', { op: 'info' })).body.contact, '');
+        assert.strictEqual((await review('report', 'r', { op: 'resolve', reason: 'fixed' })).body.outcome, 'done');
+    });
+    test('신고: 릴스만 숨기고 닫는다', async () => {
+        docs['reports/r'] = { status: 'open', kind: 'club', target_id: 'c1', target_name: '팀', reason: 'inappropriate' };
+        docs['clubs/c1'] = { name: '팀' };
+        assert.strictEqual((await review('report', 'r', { op: 'hide_reels' })).body.outcome, 'resolved');
+        assert.strictEqual(docs['clubs/c1'].reels_hidden, true);
+        assert.strictEqual(docs['reports/r'].resolution, 'reels_hidden');
+    });
+    test('클레임: 승인하면 관리자가 되고, 이미 관리자가 있으면 덮지 않는다', async () => {
+        docs['clubs/c1'] = { name: '팀' };
+        docs['club_claim_requests/x'] = { status: 'pending', club_id: 'c1', uid: 'u1', club_name: '팀' };
+        docs['club_claim_requests/y'] = { status: 'pending', club_id: 'c1', uid: 'u2', club_name: '팀' };
+        assert.strictEqual((await review('claim', 'x', { op: 'approve' })).body.outcome, 'approved');
+        assert.deepStrictEqual(docs['clubs/c1'].admins, ['u1']);
+        assert.strictEqual((await review('claim', 'y', { op: 'approve' })).body.outcome, 'blocked');
+        assert.deepStrictEqual(docs['clubs/c1'].admins, ['u1']);
+    });
+});

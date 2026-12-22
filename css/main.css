@@ -2781,6 +2781,7 @@
         }
 
         .reg-form-group textarea,
+        .reg-form-group input[type="email"],
         .reg-form-group input[type="text"] {
             width: 100%;
             border: 1px solid #e0e0e0;
@@ -2792,6 +2793,7 @@
             transition: border-color 0.2s, box-shadow 0.2s;
         }
 
+        .reg-form-group input[type="email"]:focus,
         .reg-form-group input[type="text"]:focus {
             outline: none;
             border-color: var(--nurungji-brown);
@@ -3030,6 +3032,12 @@
             margin-bottom: 16px;
         }
 
+        .rp-note {
+            font-size: 12px;
+            color: var(--nurungji-brown);
+            margin-top: 6px;
+        }
+
         .rp-reason-chip {
             padding: 7px 13px;
             font-size: 13px;
@@ -3051,13 +3059,23 @@
             margin-top: 8px;
         }
 
-        .fs-policy a {
+        .fs-policy a,
+        .fs-policy button {
             color: #9e9e9e;
             font-size: 12px;
             text-decoration: none;
         }
 
-        .fs-policy a:active {
+        .fs-policy button {
+            background: none;
+            border: 0;
+            padding: 0;
+            font-family: inherit;
+            cursor: pointer;
+        }
+
+        .fs-policy a:active,
+        .fs-policy button:active {
             color: var(--nurungji-dark);
         }
 
@@ -3555,6 +3573,11 @@
         }
 
         .ps-curated-link {
+            background: none;
+            border: 0;
+            padding: 0;
+            font: inherit;
+            cursor: pointer;
             color: #1565C0;
             font-weight: 700;
             text-decoration: underline;

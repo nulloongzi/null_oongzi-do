@@ -450,7 +450,6 @@
             en: "Collected by Nulloongzi from public Instagram info — not submitted by the crew itself."
         },
         pk_curated_takedown: { ko: '우리 팀이에요 · 수정/삭제 요청', en: "This is us · request edit/removal" },
-        pk_takedown_subject: { ko: '[누룽지도] 픽업 크루 수정/삭제 요청', en: '[Nulloongzi-do] Pickup crew edit/removal request' },
         pk_takedown_body: {
             ko: '아래 크루에 대해 수정 또는 삭제를 요청합니다. (확인 후 바로 처리해 드릴게요)',
             en: 'I request an edit or removal for the crew below. (We will action it as soon as we verify.)'
@@ -553,6 +552,19 @@
             en: 'Verification email sent. Please sign in again after confirming.'
         },
         rp_fail_mail: { ko: '신고를 보내지 못했어요. 메일로 보내 주시면 확인할게요.', en: 'Couldn\'t send the report. Please email us instead.' },
+        // 문의하기(신고 창을 같이 쓴다) + 답장받을 메일. 내용은 data-trust.js
+        rp_intro_contact: { ko: '확인하고 영업일 7일 안에 반영해요. 메일을 적지 않으면 신고한 사람의 정보는 남기지 않아요.', en: 'We review reports within 7 business days. Unless you leave an email, no personal information is stored.' },
+        rp_contact_label: { ko: '답장받을 메일 (선택)', en: 'Email for a reply (optional)' },
+        rp_contact_ph: { ko: '예: name@example.com', en: 'e.g. name@example.com' },
+        rp_contact_note: { ko: '답장에만 쓰고, 처리하고 90일 뒤에 지워요.', en: 'Used only to reply. Deleted 90 days after we close it.' },
+        rp_contact_invalid: { ko: '메일 주소를 다시 확인해 주세요', en: 'Check the email address.' },
+        iq_open: { ko: '문의하기', en: 'Contact us' },
+        iq_intro: { ko: '궁금한 점이나 바라는 점을 적어 주세요. 답장이 필요하면 메일도 남겨 주세요.', en: 'Ask us anything or tell us what you need. Leave your email if you want a reply.' },
+        iq_detail_label: { ko: '내용 (필수)', en: 'Message (required)' },
+        iq_detail_ph: { ko: '예: 우리 팀 관리자를 바꾸고 싶어요', en: 'e.g. I want to change our team admin' },
+        iq_submit: { ko: '문의 보내기', en: 'Send message' },
+        iq_need_detail: { ko: '내용을 적어 주세요', en: 'Write a message first.' },
+        iq_done: { ko: '문의를 받았어요. 메일을 남기셨으면 영업일 7일 안에 답장할게요.', en: 'Message received. If you left an email, we\'ll reply within 7 business days.' },
         policy_terms: { ko: '이용약관', en: 'Terms' },
         policy_guidelines: { ko: '운영 기준', en: 'Guidelines' },
         policy_privacy: { ko: '개인정보처리방침', en: 'Privacy' },

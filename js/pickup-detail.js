@@ -7,8 +7,6 @@
     var t = window.t;
     window.currentPickupId = null;
 
-    // 시딩 항목 삭제/수정 요청 수신처 (Play Console 연락처와 동일)
-    var PK_TAKEDOWN_EMAIL = 'paulyoo999@gmail.com';
 
     function el(tag, cls, text) {
         var e = document.createElement(tag);
@@ -175,17 +173,12 @@
         if (spot.source === 'curated') {
             var note = el('div', 'ps-curated');
             note.appendChild(document.createTextNode(t('pk_curated_note') + ' '));
-            var req = el('a', 'ps-curated-link', t('pk_curated_takedown'));
-            req.href = window.sanitizeUrl(
-                'mailto:' + PK_TAKEDOWN_EMAIL
-                + '?subject=' + encodeURIComponent(t('pk_takedown_subject'))
-                + '&body=' + encodeURIComponent(
-                    t('pk_takedown_body') + '\n\n'
-                    + '- ' + (spot.title || '') + '\n'
-                    + '- id: ' + spot.id + '\n'
-                    + (spot.insta ? '- @' + spot.insta + '\n' : '')
-                )
-            );
+            // 메일 앱으로 보내지 않고 신고 창에서 받는다 — 처리함 한 곳에 모인다.
+            var req = el('button', 'ps-curated-link', t('pk_curated_takedown'));
+            req.type = 'button';
+            req.onclick = function () {
+                window.openReportModal('pickup', spot.id, spot.title || '', { reason: 'other', detail: t('pk_takedown_body') });
+            };
             note.appendChild(req);
             c.appendChild(note);
         }
