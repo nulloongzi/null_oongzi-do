@@ -762,6 +762,7 @@ test('소셜 로그인은 /auth/callback/ 으로 돌아오도록 요청한다', 
 // 급구는 운동 한 번에 묶인다: 시간표에서 다가오는 운동 칩(3개) + '다른 날'. 문구 검사는
 // 서버와 같은 규칙으로 칸 아래에 먼저 알리고, 통과하면 postUrgent 로만 올린다(직접 쓰기 X).
 test('급구 폼: 운동 칩 · 문구 검사 · postUrgent 호출 · 여기 자리 있어요? 띠', async ({ page }) => {
+    await page.route('https://firestore.googleapis.com/**', (r) => r.abort()); // 실제 팀이 늦게 도착해 띠를 바꾸지 않게
     await page.goto('/');
     await page.evaluate(() => {
         window.currentUser = { uid: 'm1' };
