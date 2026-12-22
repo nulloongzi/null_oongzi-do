@@ -92,6 +92,8 @@ function buildClubLabelEl(club, includeVerifiedBadge) {
     el.addEventListener('mousedown', peekStart);
     el.addEventListener('mouseup', peekCancel);
     el.addEventListener('mouseleave', peekCancel);
+    // 길게 누르기는 미리보기 몫 — 브라우저 자체 메뉴는 막는다.
+    el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     el.addEventListener('click', function (e) {
         if (peekFired) { peekFired = false; e.stopImmediatePropagation(); e.preventDefault(); }
     });
@@ -110,7 +112,10 @@ function showReelPeek(club) {
     ov.setAttribute('style',
         'position:fixed;inset:0;z-index:900;display:flex;align-items:center;justify-content:center;' +
         'background:rgba(93,64,55,.45);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);' +
+        '-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;' +
         'animation:fadeIn .25s;');
+    // 손가락을 떼기 전에 미리보기가 그 밑에 생기므로, 같은 누르기가 여기로 이어져 브라우저 메뉴가 뜨지 않게 막는다.
+    ov.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     var card = document.createElement('div');
     card.setAttribute('style',
         'width:88%;max-width:360px;max-height:80vh;overflow:auto;background:#fff;border-radius:20px;' +

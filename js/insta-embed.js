@@ -81,7 +81,8 @@
             'aspect-ratio:9/16;overflow:hidden;cursor:pointer;border-radius:20px;' +
             'box-shadow:0 8px 32px rgba(93,64,55,.15);background:#efe9dd;');
         var img = document.createElement('img');
-        img.setAttribute('style', 'width:100%;height:100%;object-fit:cover;object-position:center;display:block;');
+        img.setAttribute('style', 'width:100%;height:100%;object-fit:cover;object-position:center;display:block;' +
+            'pointer-events:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;');
         img.alt = window.t('insta_reel_title');
         img.loading = 'lazy';
         img.referrerPolicy = 'no-referrer';
@@ -102,6 +103,8 @@
             'position:absolute;left:12px;right:12px;bottom:12px;padding:8px 12px;border-radius:999px;' +
             'background:rgba(255,255,255,.92);color:#4e342e;font-weight:800;font-size:13px;text-align:center;pointer-events:none;');
         pill.textContent = window.t('insta_view') + ' ↗';
+        // 커버는 사진이 아니라 버튼이다 — 길게 눌러도 브라우저 이미지 메뉴(새 탭에서 열기·다운로드)를 띄우지 않는다.
+        card.addEventListener('contextmenu', function (e) { e.preventDefault(); });
         card.appendChild(img);
         card.appendChild(scrim);
         card.appendChild(play);
