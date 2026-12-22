@@ -83,6 +83,7 @@ module.exports = [
         module: 'writable',
         console: 'readonly',
         Buffer: 'readonly',
+        URL: 'readonly',
         process: 'readonly',
       },
     },

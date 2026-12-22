@@ -59,7 +59,16 @@
         }).catch(function (e) { console.warn('답글 확인 실패:', e && e.message); });
     }
 
-    window.supportReceipts = { add: add, fetchMine: fetchMine, check: check };
+    function find(id) { return read().filter(function (r) { return r.id === id; })[0]; }
+    function uidOf(id) { return (find(id) || {}).uid || ''; }
+    function hasPush(id) { return !!(find(id) || {}).push; }
+    // 답글 푸시를 켠 글. 로그인해 다른 기기에서 보낸 글이면 접수증이 없으니 새로 남긴다.
+    function markPush(id) {
+        if (!find(id)) add(id, '');
+        write(read().map(function (r) { if (r.id === id) r.push = true; return r; }));
+    }
+
+    window.supportReceipts = { add: add, fetchMine: fetchMine, check: check, uidOf: uidOf, hasPush: hasPush, markPush: markPush };
 
     // 고객센터에서는 목록을 바로 부르므로 여기서 확인하지 않는다.
     if (document.getElementById('supportList') || !window.firebaseAuth) return;

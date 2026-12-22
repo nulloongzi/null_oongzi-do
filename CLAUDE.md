@@ -28,6 +28,7 @@ js/                 ← 기능별 JS 모듈
   field-error.js    ← 입력 실수를 틀린 칸 바로 아래에 window.fieldError (alert 대신)
   dialog.js         ← 누룽지 모양 가운데 팝업 window.nzConfirm / nzPrompt (confirm·prompt 대신)
   support-receipts.js ← 신고·문의 접수증(localStorage) + 새 답글 알림
+  support-push.js   ← 답글 푸시 받기(권한·구독). 받는 쪽은 루트 sw.js(캐시 안 함)
   support.js        ← 고객센터(support.html): 내가 보낸 신고·문의와 답글
   app.js            ← 초기화 오케스트레이션
 functions/          ← Cloud Functions (운영자 알림·처리함, 관리 스크립트)

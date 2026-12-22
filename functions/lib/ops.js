@@ -146,6 +146,47 @@ function cleanReceipts(list) {
     }).slice(-RECEIPT_MAX).map(function (r) { return { id: r.id, uid: r.uid }; });
 }
 
+// ── 답글 푸시(support-push.js) ──
+// 서버가 이 주소로 직접 요청하므로 브라우저 회사의 푸시 서버만 받는다.
+var PUSH_HOSTS = ["fcm.googleapis.com", "push.services.mozilla.com", "push.apple.com", "notify.windows.com"];
+var PUSH_DEVICE_MAX = 5;
+
+function pushEndpointOk(v) {
+    if (typeof v !== "string" || v.length > 1000) return false;
+    var u;
+    try { u = new URL(v); } catch (e) { return false; }
+    return u.protocol === "https:" && !u.port && !u.username && !u.password && PUSH_HOSTS.some(function (h) {
+        return u.hostname === h || u.hostname.endsWith("." + h);
+    });
+}
+
+// 기기 하나 → 저장할 모양. 모양이 다르면 null.
+function cleanPushDevice(d, lang) {
+    if (!d || typeof d !== "object") return null;
+    var l = lang === "en" ? "en" : "ko";
+    if (typeof d.fcm === "string") {
+        return /^[A-Za-z0-9:_-]{20,1000}$/.test(d.fcm) ? { fcm: d.fcm, lang: l } : null;
+    }
+    // p256dh 는 65바이트, auth 는 16바이트의 base64url
+    if (!pushEndpointOk(d.endpoint) || !/^[A-Za-z0-9_-]{87}=?$/.test(String(d.p256dh)) || !/^[A-Za-z0-9_-]{22}={0,2}$/.test(String(d.auth))) return null;
+    return { endpoint: d.endpoint, p256dh: d.p256dh, auth: d.auth, lang: l };
+}
+
+// 같은 기기가 다시 켜면 바꿔 넣고, 넘치면 오래된 것부터 뺀다.
+function addPushDevice(list, device) {
+    var key = device.fcm || device.endpoint;
+    return (Array.isArray(list) ? list : [])
+        .filter(function (x) { return (x.fcm || x.endpoint) !== key; })
+        .concat([device]).slice(-PUSH_DEVICE_MAX);
+}
+
+// 잠금 화면에 뜨므로 신고 대상·내용은 싣지 않는다.
+function replyPushText(lang) {
+    return lang === "en"
+        ? { title: "We replied to your message", body: "Open the Help center to see it." }
+        : { title: "보낸 글에 답이 왔어요", body: "누르면 고객센터에서 볼 수 있어요." };
+}
+
 // ── 텔레그램 ──
 // 토큰 모양: <봇 id>:<35자 안팎>. 여기서 걸러야 엉뚱한 값이 요청 경로에 실리지 않는다.
 function telegramTokenOk(token) {
@@ -188,6 +229,10 @@ module.exports = {
     senderLabel: senderLabel,
     toTicket: toTicket,
     cleanReceipts: cleanReceipts,
+    PUSH_DEVICE_MAX: PUSH_DEVICE_MAX,
+    cleanPushDevice: cleanPushDevice,
+    addPushDevice: addPushDevice,
+    replyPushText: replyPushText,
     kindLabel: kindLabel,
     toItem: toItem,
     sortItems: sortItems,
