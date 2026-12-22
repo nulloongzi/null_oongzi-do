@@ -6,6 +6,7 @@
 //
 //   window.showToast(msg)              2.4초 + 글자 수만큼(최대 6초) 보이고 사라진다
 //   window.showToast(msg, { ms: 4000 })
+//   window.showToast(msg, { action: '되돌리기', onAction: fn })   오른쪽에 버튼 하나
 (function () {
     var box = null, timer = null;
 
@@ -33,6 +34,14 @@
         var text = String(msg);
         var ms = (opts && opts.ms) || Math.min(6000, 2400 + text.length * 40);
         el.textContent = text;
+        if (opts && opts.action) {
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'nz-toast-action';
+            btn.textContent = opts.action;
+            btn.addEventListener('click', opts.onAction); // 토스트는 이 클릭이 올라가 닫힌다
+            el.appendChild(btn);
+        }
         // 같은 토스트가 연달아 오면 다시 떠오르는 움직임을 준다
         el.classList.remove('show');
         void el.offsetWidth;

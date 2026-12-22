@@ -102,9 +102,28 @@
 
     // ── 검색 ──
     var input = $('topSearchInput');
+    var before = '';
+    function chosen() { return JSON.stringify(window.activeFilters); }
+    // 조건 칸은 같은 창 안에서 펼친다. 물방울이 내용만큼 커진다
+    function showFilters(on) {
+        $('filterFields').hidden = $('filterFoot').hidden = !on;
+        $('filterBtnIcon').setAttribute('aria-expanded', on ? 'true' : 'false');
+    }
     $('searchPanel').addEventListener('topbar:open', function () {
+        before = chosen();
+        var clubs = window.currentTab !== 'pickup';
+        $('filterBtnIcon').hidden = !clubs; // 픽업의 조건은 목록 위에 있다
+        showFilters(clubs && chosen() !== JSON.stringify({ region: [], day: [], target: [], flag: [] }));
         input.focus({ preventScroll: true }); // 누른 그 순간이라 폰 자판도 뜬다
     });
+    $('searchPanel').addEventListener('topbar:close', function () {
+        if (chosen() !== before) window.trackFilters();
+    });
+    $('filterBtnIcon').addEventListener('click', function () {
+        showFilters($('filterFields').hidden);
+        input.blur(); // 자판이 조건 칸을 가리지 않게
+    });
+    $('filterShow').addEventListener('click', function () { window.topBar.close(); });
     input.addEventListener('keydown', function (e) {
         if (e.key !== 'Enter' || e.isComposing) return;
         e.preventDefault(); // 초점이 돋보기로 옮겨 가 그 버튼까지 눌리지 않게

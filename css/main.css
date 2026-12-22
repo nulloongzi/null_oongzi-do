@@ -16,6 +16,7 @@
         #map {
             width: 100%;
             height: 100%;
+            touch-action: none; /* 두 손가락은 지도 확대에 쓴다. 글자 확대는 지도 밖에서 */
         }
 
         /* <design-tokens> 생성 블록 — 직접 고치지 말 것. 원본 tokens/design-tokens.json → npm run tokens */
@@ -55,6 +56,12 @@
             --ease-modal: cubic-bezier(0, 0, 0.2, 1); /* 모달 시트 열고 닫기(Flutter Easing.legacyDecelerate) */
         }
         /* </design-tokens> */
+
+        /* 눌림: 작은 것(아이콘·칩)과 넓은 것(줄·긴 버튼) 두 가지만. 손이 닿는 순간 0.08초에 눌리고, 놓으면 제 이징으로 돌아온다 */
+        :root {
+            --press: 0.94;
+            --press-wide: 0.98;
+        }
 
         /* ── 지도 위쪽 한 줄 + 아이콘에서 펴지는 창 (js/top-bar.js) ──
            바탕(원·목·창)은 .tb-ink 의 SVG 가 그리고(js/droplet.js), 버튼과 창은 그 위에 내용만 얹는다 */
@@ -205,7 +212,9 @@
             appearance: none;
         }
         .tb-panel .main-search-input:focus { outline: none; border-color: var(--nurungji-yellow); }
-        .tb-row { display: flex; gap: 8px; margin-top: 10px; }
+        #searchPanel > * { flex: none; }
+        #searchPanel [hidden] { display: none; }
+        .tb-row { display: flex; gap: 8px; margin: 10px 0 16px; }
         .filter-btn, .lang-toggle {
             position: relative;
             min-height: 44px;
@@ -220,6 +229,8 @@
             cursor: pointer;
         }
         .filter-btn { flex: 1; }
+        .filter-btn::after { content: '▾'; display: inline-block; margin-left: 6px; transition: transform 0.25s ease; }
+        .filter-btn[aria-expanded="true"]::after { transform: rotate(180deg); }
         .lang-toggle { flex: none; min-width: 52px; margin-left: auto; }
         .filter-badge {
             position: absolute;
@@ -294,7 +305,7 @@
             text-decoration: none;
             transition: transform 0.2s;
         }
-        .gd-book:active { transform: scale(0.95); }
+        .gd-book:active { transform: scale(var(--press)); transition-duration: 0.08s; }
         .gd-book img {
             display: block;
             margin-bottom: 7px;
@@ -352,9 +363,6 @@
             from { transform: translateY(100%); opacity: 0; }
             to { transform: translateY(0); opacity: 1; }
         }
-        @media (prefers-reduced-motion: reduce) {
-            #twStripRoll.tw-roll-in { animation: none; }
-        }
 
         .fab-group {
             position: absolute;
@@ -386,7 +394,7 @@
         }
 
         .fab-btn:active {
-            transform: scale(0.9);
+            transform: scale(var(--press)); transition-duration: 0.08s;
         }
 
         /* 지도 위 버튼은 <button> — 브라우저 기본 모양을 지우고, 키보드로 왔을 때만 테두리를 보인다 */
@@ -484,7 +492,7 @@
         }
 
         .aib-cta:active {
-            transform: scale(0.94);
+            transform: scale(var(--press)); transition-duration: 0.08s;
         }
 
         .aib-close {
@@ -539,7 +547,7 @@
         }
 
         .fab-profile:active {
-            transform: scale(0.9);
+            transform: scale(var(--press)); transition-duration: 0.08s;
         }
 
         /* 문구 맨 앞 🍚 대신 그리는 로고 아이콘(js/i18n.js setBowlText). 그림 둘레 여백이 있어 글자보다 크게 */
@@ -580,7 +588,7 @@
         }
 
         .fab-lunchbox:active {
-            transform: scale(0.9);
+            transform: scale(var(--press)); transition-duration: 0.08s;
         }
 
         .profile-overlay,
@@ -597,7 +605,12 @@
             align-items: center;
             backdrop-filter: blur(6px);
             -webkit-backdrop-filter: blur(6px);
-            animation: fadeIn 0.3s forwards;
+        }
+        /* 버튼으로 돌아가는 동안만 화면에 남는다(js/popup-motion.js) */
+        .profile-overlay.leaving,
+        .lunchbox-overlay.leaving {
+            display: flex !important;
+            pointer-events: none;
         }
 
         @keyframes fadeIn {
@@ -640,19 +653,6 @@
             position: relative;
             border: 1px solid rgba(255, 255, 255, 0.7);
             border-radius: 28px;
-            animation: slideUp 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-        }
-
-        @keyframes slideUp {
-            from {
-                transform: translateY(40px) scale(0.95);
-                opacity: 0;
-            }
-
-            to {
-                transform: translateY(0) scale(1);
-                opacity: 1;
-            }
         }
 
         .pc-header {
@@ -685,7 +685,7 @@
         }
 
         .pc-edit-btn:active {
-            transform: scale(0.9);
+            transform: scale(var(--press)); transition-duration: 0.08s;
         }
 
         .pc-date {
@@ -1099,6 +1099,18 @@
             pointer-events: auto;
         }
 
+        .nz-toast-action {
+            margin: -12px -14px -12px 6px;
+            padding: 12px 14px;
+            min-height: 44px;
+            border: 0;
+            background: none;
+            color: var(--nurungji-yellow);
+            font: inherit;
+            font-weight: 800;
+            cursor: pointer;
+        }
+
         /* 공용 팝업(js/dialog.js) — confirm()·prompt() 대신. 공유 팝업과 같은 모양, 앱 AlertDialog 와 같은 값 */
         .nz-dialog-overlay {
             position: fixed;
@@ -1407,9 +1419,6 @@
         .fab-profile.fab-warm.warm-2 { border-color: #f5b82e; }
         .fab-profile.fab-warm.warm-3 { border-color: #e0a800; }
 
-        @media (prefers-reduced-motion: reduce) {
-            .pc-dot.sig { animation: none; }
-        }
 
         /* 워터마크 스타일 추가 */
         .pc-rice-type {
@@ -1481,7 +1490,7 @@
         }
 
         .btn-auth:active {
-            transform: scale(0.96);
+            transform: scale(var(--press-wide)); transition-duration: 0.08s;
         }
 
         .btn-google-login {
@@ -1503,7 +1512,7 @@
         }
 
         .btn-google-login:active {
-            transform: scale(0.98);
+            transform: scale(var(--press-wide)); transition-duration: 0.08s;
             background: #fafafa;
         }
 
@@ -1541,7 +1550,7 @@
 
         .btn-logout:active,
         .pc-share-btn:active {
-            transform: scale(0.95);
+            transform: scale(var(--press)); transition-duration: 0.08s;
         }
 
         /* 회원 탈퇴 입구 — 눈에 띄지 않게, 그러나 찾을 수 있게(Play 계정 삭제 요건) */
@@ -1640,7 +1649,7 @@
 
         .lb-add-btn:active,
         .lb-edit-btn:active {
-            transform: scale(0.95);
+            transform: scale(var(--press)); transition-duration: 0.08s;
         }
 
         .lunchbox-grid {
@@ -1672,7 +1681,7 @@
         }
 
         .lb-cell:active {
-            transform: scale(0.94);
+            transform: scale(var(--press-wide)); transition-duration: 0.08s;
         }
 
         .lb-cell.selected {
@@ -1722,7 +1731,7 @@
         }
 
         .lb-del-btn:active {
-            transform: scale(0.85);
+            transform: scale(var(--press)); transition-duration: 0.08s;
         }
 
         .slot-2 {
@@ -1764,7 +1773,7 @@
         }
 
         .diet-toggle-btn:active {
-            transform: scale(0.96);
+            transform: scale(var(--press-wide)); transition-duration: 0.08s;
             background: var(--nurungji-dark);
         }
 
@@ -1951,7 +1960,7 @@
             box-shadow: 0 -6px 28px rgba(93, 64, 55, 0.15);
             display: flex;
             flex-direction: column;
-            transition: height var(--motion-sheet-enter) var(--ease-sheet); /* 실제 값은 js/club-detail.js 가 상태마다 정한다 */
+            /* 높이는 js/club-detail.js 가 스프링으로 움직인다 */
             height: 0;
             overflow: hidden;
             border-top: 1px solid rgba(255, 255, 255, 0.8);
@@ -2075,7 +2084,7 @@
         .rc-check input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--nurungji-yellow); }
 
         /* 🍚 여기 자리 있어요? 전체 목록 창 — 칩은 고정, 줄만 스크롤 */
-        .tb-panel.tw-sheet { display: flex; flex-direction: column; padding-bottom: 0; overflow: hidden; }
+        .tb-panel.tw-sheet, #searchPanel { display: flex; flex-direction: column; padding-bottom: 0; overflow: hidden; }
         .tw-chips {
             display: flex;
             gap: 6px;
@@ -2464,7 +2473,7 @@
         }
 
         .btn:active {
-            transform: scale(0.98);
+            transform: scale(var(--press-wide)); transition-duration: 0.08s;
         }
 
         .btn-copy {
@@ -2484,76 +2493,25 @@
             align-items: center;
         }
 
-        .filter-sheet {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            max-height: 85%;
-            background: rgba(255, 255, 255, 0.95);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
-            z-index: 300;
-            border-radius: 0 0 var(--radius-sheet) var(--radius-sheet);
-            box-shadow: 0 10px 40px rgba(93, 64, 55, 0.12);
-            padding: 0;
-            transform: translateY(-100%);
-            transition: transform var(--motion-modal-enter) var(--ease-modal); /* js/filters.js 가 열기·닫기마다 정한다 */
-            display: flex;
-            flex-direction: column;
-            will-change: transform;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.8);
-        }
-
-        /* 필터 탑시트 뒤 딤 — 다른 모달 시트처럼 어두워지고, 누르면 닫힌다(앱 showTopSheet 와 같음) */
-        .filter-dim {
-            position: fixed;
-            inset: 0;
-            z-index: 299;
-            background: var(--dim);
-            opacity: 0;
-            pointer-events: none;
-            transition: opacity var(--motion-modal-exit) var(--ease-modal);
-        }
-        .filter-dim.on {
-            opacity: 1;
-            pointer-events: auto;
-            transition-duration: var(--motion-modal-enter);
-        }
-
-        .filter-sheet.active {
-            transform: translateY(0);
-        }
-
-        .fs-header {
-            padding: 24px 24px 15px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .fs-title {
-            font-size: 22px;
-            font-weight: 800;
-            color: var(--nurungji-dark);
-            letter-spacing: -0.5px;
-        }
-
-        .fs-body {
-            flex: 1;
+        /* 검색 창 안에서 펼쳐지는 조건 칸(#filterFields). 칩만 스크롤되고 'N곳 보기'는 늘 보인다 */
+        #searchPanel .fs-body {
+            flex: 0 1 auto;
+            min-height: 0;
             overflow-y: auto;
-            padding: 0 24px 10px;
+            overscroll-behavior: contain;
+            margin: -4px -16px 0;
+            padding: 2px 16px 4px;
         }
 
         .fs-section {
-            margin-bottom: 25px;
+            margin-bottom: 16px;
         }
 
         .fs-label {
             font-size: 15px;
             font-weight: 700;
             color: var(--nurungji-brown);
-            margin-bottom: 12px;
+            margin-bottom: 8px;
             display: block;
         }
 
@@ -2568,6 +2526,7 @@
             border-radius: 20px;
             border: 1px solid rgba(141, 110, 99, 0.3);
             background: rgba(255, 255, 255, 0.8);
+            font-family: inherit;
             font-size: 14px;
             color: #5d4037;
             font-weight: 600;
@@ -2590,11 +2549,13 @@
         }
 
         .chip:active {
-            transform: scale(0.95);
+            transform: scale(var(--press)); transition-duration: 0.08s;
         }
 
         .fs-footer {
-            padding: 12px 24px 15px;
+            flex: none;
+            margin: 0 -16px;
+            padding: 12px 16px 14px;
             border-top: 1px solid rgba(0, 0, 0, 0.05);
             display: flex;
             gap: 12px;
@@ -2618,24 +2579,7 @@
 
         .btn-reset:active,
         .btn-apply:active {
-            transform: scale(0.96);
-        }
-
-        .fs-handle-area {
-            width: 100%;
-            padding: 10px 0 20px 0;
-            display: flex;
-            justify-content: center;
-            cursor: grab;
-            background: transparent;
-            border-radius: 0 0 var(--radius-sheet) var(--radius-sheet);
-        }
-
-        .fs-handle {
-            width: 44px;
-            height: 5px;
-            background: var(--handle-color);
-            border-radius: 3px;
+            transform: scale(var(--press-wide)); transition-duration: 0.08s;
         }
 
         .expand-hint {
@@ -2755,7 +2699,7 @@
 
         .btn-close:active,
         .btn-down:active {
-            transform: scale(0.95);
+            transform: scale(var(--press-wide)); transition-duration: 0.08s;
         }
 
         /* 팀 등록 폼 모달 */
@@ -3040,7 +2984,7 @@
         }
 
         .sched-block-del:active {
-            transform: scale(0.9);
+            transform: scale(var(--press)); transition-duration: 0.08s;
         }
 
         .sched-add-btn {
@@ -3062,7 +3006,7 @@
         }
 
         .sched-add-btn:active {
-            transform: scale(0.98);
+            transform: scale(var(--press-wide)); transition-duration: 0.08s;
         }
 
         /* ── i18n (외국인 타겟): 언어 토글 + 6인제 강조 ── */
@@ -3398,7 +3342,7 @@
         }
 
         .pl-back-btn:active {
-            transform: scale(0.97);
+            transform: scale(var(--press)); transition-duration: 0.08s;
         }
 
         .pl-header {
@@ -3465,7 +3409,7 @@
         }
 
         .pl-item:active {
-            transform: scale(0.99);
+            transform: scale(var(--press-wide)); transition-duration: 0.08s;
             box-shadow: 0 3px 10px rgba(93, 64, 55, 0.1);
         }
 
@@ -3571,7 +3515,7 @@
         }
 
         .pl-share-btn:active {
-            transform: scale(0.94);
+            transform: scale(var(--press)); transition-duration: 0.08s;
         }
 
         /* 목록 카드의 인스타 핸들 — 외국인에게 건네는 주 연락처라 눈에 띄게 */
@@ -3780,7 +3724,7 @@
         }
 
         .ps-join-btn:active {
-            transform: scale(0.98);
+            transform: scale(var(--press-wide)); transition-duration: 0.08s;
         }
 
         .ps-cancel-btn {
@@ -3986,7 +3930,7 @@
         }
 
         .share-menu-item:active {
-            transform: scale(0.99);
+            transform: scale(var(--press-wide)); transition-duration: 0.08s;
         }
 
         .share-menu-cancel {
@@ -4019,7 +3963,7 @@
         }
 
         .btn-story-card:active {
-            transform: scale(0.98);
+            transform: scale(var(--press-wide)); transition-duration: 0.08s;
         }
 
         /* 인스타 릴스/게시물 임베드 (A: 공개 콘텐츠 큐레이션) — 클럽/픽업 상세 공용 */
@@ -4057,7 +4001,7 @@
         }
 
         .ps-share-story-btn:active {
-            transform: scale(0.98);
+            transform: scale(var(--press-wide)); transition-duration: 0.08s;
         }
 
         .ps-notes {
@@ -4372,9 +4316,27 @@
                 animation: none;
             }
 
+            /* 휴대폰의 '움직임 줄이기'는 화면 전체에 듣는다. 기다림을 알리는 스피너만 천천히 돈다.
+               JS 로 움직이는 것은 spring.js calmMotion() 을 본다 */
+            *:not(.al-spinner),
+            *::before,
+            *::after {
+                animation-duration: 0.01ms !important;
+                animation-delay: 0s !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+                transition-delay: 0s !important;
+                scroll-behavior: auto !important;
+            }
+
             .al-spinner {
                 animation-duration: 2.4s;
             }
+        }
+
+        /* 화면 확대를 막지 않는 대신, iOS 가 작은 글자 입력 칸을 누를 때 멋대로 확대하지 않게 */
+        @supports (-webkit-touch-callout: none) {
+            input, select, textarea { font-size: 16px !important; }
         }
 
         /* [로그인 수단 스탬프 — 이스터에그]

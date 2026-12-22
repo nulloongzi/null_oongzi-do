@@ -27,6 +27,8 @@ js/                 ← 기능별 JS 모듈
   registration.js   ← 팀 등록 (Firebase Storage)
   share.js          ← 공유/스크린샷
   back-nav.js       ← 폰 뒤로가기로 열린 창(시트·팝업) 닫기 — 창을 열 때 backNav.open, 다른 방법으로 닫을 때 backNav.closed
+  spring.js         ← 손을 뗀 뒤의 움직임 계산(시트 스프링·고무줄·움직임 줄이기 window.calmMotion)
+  popup-motion.js   ← 도시락·내 카드가 버튼에서 나와 버튼으로 돌아가는 움직임(window.popIn/popOut)
   toast.js          ← 화면을 막지 않는 짧은 알림 window.showToast (alert 대신)
   field-error.js    ← 입력 실수를 틀린 칸 바로 아래에 window.fieldError (alert 대신)
   dialog.js         ← 누룽지 모양 가운데 팝업 window.nzConfirm / nzPrompt (confirm·prompt 대신)

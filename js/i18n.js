@@ -70,7 +70,8 @@
         lb_add_btn: { ko: '도시락에 담기', en: 'Pack it' },
         lb_add_name_empty: { ko: '이름을 적어 주세요', en: 'Enter a name.' },
         lb_add_time_empty: { ko: '시간을 적어 주세요 (예: 월 19:00~21:00)', en: 'Enter a time (e.g. 월 19:00~21:00).' },
-        lb_remove_btn: { ko: '빼기', en: 'Take out' },
+        lb_removed: { ko: '도시락에서 뺐어요', en: 'Taken out of your lunchbox' },
+        undo: { ko: '되돌리기', en: 'Undo' },
         pk_delete_btn: { ko: '게임 지우기', en: 'Delete game' },
         ad_leave_btn: { ko: '관리자에서 빠지기', en: 'Leave as admin' },
         copy_manual_title: { ko: '링크를 직접 복사해 주세요', en: 'Copy the link' },
@@ -110,7 +111,6 @@
         share_wrap: { ko: '🎁 포장하기', en: '🎁 Wrap it up' },
 
         // 필터 시트
-        filter_title: { ko: '검색 조건 설정', en: 'Filters' },
         region_label: { ko: '📍 지역 (중복 선택 가능)', en: '📍 Region (multi-select)' },
         r_seoul: { ko: '서울', en: 'Seoul' },
         r_gyeonggi: { ko: '경기', en: 'Gyeonggi' },
@@ -138,7 +138,7 @@
         t_6s: { ko: '6인제', en: '6s (6-a-side)' },
         t_any: { ko: '무관', en: 'Anyone' },
         reset: { ko: '초기화', en: 'Reset' },
-        apply: { ko: '적용하기', en: 'Apply' },
+        fs_show: { ko: '{n}곳 보기', en: 'Show {n}' },
 
         // 바텀시트 (클럽 상세)
         sheet_title_ph: { ko: '팀 이름', en: 'Team name' },
@@ -185,7 +185,6 @@
         reels_hidden_notice: { ko: '운영자가 이 릴스를 숨겼어요. 문의는 누룽지도 운영팀으로 해 주세요.', en: 'Reels were hidden by the moderators. Please contact the Nulloongzi-do team.' },
         insta_reel_title: { ko: '📷 인스타 릴스 · 게시물', en: '📷 Instagram reel · post' },
         insta_reel_open: { ko: '탭하면 인스타그램에서 봐요', en: 'Tap to view on Instagram' },
-        fs_keyword_label: { ko: '🔎 키워드', en: '🔎 Keyword' },
         reg_link_label: { ko: '가입/문의 링크 (선택)', en: 'Join/contact link (optional)' },
         reg_link_ph: { ko: '예: https://open.kakao.com/o/...', en: 'e.g. https://open.kakao.com/o/...' },
         reg_submit: { ko: '등록하기', en: 'Register' },
@@ -218,7 +217,6 @@
         lb_added_team: { ko: '도시락에 담았어요 🍱', en: 'Packed into your lunchbox 🍱' },
         lb_bookmark_fail: { ko: '도시락에 담지 못했어요. 잠시 후 다시 해 주세요.', en: 'Couldn\'t pack it. Please try again in a moment.' },
         lb_deleted_team: { ko: '삭제된 팀', en: 'Deleted team' },
-        lb_remove_confirm: { ko: '이 반찬을 도시락에서 뺄까요?', en: 'Take this dish out of your lunchbox?' },
 
         // 공유
         // 포장 형태 칩 — 앱 share_mode_feed / share_mode_story 와 같은 문구

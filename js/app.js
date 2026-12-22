@@ -116,4 +116,7 @@
             }
         });
     }
+
+    // 4. iOS 사파리는 touchstart 를 듣는 곳이 있어야 닿는 순간 :active(눌림)를 보여 준다
+    document.addEventListener('touchstart', function () {}, { passive: true });
 })();

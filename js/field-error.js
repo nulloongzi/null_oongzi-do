@@ -79,7 +79,7 @@
         if (!/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) el.addEventListener('click', clear);
 
         if (opts.focus !== false) {
-            try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { el.scrollIntoView(); }
+            try { el.scrollIntoView({ block: 'center', behavior: window.calmMotion && window.calmMotion() ? 'auto' : 'smooth' }); } catch (e) { el.scrollIntoView(); }
             if (typeof el.focus === 'function') el.focus({ preventScroll: true });
         }
     };

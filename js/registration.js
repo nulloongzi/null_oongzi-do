@@ -14,7 +14,7 @@ window.showRegError = function (msg) {
     box.textContent = msg;
     box.style.display = 'block';
     var body = box.parentElement;
-    if (body && typeof body.scrollTo === 'function') { body.scrollTo({ top: 0, behavior: 'smooth' }); }
+    if (body && typeof body.scrollTo === 'function') { body.scrollTo({ top: 0, behavior: window.calmMotion() ? 'auto' : 'smooth' }); }
     else if (body) { body.scrollTop = 0; }
 };
 
