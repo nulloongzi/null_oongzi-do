@@ -567,6 +567,59 @@ describe('같이 뛴 사람 섞기', () => {
     });
 });
 
+describe('두 경기 연속 쉬는 사람 줄이기', () => {
+    let realRandom;
+    beforeEach(() => { realRandom = Math.random; Math.random = seededRandom(20261222); });
+    afterEach(() => { Math.random = realRandom; });
+
+    const ONE = (pos, n) => Array.from({ length: n }, (_, i) => ({ name: pos + i, tier: { [pos]: 'main' }, here: true }));
+
+    /** 라운드를 뽑아 확정하기를 되풀이하고, 사람마다 뛴 경기(O)와 쉰 경기(-)를 잇는다. */
+    function playDay(ps, rounds) {
+        const seq = {};
+        ps.forEach((p) => { seq[p.id] = ''; });
+        for (let r = 0; r < rounds; r++) {
+            const games = box.solveRound(ps, 3);
+            assert.ok(games);
+            games.forEach((g) => {
+                const on = new Set(g.teams.flatMap((t) => t.map((x) => x.id)));
+                ps.forEach((p) => { seq[p.id] += on.has(p.id) ? 'O' : '-'; });
+            });
+            box.current = { round: box.round, games, mode: box.mode, sport: 'v6' };
+            box.commit();
+        }
+        return Object.values(seq);
+    }
+
+    test('20명 자유 편성 3라운드 — 라운드가 바뀌는 사이에도 연속으로 쉬지 않는다', () => {
+        const people = [].concat(ONE('S', 3), ONE('OH', 5), ONE('OP', 3), ONE('MB', 3), ONE('Li', 3), [
+            { name: '어디든', tier: {}, here: true },
+            { name: '둘', tier: { OH: 'main', OP: 'sub' }, here: true },
+            { name: '셋', tier: { OH: 'main', OP: 'sub', MB: 'sub' }, here: true },
+        ]);
+        const seqs = playDay(setup(box, people, { allowed: ['mb1li'] }), 3);
+        assert.strictEqual(seqs.filter((s) => s.includes('--')).length, 0, seqs.join(' '));
+        const plays = seqs.map((s) => s.split('O').length - 1);
+        assert.ok(Math.max(...plays) - Math.min(...plays) <= 1, '출전 수도 1경기 차 안: ' + plays);
+    });
+
+    test('쉬는 중인 경기 수는 확정한 라운드를 넘어 이어지고, 자리에 없던 경기에서 끊긴다', () => {
+        const ps = setup(box, roster(3, null));
+        const [a, b, c] = ps.map((p) => p.id);
+        const game = (on, bench) => ({ teams: [on.map((id) => ({ id })), []], bench: bench.map((id) => ({ id })) });
+        box.pastRounds = [
+            { games: [game([a], [b, c]), game([a], [b, c])] },
+            { games: [game([a, c], [b]), game([b], [a])] },
+        ];
+        assert.strictEqual(box.benchStreakOf(a), 1);
+        assert.strictEqual(box.benchStreakOf(b), 0);
+        assert.strictEqual(box.benchStreakOf(c), 0, '마지막 경기에 없던 사람은 쉰 게 아니다');
+        box.pastRounds.pop();
+        assert.strictEqual(box.benchStreakOf(c), 2);
+        assert.strictEqual(box.snapshot(ps)[c].bstreak, 2);
+    });
+});
+
 describe('날짜별 안치기', () => {
     test('처음 쓰면 오늘 날짜 하나로 시작한다', () => {
         assert.strictEqual(box.days.length, 1);

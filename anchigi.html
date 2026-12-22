@@ -2077,6 +2077,9 @@
     var PIN_SLOT_BONUS = 9.0;
     /* 직전 경기에 대기한 사람을 또 대기시키는 벌점. 연속 대기를 막는다 */
     var BENCH_STREAK_PENALTY = 9.0;
+    /* 직전 경기를 쉰 사람을 자리 후보 앞쪽으로 당기는 값. 끝난 배치를 비교만 해선
+       뽑아 본 후보 안에 연속 대기 없는 배치가 없을 때가 많아, 고를 때부터 민다 */
+    var BENCH_STREAK_SLOT_BONUS = 9.0;
     /* 사람이 없어 비워 둔 자리 하나당 비용. 채울 수 있으면 반드시 채우게 한다 */
     var EMPTY_SLOT_COST = 40.0;
     /* ☕ 첫 경기 쉬기를 고른 사람을 그 경기에 넣는 비용. 빈자리(EMPTY_SLOT_COST)보다는
@@ -2108,6 +2111,7 @@
       c += (2 - (s.fit[pos] || 0)) * f.fitW;
       c -= (POS.length - nOpt) * 1.0;
       if (s.early) c -= EARLY_SLOT_BONUS;
+      c -= (s.bstreak || 0) * BENCH_STREAK_SLOT_BONUS;
       /* 고정(📌)한 자리면 크게 깎아, 그 사람이 실제로 그 자리에 들어가게 한다.
          자리 자체는 search() 의 하드 제약이 이미 막아 두었고, 여기서는
          '대기로 밀리지 않게' 우선순위를 준다. */
@@ -2145,6 +2149,20 @@
       var lv = parseTime(p.leave), end = parseTime(schedule.end);
       return lv !== null && end !== null && lv < end;
     }
+    /* 확정한 경기까지 이어서 몇 경기째 쉬는 중인지. 라운드가 바뀌어도 이어 센다 —
+       라운드마다 0으로 돌리면 마지막 경기와 다음 첫 경기를 내리 쉬는 걸 못 본다.
+       자리에 없던 경기(불참 · 먼저 감)를 만나면 거기서 끊는다. */
+    function benchStreakOf(id) {
+      var n = 0, r, g, gs;
+      for (r = pastRounds.length - 1; r >= 0; r--) {
+        gs = pastRounds[r].games || [];
+        for (g = gs.length - 1; g >= 0; g--) {
+          if (!(gs[g].bench || []).some(function (b) { return b.id === id; })) return n;
+          n++;
+        }
+      }
+      return n;
+    }
     function snapshot(present) {
       var o = {};
       var avg = 0;
@@ -2156,7 +2174,7 @@
         POS.forEach(function (P) { fit[P] = fitOf(p, P); pc[P] = s.pos[P] || 0; });
         var mt = {}, m0 = s.mates || {}, q;
         for (q in m0) mt[q] = m0[q];
-        o[p.id] = { play: s.play, bench: s.bench, bstreak: 0, early: isEarly(p),
+        o[p.id] = { play: s.play, bench: s.bench, bstreak: benchStreakOf(p.id), early: isEarly(p),
           fit: fit, pin: pinOf(p), pos: pc,
           /* 같은 팀으로 뛴 경기 수(상대 id → 횟수). 라운드 안에서도 경기마다 는다 */
           mates: mt,
@@ -2686,7 +2704,8 @@
     }
 
     /* 한 경기를 마친 뒤 라운드 안의 누적치를 갱신한다.
-       연속 대기(bstreak)는 여기서만 오르내린다 — 뛰면 0으로 돌아간다. */
+       연속 대기(bstreak)는 앞 라운드에서 이어받아(benchStreakOf) 여기서 오르내린다
+       — 뛰면 0으로 돌아간다. */
     function applyGame(sc, g) {
       g.teams.forEach(function (t) {
         /* 같은 팀으로 뛴 횟수 — 라운드 안 다음 경기부터 바로 반영한다 */
