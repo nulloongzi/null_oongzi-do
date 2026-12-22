@@ -1011,3 +1011,33 @@ test('인증 신청 칸: 공동 관리자에게 보이고, 빠진 등록자·운
     expect(shown.owner).toBe(false);  // admins 에 없는 처음 등록자
     expect(shown.op).toBe(false);     // 운영자(admins 에 없음)
 });
+
+test('릴스 미리보기: 라벨을 길게 누르면 열리고, 커버에서 브라우저 이미지 메뉴가 뜨지 않는다', async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const page = await ctx.newPage();
+    await page.goto('/');
+    await page.evaluate(() => {
+        window._menus = [];
+        window.addEventListener('contextmenu', (e) => window._menus.push({ tag: e.target.tagName, blocked: e.defaultPrevented }));
+        const el = window.buildClubLabelEl({
+            id: 'peek1', name: '길게팀', insta_reels: ['https://www.instagram.com/reel/ABC123/'],
+            insta_reel_covers: { ABC123: '/logo.png' }
+        }, false);
+        el.id = 'peekLabel';
+        el.style.cssText = 'position:fixed;left:150px;top:400px;z-index:800;';
+        document.body.appendChild(el);
+    });
+    const cdp = await ctx.newCDPSession(page);
+    const b = await page.locator('#peekLabel').boundingBox();
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: b.x + b.width / 2, y: b.y + b.height / 2 }] });
+    const cover = page.locator('img[src="/logo.png"][referrerpolicy="no-referrer"]');
+    await expect(cover).toBeVisible();
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    // 헤드리스 크롬은 터치 길게 누르기로 contextmenu 를 내지 않아, 같은 이벤트를 내는 우클릭으로 본다.
+    const c = await cover.boundingBox();
+    await page.mouse.click(c.x + c.width / 2, c.y + c.height / 4, { button: 'right' });
+    const menus = await page.evaluate(() => window._menus);
+    expect(menus.length).toBe(1);
+    expect(menus.filter((m) => !m.blocked || m.tag === 'IMG')).toEqual([]);
+    await ctx.close();
+});
