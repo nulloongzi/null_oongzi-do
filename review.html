@@ -44,6 +44,10 @@
   .mail{display:block;text-align:center;text-decoration:none;color:inherit;background:var(--accent);border-radius:12px;
     font-weight:800;padding:12px 14px;margin:12px 0 0;overflow-wrap:anywhere}
   .meta a{color:inherit}
+  label{display:block;font-size:13px;font-weight:700;margin:0 0 4px}
+  textarea{font:inherit;color:inherit;width:100%;border:1px solid #D7CCC8;border-radius:12px;padding:10px 12px;background:#fff;resize:vertical}
+  #replyBox{margin:0 0 12px}
+  #replyBox .note{margin:4px 0 0}
   .note{font-size:13px;color:var(--sub);margin:8px 0 0}
   .result{font-size:16px;font-weight:700;white-space:pre-line}
   .focus{outline:3px solid var(--accent);outline-offset:2px}
@@ -63,7 +67,6 @@
       <p class="team" id="team"></p>
       <p class="sub" id="info"></p>
       <p class="detail" id="detail" hidden></p>
-      <a class="mail" id="mailLink" hidden></a>
       <a class="photo" id="photoLink" target="_blank" rel="noopener noreferrer" hidden><img id="photo" alt="증빙 사진"></a>
       <p class="nophoto" id="noPhoto" hidden>증빙 사진이 없어요.</p>
     </div>
@@ -83,6 +86,12 @@
       <div class="card" id="reportCard" hidden>
         <h2>어떻게 처리했나요?</h2>
         <div class="chips" id="resolutions" role="group" aria-label="처리 결과"></div>
+        <div id="replyBox" hidden>
+          <label for="reply">답글 (선택)</label>
+          <textarea id="reply" rows="4" maxlength="1000"></textarea>
+          <p class="note">보낸 사람이 고객센터에서 봐요. 처리 완료를 누른 뒤에는 고칠 수 없어요.</p>
+          <a class="mail" id="mailLink" hidden></a>
+        </div>
         <button type="button" class="primary approve" id="resolveBtn" disabled>✅ 처리 완료</button>
         <p class="note" id="reelsNote" hidden>팀은 두고 릴스만 내릴 수도 있어요.</p>
         <button type="button" id="hideReelsBtn" hidden style="width:100%;background:#fff;margin-top:8px">🙈 릴스 숨기고 닫기</button>
@@ -111,7 +120,7 @@
         return fetch(ENDPOINT, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ k: link.k, id: link.id, t: link.t, op: op, reason: reason || null })
+            body: JSON.stringify({ k: link.k, id: link.id, t: link.t, op: op, reason: reason || null, reply: $('reply').value.trim() || null })
         }).then(function (r) {
             return r.json().catch(function () { return {}; }).then(function (b) {
                 b._status = r.status;
@@ -123,6 +132,7 @@
     var STATUS = { approved: '승인됨', rejected: '거절됨', pending: '기다리는 중', resolved: '처리됨' };
     var TITLES = { verify: '팀 인증 신청', admin: '팀 관리자 신청', claim: '소유권 클레임' };
     var needsReason = true;
+    var hasContact = false;
 
     function chips(box, list, btn) {
         (list || []).forEach(function (r) {
@@ -145,13 +155,20 @@
         show('approveCard', false);
         show('rejectCard', false);
         show('reportCard', true);
+        hasContact = !!d.contact;
         if (d.contact) {
-            $('mailLink').href = 'mailto:' + encodeURIComponent(d.contact).replace('%40', '@')
-                + '?subject=' + encodeURIComponent('[누룽지도] 보내 주신 내용에 답장드려요')
-                + '&body=' + encodeURIComponent('\n\n---\n' + (d.detail || ''));
-            $('mailLink').textContent = '✉️ ' + d.contact + '에게 답장하기';
+            // 위에 쓴 답글을 그대로 메일에도 담는다 — 두 번 쓰지 않게.
+            var mail = function () {
+                $('mailLink').href = 'mailto:' + encodeURIComponent(d.contact).replace('%40', '@')
+                    + '?subject=' + encodeURIComponent('[누룽지도] 보내 주신 내용에 답장드려요')
+                    + '&body=' + encodeURIComponent($('reply').value.trim() + '\n\n---\n' + (d.detail || ''));
+            };
+            mail();
+            $('reply').addEventListener('input', mail);
+            $('mailLink').textContent = '✉️ ' + d.contact + '에게 메일로도 보내기';
             show('mailLink', true);
         }
+        show('replyBox', !!(d.can_reply || d.contact));
         chips($('resolutions'), d.reasons, $('resolveBtn'));
         show('hideReelsBtn', !!d.can_hide_reels);
         show('reelsNote', !!d.can_hide_reels);
@@ -187,7 +204,8 @@
             show('body', true);
             show('decide', false);
             say((d.kind === 'report' ? '이미 처리된 건이에요 (' : '이미 처리된 신청이에요 (') + (STATUS[d.status] || d.status) + ')'
-                + (d.reject_reason ? '\n사유: ' + d.reject_reason : ''));
+                + (d.reject_reason ? '\n사유: ' + d.reject_reason : '')
+                + (d.reply ? '\n\n남긴 답글\n' + d.reply : ''));
             return;
         }
 
@@ -228,6 +246,12 @@
     function decide(op) {
         if (busy) return;
         if ((op === 'resolve' || (op === 'reject' && needsReason)) && !picked) return;
+        // '답했어요'만 남고 정작 답은 없는 일을 막는다. 메일로 답했으면 답글은 비워도 된다.
+        if (op === 'resolve' && picked === 'answered' && !hasContact && !$('replyBox').hidden && !$('reply').value.trim()) {
+            say('답글을 적어 주세요. 보낸 사람이 고객센터에서 봐요.');
+            $('reply').focus();
+            return;
+        }
         busy = true;
         ['approveBtn', 'rejectBtn', 'resolveBtn', 'hideReelsBtn'].forEach(function (id) { $(id).disabled = true; });
         call(op, op === 'reject' || op === 'resolve' ? picked : null).then(function (b) {

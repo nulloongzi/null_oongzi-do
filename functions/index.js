@@ -283,6 +283,7 @@ var opsInbox = require("./ops-inbox")({
 
 exports.adminInbox = onCall({ secrets: [APP_SECRET] }, opsInbox.inboxHandler);
 exports.adminTelegram = onCall(opsInbox.telegramHandler);
+exports.mySupport = onCall(opsInbox.mySupportHandler);
 exports.opsDailyDigest = onSchedule({
     schedule: "0 9 * * *", timeZone: "Asia/Seoul",
     secrets: [KAKAO_TOKEN, KAKAO_REFRESH_TOKEN, KAKAO_REST_API_KEY, KAKAO_CLIENT_SECRET, APP_SECRET]
@@ -1223,31 +1224,33 @@ exports.chatbotReportDone = onRequest(CHATBOT_OPTS, async function (req, res) {
 
 // 신고·문의 닫기 — 챗봇 '신고관리'와 처리 화면(reviewRequest) 공통.
 // 답장용 메일이 있으면 90일 뒤 지울 날짜를 적어 둔다(ops-inbox.js purgeContacts).
-function reportClosePatch(d, resolution, by) {
+// 답글(reply)은 보낸 사람이 고객센터(support.html)에서 본다.
+function reportClosePatch(d, resolution, by, reply) {
     var patch = {
         status: "resolved",
         resolved_at: admin.firestore.FieldValue.serverTimestamp(),
         resolved_by: by
     };
     if (resolution) patch.resolution = resolution;
+    if (reply) patch.reply = reply;
     if (d.contact) patch.contact_purge_at = new Date(Date.now() + opsPure.CONTACT_KEEP_MS);
     return patch;
 }
 
 // 결과: missing | done | resolved
-async function closeReport(reportId, resolution, by) {
+async function closeReport(reportId, resolution, by, reply) {
     var ref = db.collection("reports").doc(String(reportId));
     var snap = await ref.get();
     if (!snap.exists) return { outcome: "missing", d: {} };
     var d = snap.data() || {};
     if (d.status !== "open") return { outcome: "done", d: d };
-    await ref.update(reportClosePatch(d, resolution, by));
+    await ref.update(reportClosePatch(d, resolution, by, reply));
     console.log("신고 처리 완료 - report_id:", reportId, "resolution:", resolution || "-");
     return { outcome: "resolved", d: d };
 }
 
 // 결과: missing | no_target | target_missing | hidden
-async function hideReportReels(reportId, who) {
+async function hideReportReels(reportId, who, reply) {
     var reportRef = db.collection("reports").doc(String(reportId));
     var reportSnap = await reportRef.get();
     if (!reportSnap.exists) return { outcome: "missing", d: {} };
@@ -1264,7 +1267,7 @@ async function hideReportReels(reportId, who) {
         reels_hidden_at: admin.firestore.FieldValue.serverTimestamp(),
         reels_hidden_by: who
     });
-    if (d.status === "open") batch.update(reportRef, reportClosePatch(d, "reels_hidden", who));
+    if (d.status === "open") batch.update(reportRef, reportClosePatch(d, "reels_hidden", who, reply));
     await batch.commit();
     console.log("릴스 숨김 - report_id:", reportId, "target:", col + "/" + d.target_id);
     return { outcome: "hidden", d: d, path: col + "/" + d.target_id };
@@ -1942,21 +1945,25 @@ function reportReviewInfo(d) {
         // 답장할 메일은 처리 전에만 내보낸다.
         contact: open && d.contact ? String(d.contact) : "",
         can_hide_reels: open && hasTarget,
+        // 카톡 제보·탈퇴한 사람의 글은 고객센터에서 볼 사람이 없다.
+        can_reply: open && !!d.reporter_uid,
+        reply: d.reply || "",
         reasons: opsPure.REPORT_RESOLUTIONS
     };
 }
 
-async function reviewReport(id, op, resolutionIn) {
+async function reviewReport(id, op, resolutionIn, replyIn) {
+    var reply = opsPure.cleanReply(replyIn);
     if (op === "hide_reels") {
-        var h = await hideReportReels(id, "review_link");
+        var h = await hideReportReels(id, "review_link", reply);
         return { outcome: h.outcome === "hidden" ? "resolved" : "error", message: hideReelsText(h) };
     }
     var resolution = opsPure.reportResolution(resolutionIn);
     if (!resolution) return { outcome: "need_reason", message: "어떻게 처리했는지 골라 주세요." };
-    var r = await closeReport(id, resolution, "review_link");
+    var r = await closeReport(id, resolution, "review_link", reply);
     if (r.outcome === "missing") return { outcome: "missing", message: "이 건을 찾지 못했어요." };
     if (r.outcome === "done") return { outcome: "done", message: "이미 처리된 건이에요." };
-    return { outcome: "resolved", message: "✅ 처리 완료로 표시했어요." };
+    return { outcome: "resolved", message: reply ? "✅ 답글을 남기고 처리 완료로 표시했어요." : "✅ 처리 완료로 표시했어요." };
 }
 
 async function reviewDecide(kind, id, approve, reasonIn) {
@@ -2006,7 +2013,7 @@ exports.reviewRequest = onRequest(
             if (op === "info") { res.json(await reviewInfo(kind, id)); return; }
             if (kind === "report") {
                 if (op !== "resolve" && op !== "hide_reels") { res.status(400).json({ error: "bad_op" }); return; }
-                res.json(await reviewReport(id, op, b.reason));
+                res.json(await reviewReport(id, op, b.reason, b.reply));
                 return;
             }
             if (op !== "approve" && op !== "reject") { res.status(400).json({ error: "bad_op" }); return; }

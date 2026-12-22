@@ -26,6 +26,8 @@ js/                 ← 기능별 JS 모듈
   toast.js          ← 화면을 막지 않는 짧은 알림 window.showToast (alert 대신)
   field-error.js    ← 입력 실수를 틀린 칸 바로 아래에 window.fieldError (alert 대신)
   dialog.js         ← 누룽지 모양 가운데 팝업 window.nzConfirm / nzPrompt (confirm·prompt 대신)
+  support-receipts.js ← 신고·문의 접수증(localStorage) + 새 답글 알림
+  support.js        ← 고객센터(support.html): 내가 보낸 신고·문의와 답글
   app.js            ← 초기화 오케스트레이션
 functions/          ← Cloud Functions (인증 알림, 카카오 챗봇, 관리 스크립트)
 assets/             ← 이미지 에셋

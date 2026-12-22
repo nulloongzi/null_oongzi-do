@@ -181,11 +181,16 @@
                     ? window.firebaseServerTimestamp() : new Date()
             };
             if (contact) doc.contact = contact;
-            return window.firebaseDB.collection('reports').add(doc);
+            return window.firebaseDB.collection('reports').add(doc).then(function (ref) {
+                if (ref && ref.id && window.supportReceipts) {
+                    var u = window.currentUser;
+                    window.supportReceipts.add(ref.id, u && !u.isAnonymous ? '' : uid);
+                }
+            });
         }).then(function () {
             if (window.track) window.track('report_submit', { kind: item.kind, id: item.id, reason: inquiry ? 'inquiry' : reason });
             window.closeReportModal();
-            window.showToast(window.t(inquiry ? 'iq_done' : 'rp_done'));
+            window.showToast(window.t(inquiry ? 'iq_done' : 'rp_done_support'));
         }).catch(function (e) {
             console.warn('신고 전송 실패:', e && e.message);
             // 통로 자체가 막히면 안 된다 — 메일로 폴백해서 신고를 잃지 않는다.

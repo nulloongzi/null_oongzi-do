@@ -231,6 +231,50 @@ describe('아침 재알림', () => {
     });
 });
 
+describe('고객센터 — 내가 보낸 글과 답글', () => {
+    const anon = 'anonUid1';
+    beforeEach(() => {
+        docs['reports/mine'] = { status: 'open', kind: 'inquiry', target_name: '', detail: '질문', reporter_uid: 'u1', contact: 'me@x.com', created_at: at(1) };
+        docs['reports/anon'] = { status: 'open', kind: 'club', target_name: '가나배구', reason: 'closed', reporter_uid: anon, created_at: at(2) };
+        docs['reports/other'] = { status: 'open', kind: 'inquiry', detail: '남의 글', reporter_uid: 'u2', created_at: at(1) };
+        docs['reports/gone'] = { status: 'open', kind: 'inquiry', detail: '탈퇴한 사람 글', created_at: at(1) };
+    });
+    const mine = async (uid, receipts) => (await fns.mySupport({ auth: uid ? { uid } : null, data: { receipts } })).items;
+
+    test('내 계정 글과 접수증이 맞는 글만, 최근 것부터', async () => {
+        assert.deepStrictEqual((await mine('u1', [{ id: 'anon', uid: anon }])).map((i) => i.id), ['mine', 'anon']);
+        assert.deepStrictEqual((await mine(null, [{ id: 'anon', uid: anon }])).map((i) => i.id), ['anon']);
+        assert.deepStrictEqual(await mine(null), []);
+    });
+    test('id 만 알거나 uid 가 틀리거나 신고자가 지워진 글은 열리지 않는다', async () => {
+        const got = await mine('u1', [
+            { id: 'other' }, { id: 'other', uid: 'u1' }, { id: 'gone', uid: 'undefined' }, { id: 'gone', uid: '' },
+            { id: 'gone' }, { id: 'none', uid: 'u2' }, { id: '../admins/boss', uid: 'u1' }, null, 'x']);
+        assert.deepStrictEqual(got.map((i) => i.id), ['mine']);
+        assert.deepStrictEqual((await mine('u1', 'x')).map((i) => i.id), ['mine']);
+    });
+    test('답글은 처리한 뒤 보이고, 메일·uid·처리한 사람은 나가지 않는다', async () => {
+        assert.strictEqual((await review('report', 'mine', { op: 'info' })).body.can_reply, true);
+        const r = await review('report', 'mine', { op: 'resolve', reason: 'answered', reply: '  이렇게 하시면 돼요  ' });
+        assert.match(r.body.message, /답글을 남기고/);
+        const [it] = await mine('u1');
+        assert.strictEqual(it.status, 'resolved');
+        assert.strictEqual(it.reply, '이렇게 하시면 돼요');
+        assert.ok(!/me@x\.com|review_link|"u1"/.test(JSON.stringify(it)));
+        // 이미 처리된 글의 답글은 덮어쓰지 못한다
+        assert.strictEqual((await review('report', 'mine', { op: 'resolve', reason: 'fixed', reply: '바꿈' })).body.outcome, 'done');
+        assert.strictEqual(docs['reports/mine'].reply, '이렇게 하시면 돼요');
+    });
+    test('릴스 숨김에도 답글이 남는다. 답글은 1000자까지, 카톡 제보엔 답글 칸이 없다', async () => {
+        docs['reports/anon'].target_id = 'c1';
+        docs['clubs/c1'] = { name: '가나배구' };
+        await review('report', 'anon', { op: 'hide_reels', reply: '가'.repeat(1500) });
+        assert.strictEqual(docs['reports/anon'].reply.length, ops.REPLY_MAX);
+        docs['reports/k'] = { status: 'open', kind: 'chatbot', detail: '제보' };
+        assert.strictEqual((await review('report', 'k', { op: 'info' })).body.can_reply, false);
+    });
+});
+
 describe('처리 화면 — 신고·문의·클레임', () => {
     test('문의: 결과를 골라야 닫히고, 메일은 90일 뒤 지울 날짜가 붙는다', async () => {
         docs['reports/r'] = { status: 'open', kind: 'inquiry', detail: '질문', contact: 'me@x.com', created_at: at(1) };
