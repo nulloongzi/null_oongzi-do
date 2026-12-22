@@ -305,10 +305,9 @@ test('픽업 상세: 목록 패널이 그대로 정보창이 된다 (별도 시�
 test('데이터 신뢰도: 상세에 최종 확인일 + 신고 버튼', async ({ page }) => {
     await page.goto('/');
 
-    // 정책 4종이 필터 시트에서 도달 가능한지 (그전엔 직접 URL로만 열렸다)
-    await page.locator('#tbSearch').click();
-    await page.locator('#filterBtnIcon').click();
-    const policy = page.locator('.fs-policy');
+    // 정책 3종이 고객센터 창에서 도달 가능한지 (그전엔 직접 URL로만 열렸다)
+    await page.locator('#tbHelp').click();
+    const policy = page.locator('#helpPanel .hp-policy');
     await expect(policy).toBeVisible();
     await expect(policy.locator('a[href="terms.html"]')).toBeVisible();
     await expect(policy.locator('a[href="guidelines.html"]')).toBeVisible();
