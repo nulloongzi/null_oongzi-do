@@ -816,6 +816,7 @@ describe('경기 종류(남자겜 · 여자겜)와 소속 묶기', () => {
     }
 
     test('남자겜은 남자 전원 출전, 양 팀 남자 수 차이 1 이하', () => {
+        box.useTags = true;
         box.gameKinds = ['m', 'm', 'm'];
         box.grpBind = '';
         for (let r = 0; r < 5; r++) {
@@ -832,6 +833,7 @@ describe('경기 종류(남자겜 · 여자겜)와 소속 묶기', () => {
     });
 
     test('여자겜은 여자 전원 출전, 양 팀 여자 수 차이 1 이하', () => {
+        box.useTags = true;
         box.gameKinds = ['f', 'f', 'f'];
         box.grpBind = '';
         for (let r = 0; r < 5; r++) {
@@ -848,6 +850,7 @@ describe('경기 종류(남자겜 · 여자겜)와 소속 묶기', () => {
     });
 
     test('남자겜 + 소속 묶기: 같은 소속 남자는 한 팀, 남자는 전원 출전', () => {
+        box.useTags = true;
         box.gameKinds = ['m', 'f', 'm'];
         box.grpBind = 'm';
         for (let r = 0; r < 5; r++) {
@@ -871,6 +874,17 @@ describe('경기 종류(남자겜 · 여자겜)와 소속 묶기', () => {
         }
     });
 
+    test('추가 기능은 기본이 꺼져 있고, 꺼져 있으면 경기 종류 · 소속 묶기를 쓰지 않는다', () => {
+        assert.strictEqual(box.useTags, false);
+        box.gameKinds = ['f', 'f', 'f'];
+        box.grpBind = 'all';
+        const games = draw(box, day(), { sport: 'v9' });
+        assert.ok(games);
+        games.forEach((g) => assert.ok(!g.kind && !g.relaxed));
+        assert.strictEqual(box.genderOf(box.players[0]), '');
+        assert.strictEqual(box.players[0].g, 'm', '적어 둔 값은 남는다');
+    });
+
     test('일괄 추가에 성별 · 소속을 같이 적을 수 있다', () => {
         const p = box.normalizePlayer({ name: 'x', g: 'x', grp: '  ', tier: {} });
         assert.strictEqual(p.g, undefined);
@@ -879,6 +893,8 @@ describe('경기 종류(남자겜 · 여자겜)와 소속 묶기', () => {
 });
 
 describe('A · B · C 코어 성별 고르게', () => {
+    beforeEach(() => { box.useTags = true; });
+
     test('남 19 · 여 8 이면 세 코어에 남 6~7 · 여 2~3', () => {
         const people = [];
         for (let i = 0; i < 19; i++) people.push({ name: 'M' + i, g: 'm', tier: {}, here: true });

@@ -309,49 +309,73 @@
     }
 
     .ptoggle button[data-tier="sub"][data-p="S"],
-    .ptoggle button[data-tier="want"][data-p="S"] {
+    .ptoggle button[data-tier="want"][data-p="S"],
+    .ptoggle button[data-tier="sub"][data-p="S9"],
+    .ptoggle button[data-tier="want"][data-p="S9"] {
       color: var(--pos-s-ink);
     }
 
     .ptoggle button[data-tier="sub"][data-p="OP"],
-    .ptoggle button[data-tier="want"][data-p="OP"] {
+    .ptoggle button[data-tier="want"][data-p="OP"],
+    .ptoggle button[data-tier="sub"][data-p="R9"],
+    .ptoggle button[data-tier="want"][data-p="R9"] {
       color: var(--pos-op);
     }
 
     .ptoggle button[data-tier="sub"][data-p="OH"],
-    .ptoggle button[data-tier="want"][data-p="OH"] {
+    .ptoggle button[data-tier="want"][data-p="OH"],
+    .ptoggle button[data-tier="sub"][data-p="L9"],
+    .ptoggle button[data-tier="want"][data-p="L9"] {
       color: var(--pos-oh);
     }
 
     .ptoggle button[data-tier="sub"][data-p="MB"],
-    .ptoggle button[data-tier="want"][data-p="MB"] {
+    .ptoggle button[data-tier="want"][data-p="MB"],
+    .ptoggle button[data-tier="sub"][data-p="QK"],
+    .ptoggle button[data-tier="want"][data-p="QK"] {
       color: var(--pos-mb);
     }
 
     .ptoggle button[data-tier="sub"][data-p="Li"],
-    .ptoggle button[data-tier="want"][data-p="Li"] {
+    .ptoggle button[data-tier="want"][data-p="Li"],
+    .ptoggle button[data-tier="sub"][data-p="BK"],
+    .ptoggle button[data-tier="want"][data-p="BK"] {
       color: var(--pos-li);
     }
 
-    .ptoggle button[aria-pressed="true"][data-p="S"] {
+    .ptoggle button[data-tier="sub"][data-p="CH"],
+    .ptoggle button[data-tier="want"][data-p="CH"] {
+      color: var(--pos-ch);
+    }
+
+    .ptoggle button[aria-pressed="true"][data-p="S"],
+    .ptoggle button[aria-pressed="true"][data-p="S9"] {
       background: var(--pos-s);
       color: var(--pos-s-fg);
     }
 
-    .ptoggle button[aria-pressed="true"][data-p="OP"] {
+    .ptoggle button[aria-pressed="true"][data-p="OP"],
+    .ptoggle button[aria-pressed="true"][data-p="R9"] {
       background: var(--pos-op);
     }
 
-    .ptoggle button[aria-pressed="true"][data-p="OH"] {
+    .ptoggle button[aria-pressed="true"][data-p="OH"],
+    .ptoggle button[aria-pressed="true"][data-p="L9"] {
       background: var(--pos-oh);
     }
 
-    .ptoggle button[aria-pressed="true"][data-p="MB"] {
+    .ptoggle button[aria-pressed="true"][data-p="MB"],
+    .ptoggle button[aria-pressed="true"][data-p="QK"] {
       background: var(--pos-mb);
     }
 
-    .ptoggle button[aria-pressed="true"][data-p="Li"] {
+    .ptoggle button[aria-pressed="true"][data-p="Li"],
+    .ptoggle button[aria-pressed="true"][data-p="BK"] {
       background: var(--pos-li);
+    }
+
+    .ptoggle button[aria-pressed="true"][data-p="CH"] {
+      background: var(--pos-ch);
     }
 
     /* 명단 행 */
@@ -1340,6 +1364,11 @@
         draw_hint: '명단 탭에서 <b>온 사람만 체크</b>하고 뽑으세요. 마음에 안 들면 다시 뽑으면 돼요.',
         ok_abc: 'A · B · C 코어를 정하고 안 뛰는 팀에서 차출해 채웠어요. <b>차출</b> 표시가 붙은 사람은 원래 다른 팀이에요.',
         ok_free: '매 경기 두 팀을 새로 짰어요.',
+        extra_title: '추가 기능', on_word: '켬', off_word: '끔',
+        tags_btn: '성별 · 소속', tags_sub: '남자겜 · 여자겜 · 한 팀 묶기',
+        tags_hint: '켜면 명단에 성별 · 소속 칸이 생기고, 경기마다 남자겜 · 여자겜을 고르거나 같은 소속끼리 한 팀으로 묶을 수 있어요. 끄면 적어 둔 값은 남지만 배치에는 쓰지 않아요.',
+        bulk_hint_pos: '포지션을 같이 적어도 돼요. 예: <b>홍길동 세터 레프트</b><br>처음 적은 포지션이 주, 나머지는 가능으로 들어가요.',
+        bulk_hint: '성별 · 소속 · 포지션을 같이 적어도 돼요. 예: <b>남/홍길동/삼육대 세터 차</b><br>처음 적은 포지션이 주, 나머지는 가능으로 들어가요.',
         gk_title: '경기 종류', gk_hint: '남자겜은 남자부터, 여자겜은 여자부터 코트에 세우고 남는 자리를 다른 성별로 채워요. 먼저 채우는 성별은 <b>양 팀에 같은 수</b>(홀수면 1명 차이)로 나눠요. 성별은 명단 탭에서 이름 옆 <b>성별</b> 단추로 정해요. 자유 편성에서만 적용돼요.',
         gk_mix: '혼성', gk_m: '남자겜', gk_f: '여자겜',
         gb_title: '소속 한 팀 묶기', gb_off: '끔', gb_m: '남자겜만', gb_all: '모든 경기',
@@ -1484,6 +1513,11 @@
         draw_hint: 'On the Roster tab, <b>check who came</b>, then draw. Not happy? Just redraw.',
         ok_abc: 'Set A · B · C cores and filled gaps by borrowing from the team sitting out. Players marked <b>borrowed</b> belong to another team.',
         ok_free: 'Drafted two fresh teams for each game.',
+        extra_title: 'Extras', on_word: 'on', off_word: 'off',
+        tags_btn: 'Gender · group', tags_sub: 'men · women · one team',
+        tags_hint: 'When on, the roster gets gender and group fields, and you can pick men\'s or women\'s games or keep a group on one team. When off, what you entered is kept but not used for lineups.',
+        bulk_hint_pos: 'You can add seats too, e.g. <b>Alex S OH</b><br>The first seat becomes Main and the rest Can.',
+        bulk_hint: 'You can add gender, group and seats too, e.g. <b>M/Alex/ClubA S OH</b><br>The first seat becomes Main and the rest Can.',
         gk_title: 'Game type', gk_hint: 'A men\'s game puts men on court first and a women\'s game puts women first; the other seats go to everyone else. The first-filled gender is split <b>evenly between the two teams</b> (one apart if odd). Set gender with the <b>gender</b> button next to each name on the roster. Free draft only.',
         gk_mix: 'Mixed', gk_m: 'Men', gk_f: 'Women',
         gb_title: 'Keep groups together', gb_off: 'Off', gb_m: 'Men\'s games', gb_all: 'All games',
@@ -1907,11 +1941,15 @@
     if (typeof flexSlots !== 'number') flexSlots = null;
     /* 신청 포지션 다 해보기 — 각자 고른 주 · 가능 자리를 그날 한 번씩은 서 보게 한다 */
     var tryAll = load(K('tryall'), null) === true;
+    /* 추가 기능 '성별 · 소속'. 꺼져 있으면 칸도 안 보이고 배치에도 쓰지 않는다
+       (적어 둔 값은 남아 있어 다시 켜면 돌아온다) */
+    var useTags = load(K('gtags'), null) === true;
+    function genderOf(p) { return (useTags && p.g) || ''; }
     /* 경기 종류(경기 순번마다 '' 혼성 · 'm' 남자겜 · 'f' 여자겜)와 소속 묶기('' · 'm' · 'all') */
     var gameKinds = load(K('gkinds'), null) || [];
     var grpBind = load(K('grpbind'), null) || '';
-    function kindOf(gi) { var k = gameKinds[gi]; return (k === 'm' || k === 'f') ? k : ''; }
-    function bindFor(kind) { return grpBind === 'all' || (grpBind === 'm' && kind === 'm'); }
+    function kindOf(gi) { var k = useTags ? gameKinds[gi] : ''; return (k === 'm' || k === 'f') ? k : ''; }
+    function bindFor(kind) { return useTags && (grpBind === 'all' || (grpBind === 'm' && kind === 'm')); }
     /* 6인제 전술 — 5-1(세터 1) / 6-2(세터 2). 9인제에는 없다. */
     var tactic = load(K('tactic'), null) || '5-1';
     if (tactic !== '5-1' && tactic !== '6-2') tactic = '5-1';
@@ -2008,7 +2046,7 @@
       save(KEY_P, players); save(KEY_H, stat); save(K('round'), round);
       save(K('ngames'), nGames); save(K('mode'), mode); save(K('tpl'), allowed);
       save(K('prio'), prio); save(K('flex'), flexSlots); save(K('tactic'), tactic);
-      save(K('tryall'), tryAll); save(K('gkinds'), gameKinds); save(K('grpbind'), grpBind);
+      save(K('tryall'), tryAll); save(K('gtags'), useTags); save(K('gkinds'), gameKinds); save(K('grpbind'), grpBind);
       save(K('sport'), sport); save(K('meets'), meets); save(K('compact'), compact);
       save(K('schedule'), schedule);
       save(K('past'), pastRounds);
@@ -2251,8 +2289,9 @@
       present.forEach(function (q) { byId[q.id] = q; });
       assign.forEach(function (a) {
         if (a.empty || !byId[a.id]) return;
-        if (byId[a.id].g === 'f') gf[a.team]++;
-        else if (byId[a.id].g === 'm') gm[a.team]++;
+        var ag = genderOf(byId[a.id]);
+        if (ag === 'f') gf[a.team]++;
+        else if (ag === 'm') gm[a.team]++;
       });
       cost += (Math.abs(gf[0] - gf[1]) + Math.abs(gm[0] - gm[1])) * 4.0;
 
@@ -2626,7 +2665,7 @@
         order.forEach(function (c) {
           key[c] = mateWith(pi, cores[c]) - (szs[c] - cores[c].length) * 0.75 + Math.random() * 2.0;
           /* 성별을 정해 둔 사람은 세 코어에 고르게 — 같은 성별이 적은 코어부터 */
-          if (pi.g) key[c] += cores[c].filter(function (q) { return q.g === pi.g; }).length * 10;
+          if (genderOf(pi)) key[c] += cores[c].filter(function (q) { return q.g === pi.g; }).length * 10;
         });
         order.sort(function (a, b) { return key[a] - key[b]; });
         if (!order.length) return null;
@@ -3129,7 +3168,7 @@
       s += '<details class="fold-card"' + foldOpen + '><summary>' + L('card_settings') +
         ' <span class="muted">' + L('sport_' + sport) + (sport === 'v6' ? ' ' + L('tactic_' + tactic.replace('-', '')) : '') + ' · ' +
         (mode === 'abc' ? L('mode_abc') : L('mode_free')) + ' · ' + L('prio_' + (prio === 'variety' ? 'variety2' : 'custom')) +
-        (tryAll ? ' · ' + L('tryall_btn') : '') + '</span></summary>' +
+        (tryAll ? ' · ' + L('tryall_btn') : '') + (useTags ? ' · ' + L('tags_btn') : '') + '</span></summary>' +
         '<p class="muted" style="margin:0 0 7px"><b>' + L('sport_title') + '</b></p>' +
         '<div class="seg" id="sport">' + SPORTS.map(function (sp) {
           return '<button type="button" data-s="' + sp + '" aria-pressed="' + (sport === sp) + '">' +
@@ -3163,19 +3202,6 @@
         '<button type="button" aria-pressed="' + tryAll + '">' + L('tryall_btn') + '<small>' + L('tryall_sub') + '</small></button>' +
         '</div>' +
         '<p class="muted" style="margin:7px 0 0;font-size:12px">' + L('tryall_hint') + '</p>' +
-        '<p class="muted" style="margin:11px 0 7px"><b>' + L('gk_title') + '</b></p>' +
-        '<div class="row" id="gkinds">' + Array.apply(null, Array(nGames)).map(function (_, gi) {
-          var k = kindOf(gi);
-          return '<button type="button" class="chip" data-g="' + gi + '" aria-pressed="' + (k !== '') + '">' +
-            (gi + 1) + L('game_no_suf') + ' · <b>' + L('gk_' + (k || 'mix')) + '</b></button>';
-        }).join('') + '</div>' +
-        '<p class="muted" style="margin:7px 0 0;font-size:12px">' + L('gk_hint') + '</p>' +
-        '<p class="muted" style="margin:11px 0 7px"><b>' + L('gb_title') + '</b></p>' +
-        '<div class="seg" id="grpbind">' + ['', 'm', 'all'].map(function (v) {
-          return '<button type="button" data-b="' + v + '" aria-pressed="' + (grpBind === v) + '">' + L('gb_' + (v || 'off')) + '</button>';
-        }).join('') + '</div>' +
-        '<p class="muted" style="margin:7px 0 0;font-size:12px">' + L('gb_hint') + '</p>' +
-
         '<details class="fold-card" style="margin:11px 0 0"><summary>' + L('adv_title') +
         ' <span class="muted">' + L('flex_title') + ' ' + budStart() + ' · ' + L('games_count') + ' ' + nGames + '</span></summary>' +
         '<div class="row">' +
@@ -3196,6 +3222,28 @@
               L(t.labelK) + '<small>' + t.size + L('tpl_person') + ' · ' + L(t.descK) + '</small></button>';
           }).join('') + '</div>'
           : '') +
+        '</details>' +
+        /* 추가 기능 — 늘 쓰지는 않는 것. 기본은 꺼져 있다 */
+        '<details class="fold-card" style="margin:11px 0 0"' + (useTags ? ' open' : '') + '><summary>' + L('extra_title') +
+        ' <span class="muted">' + L('tags_btn') + ' ' + L(useTags ? 'on_word' : 'off_word') + '</span></summary>' +
+        '<div class="tpl" id="gtags">' +
+        '<button type="button" aria-pressed="' + useTags + '">' + L('tags_btn') + '<small>' + L('tags_sub') + '</small></button>' +
+        '</div>' +
+        '<p class="muted" style="margin:7px 0 0;font-size:12px">' + L('tags_hint') + '</p>' +
+        (useTags ? (
+        '<p class="muted" style="margin:11px 0 7px"><b>' + L('gk_title') + '</b></p>' +
+        '<div class="row" id="gkinds">' + Array.apply(null, Array(nGames)).map(function (_, gi) {
+          var k = kindOf(gi);
+          return '<button type="button" class="chip" data-g="' + gi + '" aria-pressed="' + (k !== '') + '">' +
+            (gi + 1) + L('game_no_suf') + ' · <b>' + L('gk_' + (k || 'mix')) + '</b></button>';
+        }).join('') + '</div>' +
+        '<p class="muted" style="margin:7px 0 0;font-size:12px">' + L('gk_hint') + '</p>' +
+        '<p class="muted" style="margin:11px 0 7px"><b>' + L('gb_title') + '</b></p>' +
+        '<div class="seg" id="grpbind">' + ['', 'm', 'all'].map(function (v) {
+          return '<button type="button" data-b="' + v + '" aria-pressed="' + (grpBind === v) + '">' + L('gb_' + (v || 'off')) + '</button>';
+        }).join('') + '</div>' +
+        '<p class="muted" style="margin:7px 0 0;font-size:12px">' + L('gb_hint') + '</p>'
+        ) : '') +
         '</details>' +
         '<div class="row" style="margin-top:11px">' +
         '<span class="chip" style="cursor:default">' + L('attend') + ' <b>' + n + L('people') + '</b></span>' +
@@ -3333,6 +3381,8 @@
       if (formEl) formEl.onclick = function (e) { toggleTpl(e); };
       var tryEl = document.getElementById('tryall');
       if (tryEl) tryEl.onclick = function () { tryAll = !tryAll; current = null; persist(); renderPlay(); };
+      var tagEl = document.getElementById('gtags');
+      if (tagEl) tagEl.onclick = function () { useTags = !useTags; current = null; persist(); renderPlay(); renderRoster(); };
       var gkEl = document.getElementById('gkinds');
       if (gkEl) gkEl.onclick = function (e) {
         var b = e.target.closest('button'); if (!b) return;
@@ -3518,11 +3568,11 @@
           (p.here ? 'true' : 'false') + '">✓</button><span class="nm" data-p="' + p.id + '">' + p.name + '</span>' +
           /* ✎ 이름 바꾸기 — 기록은 id 로 묶여 있어 그대로 이어진다 */
           '<button class="ren" type="button" data-i="' + i + '" data-act="rename" title="' + L('rename_title') + '" aria-label="' + L('rename_title') + '">✎</button>' +
-          /* 성별(남자겜 · 여자겜) · 소속(한 팀 묶기) */
-          '<button class="restbtn" type="button" data-i="' + i + '" data-act="gender" aria-pressed="' + !!p.g + '">' +
+          /* 성별(남자겜 · 여자겜) · 소속(한 팀 묶기) — 추가 기능을 켰을 때만 */
+          (useTags ? '<button class="restbtn" type="button" data-i="' + i + '" data-act="gender" aria-pressed="' + !!p.g + '">' +
           L(p.g ? 'g_' + p.g : 'g_none') + '</button>' +
           '<button class="restbtn" type="button" data-i="' + i + '" data-act="grp" aria-pressed="' + !!p.grp + '">' +
-          (p.grp ? escAttr(p.grp) : L('grp_none')) + '</button></div>' +
+          (p.grp ? escAttr(p.grp) : L('grp_none')) + '</button>' : '') + '</div>' +
           '<div class="ptoggle">' + POS.map(function (P) {
             /* '어디든'인 사람은 아직 아무것도 안 고른 상태 — 칩을 눌러 고르기 시작한다 */
             var t = rawTier(p, P);
@@ -3560,7 +3610,7 @@
         '<div class="card"><h3>' + L('bulk_add') + '</h3>' +
         '<textarea class="bulk" id="bulkTa" placeholder="' + L('bulk_ph') + '"></textarea>' +
         '<div class="row" style="margin-top:9px"><button class="btn ghost" id="bulkAdd">' + L('bulk_btn') + '</button></div>' +
-        '<p class="muted" style="margin:10px 0 0">' + L('flex_player_hint') + '</p></div>' +
+        '<p class="muted" style="margin:10px 0 0">' + L(useTags ? 'bulk_hint' : 'bulk_hint_pos') + '<br>' + L('flex_player_hint') + '</p></div>' +
         '<div class="card"><p class="muted" style="margin:0">' + L('tier_hint') + '</p>' +
         '<p class="muted" style="margin:8px 0 0">' + L('pin_hint') + '</p></div>' +
         '<div class="card"><h3>' + L('bulk') + '</h3><div class="row">' +
@@ -3589,7 +3639,11 @@
         if (!names.length) return;
         /* '남/홍길동/삼육대 세터 차' 처럼 성별 · 소속 · 포지션을 같이 적어도 된다.
            '/' 와 띄어쓰기로 끊고, 성별 · 포지션 말이 아닌 첫 낱말이 이름, 둘째가 소속.
-           포지션은 처음 적은 것이 주, 나머지는 가능. */
+           포지션은 처음 적은 것이 주, 나머지는 가능.
+           추가 기능(성별 · 소속)이 꺼져 있으면 소속을 가르지 않고 남은 낱말을 모두 이름으로 본다.
+           성별을 적어 넣었으면 쓰겠다는 뜻이니 켠다. */
+        var GW = /^(남|남자|m|M|여|여자|f|F|w|W)$/;
+        if (names.some(function (nm) { return nm.split(/[\/\s]+/).some(function (x) { return GW.test(x); }); })) useTags = true;
         names.forEach(function (nm) {
           var words = nm.split(/[\/\s]+/).filter(function (x) { return x; });
           var o = { tier: {}, here: true }, rest = [];
@@ -3608,8 +3662,8 @@
             }
             rest.push(x);
           });
-          o.name = rest[0] || nm;
-          if (rest[1]) o.grp = rest[1];
+          o.name = (useTags ? rest[0] : rest.join(' ')) || nm;
+          if (useTags && rest[1]) o.grp = rest[1];
           players.push(normalizePlayer(o));
         });
         ta.value = '';
@@ -3826,6 +3880,7 @@
         days: (syncDay(), days), day: dayId,
         settings: {
           sport: sport, tactic: tactic, mode: mode, prio: prio, flex: flexSlots, tryAll: tryAll,
+          gtags: useTags, gkinds: gameKinds, grpbind: grpBind,
           tpl: allowed, ngames: nGames, compact: compact, schedule: schedule
         }
       };
@@ -3866,6 +3921,9 @@
         if (PRIOS.indexOf(sg.prio) >= 0) prio = sg.prio;
         flexSlots = typeof sg.flex === 'number' ? sg.flex : null;
         tryAll = sg.tryAll === true;
+        useTags = sg.gtags === true;
+        gameKinds = Array.isArray(sg.gkinds) ? sg.gkinds : [];
+        grpBind = sg.grpbind === 'm' || sg.grpbind === 'all' ? sg.grpbind : '';
         if (Array.isArray(sg.tpl) && sg.tpl.length) allowed = sg.tpl;
         if (sg.ngames) nGames = sg.ngames;
         if (sg.schedule) schedule = sg.schedule;
