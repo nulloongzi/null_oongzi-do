@@ -69,6 +69,44 @@ test('첫 화면: 누룽지도 인스타그램 링크 (새 탭, 이름 있음, �
     expect(link.x).toBeGreaterThanOrEqual(tab.x + tab.width);
 });
 
+test('첫 화면: 고객센터 링크 (탭 줄 왼쪽 끝, 탭 줄과 안 겹침)', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto('/');
+    const help = page.locator('#supportLink');
+    await expect(help).toBeVisible();
+    await expect(help).toHaveAttribute('aria-label', /고객센터|Help center/);
+    const [tab, link] = await Promise.all([page.locator('.tab-bar').boundingBox(), help.boundingBox()]);
+    expect(link.x + link.width).toBeLessThanOrEqual(tab.x);
+    await help.click();
+    await expect(page).toHaveURL(/support\.html/);
+});
+
+// 띠는 위에 쌓지 않고 아래 FAB 사이에 — 두 탭, 앱 배너가 떠도 안 겹쳐야 한다
+test('자리 있어요 띠: 아래 버튼·픽업 목록과 안 겹침', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 664 });
+    await page.goto('/');
+    await page.evaluate(() => { document.getElementById('thisWeekStrip').hidden = false; });
+    const hits = () => page.evaluate(() => {
+        const box = (s) => document.querySelector(s).getBoundingClientRect();
+        const a = box('#thisWeekStrip');
+        const others = ['.fab-group', '#fabProfile', '#fabLunchbox', '#fabAnchigi', '.pickup-list-panel', '.tab-bar'];
+        return others.filter((s) => {
+            const b = box(s);
+            return b.width > 0 && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+        });
+    });
+    for (const tab of ['clubs', 'pickup']) {
+        for (const banner of [false, true]) {
+            await page.evaluate(([t, b]) => {
+                window.switchTab(t);
+                document.body.classList.toggle('app-banner-on', b);
+            }, [tab, banner]);
+            await expect(page.locator('#thisWeekStrip')).toBeVisible();
+            await expect.poll(hits, `${tab} 배너 ${banner}`).toEqual([]);
+        }
+    }
+});
+
 test('인터랙션: 필터 시트 열기', async ({ page }) => {
     await page.goto('/');
     await page.locator('#filterBtnIcon').click();

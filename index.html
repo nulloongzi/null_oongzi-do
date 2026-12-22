@@ -42,16 +42,16 @@
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-storage-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-functions-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-analytics-compat.js"></script>
-    <script src="js/firebase-init.js?v=66"></script>
-    <script src="js/dom-utils.js?v=66"></script>
-    <script src="js/urgent.js?v=66"></script>
-    <script src="js/this-week.js?v=66"></script>
-    <script src="js/back-nav.js?v=66"></script>
-    <script src="js/toast.js?v=66"></script>
-    <script src="js/field-error.js?v=66"></script>
-    <script src="js/dialog.js?v=66"></script>
+    <script src="js/firebase-init.js?v=67"></script>
+    <script src="js/dom-utils.js?v=67"></script>
+    <script src="js/urgent.js?v=67"></script>
+    <script src="js/this-week.js?v=67"></script>
+    <script src="js/back-nav.js?v=67"></script>
+    <script src="js/toast.js?v=67"></script>
+    <script src="js/field-error.js?v=67"></script>
+    <script src="js/dialog.js?v=67"></script>
     <!-- 소셜 로그인 진행 오버레이 — 첫 페인트 전에 상태를 잡아야 해서 head에서 로드 -->
-    <script src="js/auth-loading.js?v=66"></script>
+    <script src="js/auth-loading.js?v=67"></script>
 
 
     <!-- QR 코드 (인스타 스토리 카드의 ?spot= 딥링크) — 폰트와 동일 CDN(jsDelivr) 핀.
@@ -91,8 +91,13 @@
         <button type="button" id="tabPickup" class="tab-btn" role="tab" aria-selected="false" onclick="switchTab('pickup')" data-i18n="tab_pickup">픽업</button>
     </div>
 
+    <!-- 고객센터: 탭 줄 왼쪽 끝. 보낸 신고·문의의 답글과 문의하기가 있다 -->
+    <a id="supportLink" class="top-link" href="support.html" aria-label="고객센터" data-i18n-aria="sp_title">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 5.5h16A1.5 1.5 0 0 1 21.5 7v8.5A1.5 1.5 0 0 1 20 17h-8l-4.5 3.8V17H4a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 4 5.5Z"/><path d="M8 11.2h.01M12 11.2h.01M16 11.2h.01"/></svg>
+    </a>
+
     <!-- 누룽지도 인스타그램(@null_oongzi_do): 첫 화면에서 바로 보이게 탭 줄 오른쪽 끝. 페이지를 떠나는 링크라 <a>(새 탭) -->
-    <a id="instaLink" class="insta-link" href="https://www.instagram.com/null_oongzi_do/" target="_blank" rel="noopener" aria-label="누룽지도 인스타그램" data-i18n-aria="insta_link" onclick="window.track && window.track('insta_click', { from: 'home' })">
+    <a id="instaLink" class="top-link" href="https://www.instagram.com/null_oongzi_do/" target="_blank" rel="noopener" aria-label="누룽지도 인스타그램" data-i18n-aria="insta_link" onclick="window.track && window.track('insta_click', { from: 'home' })">
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="5.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.3" cy="6.7" r="1.25" fill="currentColor"/></svg>
     </a>
 
@@ -103,7 +108,7 @@
         <button type="button" class="empty-result-reset" onclick="resetFilters()" data-i18n="empty_result_reset">필터 지우기</button>
     </div>
 
-    <!-- 🍚 여기 자리 있어요?띠 — 예전 급구 티커 자리. 동호회·픽업 탭 모두, 갈 곳이 있을 때만 (js/this-week-ui.js) -->
+    <!-- 🍚 여기 자리 있어요?띠 — 예전 급구 티커 자리. 아래 FAB 사이. 동호회·픽업 탭 모두, 갈 곳이 있을 때만 (js/this-week-ui.js) -->
     <button type="button" id="thisWeekStrip" class="this-week-strip" onclick="openThisWeek()" hidden>
         <span class="tw-strip-head"><span id="twStripTitle"></span><span class="tw-strip-chev" aria-hidden="true">›</span></span>
         <span class="tw-strip-roll" aria-live="off"><span id="twStripRoll"></span></span>
@@ -623,34 +628,34 @@
     <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js"></script>
 
     <!-- App modules (순서 중요) -->
-    <script src="js/i18n.js?v=66"></script>
-    <script src="js/data.js?v=66"></script>
-    <script src="js/pickup-filter.js?v=66"></script>
-    <script src="js/pickup-data.js?v=66"></script>
-    <script src="js/profile.js?v=66"></script>
-    <script src="js/friends.js?v=66"></script>
-    <script src="js/friends-share.js?v=66"></script>
-    <script src="js/inbox-card.js?v=66"></script>
-    <script src="js/auth.js?v=66"></script>
-    <script src="js/social-auth.js?v=66"></script>
-    <script src="js/lunchbox.js?v=66"></script>
-    <script src="js/share.js?v=66"></script>
-    <script src="js/my-card.js?v=66"></script>
-    <script src="js/insta-embed.js?v=66"></script>
-    <script src="js/map-core.js?v=66"></script>
-    <script src="js/support-receipts.js?v=66"></script>
-    <script src="js/support-push.js?v=66"></script>
-    <script src="js/data-trust.js?v=66"></script>
-    <script src="js/club-detail.js?v=66"></script>
-    <script src="js/filters.js?v=66"></script>
-    <script src="js/registration.js?v=66"></script>
-    <script src="js/verification.js?v=66"></script>
-    <script src="js/pickup-ui.js?v=66"></script>
-    <script src="js/tabs.js?v=66"></script>
-    <script src="js/pickup-host.js?v=66"></script>
-    <script src="js/pickup-detail.js?v=66"></script>
-    <script src="js/this-week-ui.js?v=66"></script>
-    <script src="js/app.js?v=66"></script>
-    <script src="js/app-banner.js?v=66"></script>
+    <script src="js/i18n.js?v=67"></script>
+    <script src="js/data.js?v=67"></script>
+    <script src="js/pickup-filter.js?v=67"></script>
+    <script src="js/pickup-data.js?v=67"></script>
+    <script src="js/profile.js?v=67"></script>
+    <script src="js/friends.js?v=67"></script>
+    <script src="js/friends-share.js?v=67"></script>
+    <script src="js/inbox-card.js?v=67"></script>
+    <script src="js/auth.js?v=67"></script>
+    <script src="js/social-auth.js?v=67"></script>
+    <script src="js/lunchbox.js?v=67"></script>
+    <script src="js/share.js?v=67"></script>
+    <script src="js/my-card.js?v=67"></script>
+    <script src="js/insta-embed.js?v=67"></script>
+    <script src="js/map-core.js?v=67"></script>
+    <script src="js/support-receipts.js?v=67"></script>
+    <script src="js/support-push.js?v=67"></script>
+    <script src="js/data-trust.js?v=67"></script>
+    <script src="js/club-detail.js?v=67"></script>
+    <script src="js/filters.js?v=67"></script>
+    <script src="js/registration.js?v=67"></script>
+    <script src="js/verification.js?v=67"></script>
+    <script src="js/pickup-ui.js?v=67"></script>
+    <script src="js/tabs.js?v=67"></script>
+    <script src="js/pickup-host.js?v=67"></script>
+    <script src="js/pickup-detail.js?v=67"></script>
+    <script src="js/this-week-ui.js?v=67"></script>
+    <script src="js/app.js?v=67"></script>
+    <script src="js/app-banner.js?v=67"></script>
 </body>
 </html>
