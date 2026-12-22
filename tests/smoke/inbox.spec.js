@@ -23,6 +23,40 @@ async function openInbox(page, user, answers) {
     await page.goto('/inbox.html');
 }
 
+test('지도: 운영자에게만 팝업 셋째 장에 처리함이 뜬다', async ({ page }) => {
+    await page.goto('/');
+    await page.evaluate((items) => {
+        window.inboxCalls = 0;
+        window.firebaseCallable = () => () => { window.inboxCalls += 1; return Promise.resolve({ data: { items } }); };
+        window.friendState.uid = 'me'; window.friendState.loaded = true;
+        window.renderFriendsPage();
+        window.isAdmin = false;
+        window.updateProfileUI(true);
+        window.toggleProfileCard();
+    }, ITEMS);
+    const dots = page.locator('#pcDots .pc-dot');
+    await expect(dots.nth(1)).toBeVisible();
+    await expect(dots.nth(2)).toBeHidden();
+    await expect(page.locator('#inboxCard')).toBeHidden();
+    expect(await page.evaluate(() => window.inboxCalls)).toBe(0); // 운영자가 아니면 부르지 않는다
+
+    await page.evaluate(() => { window.toggleProfileCard(); window.isAdmin = true; window.updateProfileUI(true); window.toggleProfileCard(); });
+    await expect(dots.nth(2)).toHaveClass(/sig/);
+    await dots.nth(2).click();
+    await expect(dots.nth(2)).toHaveClass(/on/);
+    const card = page.locator('#inboxCard');
+    await expect(card).toBeInViewport({ ratio: 0.9 });
+    await expect(card.locator('.fr-row')).toHaveCount(2);
+    await expect(card.locator('.fr-row').first()).toHaveAttribute('href', '/review.html?k=claim');
+    await expect(card.locator('img')).toHaveCount(0); // 사용자가 쓴 글은 글자로만
+    await expect(card.locator('.ib-open')).toHaveAttribute('href', 'inbox.html');
+
+    // 로그아웃하면 사라지고 받아 둔 목록도 지운다
+    await page.evaluate(() => { window.isAdmin = false; window.updateProfileUI(false); });
+    await expect(card).toBeHidden();
+    await expect(card.locator('.fr-row')).toHaveCount(0);
+});
+
 test('처리함: 로그인 전에는 목록 대신 로그인 안내', async ({ page }) => {
     await openInbox(page, null);
     await expect(page.locator('#login')).toBeVisible();

@@ -213,6 +213,8 @@ window.updateProfileUI = function (isLoggedIn) {
         if (loginSection) loginSection.style.display = 'flex';
         if (profileContent) profileContent.style.display = 'none';
     }
+    // 운영자면 🍚 팝업 셋째 장에 처리함
+    if (window.syncInboxCard) window.syncInboxCard(!!(isLoggedIn && window.isAdmin));
 };
 
 // users 비공개 필드(email/bookmarks/customTeams)는 /users/{uid}/private/profile에 저장.
