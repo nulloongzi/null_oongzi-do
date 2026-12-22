@@ -334,13 +334,14 @@
         if (!dots) return;
         if (page == null) page = currentPage();
         var ds = dots.querySelectorAll('.pc-dot');
-        var labels = [T('fr_page_card'), T('fr_page_friends')];
+        var labels = [T('fr_page_card'), T('fr_page_friends'), T('ib_page')];
         for (var i = 0; i < ds.length; i++) {
             ds[i].setAttribute('aria-label', labels[i] || '');
             ds[i].classList.toggle('on', i === page);
             ds[i].setAttribute('aria-selected', i === page ? 'true' : 'false');
         }
         if (ds[1]) ds[1].classList.toggle('sig', page !== 1 && hasUnseen());
+        if (ds[2]) ds[2].classList.toggle('sig', page !== 2 && !!window.inboxWaiting && window.inboxWaiting() > 0);
         syncPagerHeight(page);
     }
     // 두 장의 높이가 다르다. 팝업은 가운데 정렬이라 긴 장에 맞추면 짧은 장(내 카드)이
@@ -413,6 +414,7 @@
     // 팝업을 열 때마다 첫 장부터. auth.js 의 toggleProfileCard 가 부른다.
     window.resetProfilePager = function () {
         state.view = 'list'; state.confirm = null; state.shownTracked = false; state.typed = '';
+        if (window.loadInboxCard) window.loadInboxCard();
         render();
         requestAnimationFrame(function () { window.goProfilePage(0, false); });
     };
@@ -515,6 +517,8 @@
         syncPagerHeight(currentPage());
     }
     window.renderFriendsPage = render;
+    // 셋째 장(처리함)이 나타나거나 내용이 바뀌면 도트와 높이를 다시 맞춘다 — js/inbox-card.js
+    window.syncProfilePager = function () { syncDots(); };
 
     function header(title, onBack, right) {
         var h = el('div', 'fr-head');

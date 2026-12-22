@@ -679,6 +679,11 @@
             flex-direction: column;
         }
 
+        /* 처리함 장(운영자) */
+        .ib-open { text-decoration: none; padding: 12px 14px; text-align: center; }
+        a.fr-row { text-decoration: none; color: inherit; box-sizing: border-box; }
+
+        .inbox-card-body,
         #friendsBody {
             display: flex;
             flex-direction: column;
