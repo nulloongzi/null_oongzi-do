@@ -251,6 +251,24 @@
         .hp-reply { white-space: pre-line; }
         .hp-state { font-size: 13px; font-weight: 800; color: var(--urgent-ink); }
         .hp-state.done { color: #0b6b64; }
+        .hp-policy { /* 이용약관 · 운영 기준 · 개인정보처리방침 */
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 0 6px;
+            margin-top: 6px;
+            padding-top: 6px;
+            border-top: 1px solid #efe8dc;
+        }
+        .hp-policy a {
+            display: grid;
+            align-items: center;
+            min-height: 44px;
+            padding: 0 8px;
+            font-size: 12.5px;
+            color: #6d5d55;
+            text-decoration: none;
+        }
 
         /* 사용설명서 — 전자책 서재처럼 표지를 줄마다 꽂는다 */
         .gd-shelf { margin: 16px 0 8px; font-size: 15px; font-weight: 800; }
@@ -3147,36 +3165,6 @@
             opacity: .6;
             cursor: default;
             transform: none;
-        }
-
-        .fs-policy {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 14px;
-            justify-content: center;
-            padding: 18px 14px 4px;
-            border-top: 1px solid #0000000d;
-            margin-top: 8px;
-        }
-
-        .fs-policy a,
-        .fs-policy button {
-            color: #9e9e9e;
-            font-size: 12px;
-            text-decoration: none;
-        }
-
-        .fs-policy button {
-            background: none;
-            border: 0;
-            padding: 0;
-            font-family: inherit;
-            cursor: pointer;
-        }
-
-        .fs-policy a:active,
-        .fs-policy button:active {
-            color: var(--nurungji-dark);
         }
 
         .fs-en-hint {

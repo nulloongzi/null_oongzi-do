@@ -39,6 +39,8 @@
   .reply{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0 0}
   .push button{width:100%;margin:10px 0 0}
   .foot{margin:12px 0 0}
+  .policy{display:flex;flex-wrap:wrap;gap:0 16px}
+  .policy a{color:inherit;padding:12px 0;text-decoration:none}
   [hidden]{display:none !important}
 </style>
 </head>
@@ -58,16 +60,21 @@
   <ul id="supportList"></ul>
   <p class="sub foot" id="again" data-i18n="sp_again" hidden>답글에 더 할 말이 있으면 문의하기로 다시 보내 주세요.</p>
   <p class="sub foot" id="guestNote" data-i18n="sp_guest_note" hidden>로그인하지 않고 보낸 글은 보낸 기기의 같은 브라우저에서만 보여요. 로그인하고 보내면 다른 기기에서도 볼 수 있어요.</p>
+  <p class="sub foot policy">
+    <a href="terms.html" target="_blank" rel="noopener" data-i18n="policy_terms">이용약관</a>
+    <a href="guidelines.html" target="_blank" rel="noopener" data-i18n="policy_guidelines">운영 기준</a>
+    <a href="privacy.html" target="_blank" rel="noopener" data-i18n="policy_privacy">개인정보처리방침</a>
+  </p>
 </div>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-storage-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-functions-compat.js"></script>
-<script src="js/firebase-init.js?v=67"></script>
-<script src="js/i18n.js?v=67"></script>
-<script src="js/support-receipts.js?v=67"></script>
-<script src="js/support-push.js?v=67"></script>
-<script src="js/support.js?v=67"></script>
+<script src="js/firebase-init.js?v=68"></script>
+<script src="js/i18n.js?v=68"></script>
+<script src="js/support-receipts.js?v=68"></script>
+<script src="js/support-push.js?v=68"></script>
+<script src="js/support.js?v=68"></script>
 </body>
 </html>

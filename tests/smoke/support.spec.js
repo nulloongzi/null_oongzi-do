@@ -120,7 +120,7 @@ test('지도: 로그인하지 않았으면 답을 기다리는 접수증이 있�
     await page.evaluate(() => { window.replied.anon2 = ['b']; });
     await page.clock.runFor(4000);
     await expect(page.locator('.nz-dialog')).toContainText('보낸 글에 답이 왔어요');
-    await expect(page.locator('.fs-policy a[href="support.html"]')).toHaveCount(1);
+    await expect(page.locator('#helpPanel a[href="support.html"]')).toHaveCount(1);
     await expect(page.locator('#profileContent a[href="support.html"]')).toHaveCount(1);
 });
 
