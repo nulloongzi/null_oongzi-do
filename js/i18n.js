@@ -70,7 +70,7 @@
         lb_add_btn: { ko: '도시락에 담기', en: 'Pack it' },
         lb_add_name_empty: { ko: '이름을 적어 주세요', en: 'Enter a name.' },
         lb_add_time_empty: { ko: '시간을 적어 주세요 (예: 월 19:00~21:00)', en: 'Enter a time (e.g. 월 19:00~21:00).' },
-        lb_removed: { ko: '도시락에서 뺐어요', en: 'Taken out of your lunchbox' },
+        lb_removed: { ko: '도시락에서 뺐어요', en: 'Removed from lunchbox' },
         undo: { ko: '되돌리기', en: 'Undo' },
         pk_delete_btn: { ko: '게임 지우기', en: 'Delete game' },
         ad_leave_btn: { ko: '관리자에서 빠지기', en: 'Leave as admin' },
