@@ -38,7 +38,7 @@ test('고객센터: 상태와 답글이 보이고, 접수증을 서버에 보낸
     await expect(t.nth(2)).toContainText('확인하고 고쳤어요');
     await expect(page.locator('#guestNote')).toBeVisible();
     // uid 없는 접수증(로그인하고 보낸 글)은 계정으로만 찾는다
-    expect(await page.evaluate(() => window.calls[0])).toEqual(['mySupport', { receipts: [{ id: 'b', uid: 'anon' }] }]);
+    expect(await page.evaluate(() => window.calls[0])).toEqual(['mySupport', { receipts: [{ id: 'b', uid: 'anon' }], seen: true }]);
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('nz_support_receipts'))[0].done)).toBe(true);
 
     await page.locator('#langToggle').click();
@@ -57,23 +57,71 @@ test('고객센터: 보낸 글이 없을 때, 못 불러왔을 때', async ({ pa
     await expect(page.locator('.main')).toHaveAttribute('href', './?inquiry=1');
 });
 
-test('지도: 답을 기다리는 글이 처리되면 한 번만 알린다', async ({ page }) => {
+// 지도에서 로그인 상태를 바꿔 가며 본다. 서버는 seen 을 받기 전까지 못 본 답이 있다고 답한다.
+async function openMap(page, user) {
+    await page.clock.install();
+    await page.addInitScript((u) => {
+        let auth;
+        window.calls = [];
+        window.replied = { u1: [], u2: [] };
+        window.me = u;
+        Object.defineProperty(window, 'firebaseAuth', { configurable: true, get: () => auth && {
+            onAuthStateChanged: (cb) => { (window.subs = window.subs || []).push(cb); setTimeout(() => cb(window.me), 0); return () => {}; }
+        }, set: (v) => { auth = v; } });
+        Object.defineProperty(window, 'firebaseCallable', { configurable: true, set() {}, get: () => (name) => (d) => {
+            if (name !== 'mySupport') return Promise.reject(new Error('x'));
+            window.calls.push(d.seen);
+            const list = window.replied[window.me ? window.me.uid : 'u2'];
+            const items = list.map((id) => ({ id, status: 'resolved', unseen: true }));
+            if (d.seen) list.length = 0;
+            return Promise.resolve({ data: { items } });
+        } });
+        window.login = (user) => { window.me = user; window.subs.forEach((f) => f(user)); };
+    }, user);
     await page.goto('/');
-    const run = () => page.evaluate(async () => {
-        window.toasts = [];
-        window.calls = 0;
-        window.showToast = (m) => window.toasts.push(m);
-        window.firebaseCallable = () => () => { window.calls += 1; return Promise.resolve({ data: { items: [{ id: 'b', status: 'resolved' }] } }); };
-        localStorage.removeItem('nz_support_checked');
-        window.supportReceipts.check();
-        await new Promise((r) => setTimeout(r, 50));
-        return [window.calls, window.toasts.length];
-    });
-    expect(await run()).toEqual([0, 0]); // 보낸 글이 없으면 서버를 부르지 않는다
-    await page.evaluate(() => window.supportReceipts.add('b', 'anon'));
-    expect(await run()).toEqual([1, 1]);
-    expect(await run()).toEqual([0, 0]);
+    await page.waitForFunction(() => window.supportReceipts && window.nzConfirm);
+}
+
+test('지도: 신고 → 다른 계정으로 처리 → 다시 로그인하면 답을 알린다', async ({ page }) => {
+    const dlg = page.locator('.nz-dialog');
+    await openMap(page, { uid: 'u1' });
+    await page.clock.runFor(4000);                                    // 답이 오기 전에 이미 한 번 확인했다
+    await page.evaluate(() => { window.login({ uid: 'u2' }); window.replied.u1.push('r1'); });
+    await page.clock.runFor(4000);
+    await expect(dlg).toHaveCount(0);                                 // 운영자 계정에는 남의 답을 알리지 않는다
+    await page.evaluate(() => window.login({ uid: 'u1' }));
+    await page.clock.runFor(4000);
+    await expect(dlg).toContainText('보낸 글에 답이 왔어요');
+    await dlg.getByRole('button', { name: '닫기' }).click();
+    await expect.poll(() => page.evaluate(() => window.calls)).toEqual([false, false, false, true]);
+    await page.evaluate(() => window.login({ uid: 'u2' }));
+    await page.evaluate(() => window.login({ uid: 'u1' }));
+    await page.clock.runFor(4000);
+    await expect(dlg).toHaveCount(0);                                 // 본 답은 다시 알리지 않는다
+});
+
+test('지도: 답글 보기를 누르면 고객센터의 그 글로 간다. 글을 쓰는 중에는 기다린다', async ({ page }) => {
+    const dlg = page.locator('.nz-dialog');
+    await openMap(page, { uid: 'u1' });
+    await page.evaluate(() => { window.replied.u1.push('r1'); document.body.appendChild(document.createElement('textarea')).focus(); });
+    await page.clock.runFor(4000);
+    await expect(dlg).toHaveCount(0);
+    await page.evaluate(() => document.activeElement.blur());
+    await page.clock.runFor(3000);
+    await dlg.getByRole('button', { name: '답글 보기' }).click();
+    await expect(page).toHaveURL(/support\.html#t-r1$/);
+});
+
+test('지도: 로그인하지 않았으면 답을 기다리는 접수증이 있을 때만 확인한다', async ({ page }) => {
+    await openMap(page, null);
+    await page.clock.runFor(4000);
+    expect(await page.evaluate(() => window.calls)).toEqual([]);
+    await page.evaluate(() => { window.supportReceipts.add('b', 'anon'); window.replied.u2.push('b'); window.login({ uid: 'anon2', isAnonymous: true }); });
+    await page.evaluate(() => { window.replied.anon2 = ['b']; });
+    await page.clock.runFor(4000);
+    await expect(page.locator('.nz-dialog')).toContainText('보낸 글에 답이 왔어요');
     await expect(page.locator('.fs-policy a[href="support.html"]')).toHaveCount(1);
+    await expect(page.locator('#profileContent a[href="support.html"]')).toHaveCount(1);
 });
 
 test('문의 처리: 메일이 없는데 답했다고만 하면 답글을 먼저 받는다', async ({ page }) => {
