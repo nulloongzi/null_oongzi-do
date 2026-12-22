@@ -281,6 +281,10 @@ var opsInbox = require("./ops-inbox")({
     sendKakaoMemo: sendKakaoMemo
 });
 
+// ── 답글 푸시 — support-push.js ──
+var supportPush = require("./support-push")({ admin: admin, db: db, HttpsError: HttpsError, origin: pure.SITE_ORIGIN });
+exports.supportPush = onCall(supportPush.handler);
+
 exports.adminInbox = onCall({ secrets: [APP_SECRET] }, opsInbox.inboxHandler);
 exports.adminTelegram = onCall(opsInbox.telegramHandler);
 exports.mySupport = onCall(opsInbox.mySupportHandler);
@@ -1245,6 +1249,7 @@ async function closeReport(reportId, resolution, by, reply) {
     var d = snap.data() || {};
     if (d.status !== "open") return { outcome: "done", d: d };
     await ref.update(reportClosePatch(d, resolution, by, reply));
+    await supportPush.notifyClosed(ref);
     console.log("신고 처리 완료 - report_id:", reportId, "resolution:", resolution || "-");
     return { outcome: "resolved", d: d };
 }
@@ -1269,6 +1274,7 @@ async function hideReportReels(reportId, who, reply) {
     });
     if (d.status === "open") batch.update(reportRef, reportClosePatch(d, "reels_hidden", who, reply));
     await batch.commit();
+    if (d.status === "open") await supportPush.notifyClosed(reportRef);
     console.log("릴스 숨김 - report_id:", reportId, "target:", col + "/" + d.target_id);
     return { outcome: "hidden", d: d, path: col + "/" + d.target_id };
 }
@@ -2053,7 +2059,7 @@ exports.leaveClubAdmin = onCall(async function (request) {
 //             초대코드, 밥친구 관계·신청, 인증·관리자·소유권 신청과 그 사진, 내가 연 픽업 게임,
 //             올린 팀 사진, 그리고 로그인 계정(Firebase Auth).
 //   남기는 것: 내가 등록한 동호회(다른 사람도 쓰는 공개 팀 정보) — 관리자 명단·등록자에서만
-//             빠진다(pure.accountDeletionClubPatch). 신고는 운영 기록이라 남기되 신고자 uid 를 지운다.
+//             빠진다(pure.accountDeletionClubPatch). 신고는 운영 기록이라 남기되 신고자 uid 와 푸시 기기를 지운다.
 //             급구 기록(clubs/*/urgent_log)은 운영 기록이라 남는다(로그인 계정이 사라져 누구인지 이어지지 않음).
 // 다 지운 뒤 마지막에 Auth 계정을 지운다 — 중간에 실패하면 다시 눌러 이어서 지울 수 있게.
 var ACCOUNT_DELETE_BATCH = 400;
@@ -2109,7 +2115,7 @@ exports.deleteMyAccount = onCall({ timeoutSeconds: 120 }, async function (reques
     for (var r = 0; r < reportRefs.length; r += ACCOUNT_DELETE_BATCH) {
         var rb = db.batch();
         reportRefs.slice(r, r + ACCOUNT_DELETE_BATCH).forEach(function (ref) {
-            rb.update(ref, { reporter_uid: admin.firestore.FieldValue.delete() });
+            rb.update(ref, { reporter_uid: admin.firestore.FieldValue.delete(), push: admin.firestore.FieldValue.delete() });
         });
         await rb.commit();
     }

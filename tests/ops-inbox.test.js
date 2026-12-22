@@ -85,11 +85,13 @@ const stubs = {
     'firebase-functions/v2/scheduler': { onSchedule: (o, h) => h },
     'firebase-functions/params': { defineSecret: () => ({ value: () => SECRET }), defineString: () => ({ value: () => '' }) }
 };
+let pushed;
 const orig = Module._load;
 Module._load = function (req) {
     if (Object.hasOwn(stubs, req)) return stubs[req];
     if (req === 'firebase-admin') return adminStub;
     if (req === './lib/provider-http') return httpStub;
+    if (req === './support-push') return () => ({ handler() {}, notifyClosed: async (r) => { pushed.push([r.path, docs[r.path].status]); } });
     return orig.apply(this, arguments);
 };
 const fns = require(path.join(process.cwd(), 'functions', 'index.js'));
@@ -107,7 +109,7 @@ async function review(kind, id, extra) {
     await fns.reviewRequest({ method: 'POST', body: Object.assign({ k: kind, id, t: pure.reviewToken(SECRET, kind, id) }, extra) }, res);
     return out;
 }
-beforeEach(() => { docs = { 'admins/boss': {} }; sent = []; logged = []; tgReply = () => ({ ok: true, result: {} }); });
+beforeEach(() => { docs = { 'admins/boss': {} }; sent = []; pushed = []; logged = []; tgReply = () => ({ ok: true, result: {} }); });
 
 describe('권한', () => {
     test('로그인 안 했거나 운영자가 아니면 목록도 설정도 못 연다', async () => {
@@ -276,6 +278,18 @@ describe('고객센터 — 내가 보낸 글과 답글', () => {
 });
 
 describe('처리 화면 — 신고·문의·클레임', () => {
+    test('답글 푸시는 닫은 뒤에 한 번만 — 이미 닫힌 글은 다시 울리지 않는다', async () => {
+        docs['reports/r'] = { status: 'open', kind: 'inquiry', detail: '질문', reporter_uid: 'u1' };
+        await review('report', 'r', { op: 'resolve' });
+        assert.deepStrictEqual(pushed, []);
+        await review('report', 'r', { op: 'resolve', reason: 'answered', reply: '답' });
+        await review('report', 'r', { op: 'resolve', reason: 'answered', reply: '답' });
+        docs['clubs/c1'] = { name: '팀' };
+        docs['reports/h'] = { status: 'open', kind: 'club', target_id: 'c1' };
+        await review('report', 'h', { op: 'hide_reels' });
+        await review('report', 'h', { op: 'hide_reels' });
+        assert.deepStrictEqual(pushed, [['reports/r', 'resolved'], ['reports/h', 'resolved']]);
+    });
     test('문의: 결과를 골라야 닫히고, 메일은 90일 뒤 지울 날짜가 붙는다', async () => {
         docs['reports/r'] = { status: 'open', kind: 'inquiry', detail: '질문', contact: 'me@x.com', created_at: at(1) };
         const info = (await review('report', 'r', { op: 'info' })).body;

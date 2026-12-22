@@ -1,6 +1,6 @@
 // tests/smoke/support.spec.js — 고객센터(support.html)와 답글 쓰기. 서버는 가짜로 대신한다.
 'use strict';
-/* global window, document, localStorage */
+/* global window, document, localStorage, navigator */
 const { test, expect } = require('@playwright/test');
 
 test.use({ locale: 'ko-KR' });
@@ -98,4 +98,82 @@ test('문의 처리: 메일이 없는데 답했다고만 하면 답글을 먼저
     await page.locator('#resolveBtn').click();
     await expect(page.locator('#msg')).toContainText('답글을 남기고');
     expect(calls[1]).toMatchObject({ op: 'resolve', reason: 'answered', reply: '이렇게 하시면 돼요' });
+});
+
+// ── 답글 푸시 ── 진짜 푸시 서버 대신 구독만 가짜로 준다.
+async function fakePush(page, permission) {
+    await page.addInitScript((p) => {
+        window.asked = 0;
+        const N = function () {};
+        N.permission = 'default';
+        N.requestPermission = () => { window.asked += 1; N.permission = p; return Promise.resolve(p); };
+        window.Notification = N;
+        window.PushManager = window.PushManager || function () {};
+        const reg = { pushManager: { subscribe: () => Promise.resolve({ toJSON: () => ({ endpoint: 'https://fcm.googleapis.com/x', keys: { p256dh: 'P', auth: 'A' } }) }) } };
+        Object.defineProperty(navigator, 'serviceWorker', { value: { register: () => Promise.resolve(reg), ready: Promise.resolve(reg) } });
+    }, permission);
+}
+
+test('고객센터: 기다리는 글에서 답글 푸시를 켠다', async ({ page }) => {
+    await fakePush(page, 'granted');
+    await openSupport(page, null, { items: ITEMS, key: 'QUJD', status: 'ok' }, [{ id: 'a', uid: 'anon' }]);
+    await expect(page.locator('.push button')).toHaveCount(1); // 처리된 글에는 없다
+    await page.locator('.push button').click();
+    await expect(page.locator('.push')).toContainText('이 기기로 알려 드릴게요');
+    await expect(page.locator('.push button')).toBeHidden();
+    expect(await page.evaluate(() => window.calls.filter((c) => c[0] === 'supportPush' && c[1].op === 'add')[0][1]))
+        .toEqual({ op: 'add', id: 'a', uid: 'anon', lang: 'ko', device: { endpoint: 'https://fcm.googleapis.com/x', p256dh: 'P', auth: 'A' } });
+    await page.reload();
+    await expect(page.locator('.push button')).toHaveCount(1); // 권한이 없던 새 화면에서는 다시 켤 수 있다
+});
+
+test('고객센터: 권한을 거절하면 켜는 법을 알려 주고 서버를 부르지 않는다', async ({ page }) => {
+    await fakePush(page, 'denied');
+    await openSupport(page, null, { items: ITEMS }, [{ id: 'a', uid: 'anon' }]);
+    await page.locator('.push button').click();
+    await expect(page.locator('.push')).toContainText('브라우저 설정에서');
+    expect(await page.evaluate(() => window.calls.map((c) => c[0]))).toEqual(['mySupport']);
+});
+
+test('지도: 문의를 보내면 답글 푸시를 물어보고, 못 받는 기기면 접수 안내만 한다', async ({ page }) => {
+    await fakePush(page, 'granted');
+    const send = () => page.evaluate(() => {
+        window.toasts = []; window.calls = [];
+        window.showToast = (m) => window.toasts.push(m);
+        window.currentUser = { uid: 'u1', isAnonymous: true };
+        window.firebaseDB = { collection: () => ({ add: () => Promise.resolve({ id: 'doc1' }) }) };
+        window.firebaseCallable = (n) => (d) => { window.calls.push(d.op); return Promise.resolve({ data: { key: 'QUJD', status: 'ok' } }); };
+        window.openInquiry();
+        document.getElementById('reportDetail').value = '질문 있어요';
+        window.submitReport();
+    });
+    await page.goto('/');
+    await send();
+    const dlg = page.locator('.nz-dialog');
+    await expect(dlg).toContainText('답이 오면 알려 드릴까요?');
+    await expect(dlg).toContainText('문의를 받았어요');
+    expect(await page.evaluate(() => window.asked)).toBe(0); // 버튼을 누르기 전에는 권한 창을 띄우지 않는다
+    await dlg.getByRole('button', { name: '답 오면 알림 받기' }).click();
+    await expect.poll(() => page.evaluate(() => window.toasts.join())).toContain('이 기기로 알려 드릴게요');
+    expect(await page.evaluate(() => window.calls)).toEqual(['key', 'add']);
+
+    await page.evaluate(() => { window.Notification.permission = 'denied'; });
+    await send();
+    await expect.poll(() => page.evaluate(() => window.toasts.join())).toContain('문의를 받았어요');
+    await expect(page.locator('.nz-dialog')).toHaveCount(0);
+});
+
+test('서비스 워커: 푸시를 알림으로 보여 준다', async ({ page, context }) => {
+    await context.grantPermissions(['notifications']);
+    await page.goto('/support.html');
+    await page.evaluate(() => navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready));
+    const cdp = await context.newCDPSession(page);
+    const regId = new Promise((r) => cdp.on('ServiceWorker.workerRegistrationUpdated', (e) => { if (e.registrations[0]) r(e.registrations[0].registrationId); }));
+    await cdp.send('ServiceWorker.enable');
+    await cdp.send('ServiceWorker.deliverPushMessage', {
+        origin: new URL(page.url()).origin, registrationId: await regId,
+        data: JSON.stringify({ title: '보낸 글에 답이 왔어요', body: 'b', url: 'https://evil.com/', tag: 't' })
+    });
+    await expect.poll(() => page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => n.title)))
+        .toEqual(['보낸 글에 답이 왔어요']);
 });
