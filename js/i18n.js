@@ -591,6 +591,13 @@
         sp_res_reels_hidden: { ko: '확인하고 릴스를 숨겼어요.', en: 'We checked and hid the reel.' },
         sp_res_done: { ko: '확인하고 처리했어요.', en: 'We checked and took care of it.' },
         sp_again: { ko: '답글에 더 할 말이 있으면 문의하기로 다시 보내 주세요.', en: 'Need to add something? Send us another message.' },
+        // 🍚 팝업 셋째 장(운영자에게만)
+        ib_page: { ko: '처리함', en: 'Inbox' },
+        ib_title_n: { ko: '처리함 {n}', en: 'Inbox {n}' },
+        ib_open: { ko: '처리함 열기', en: 'Open inbox' },
+        ib_empty: { ko: '기다리는 건이 없어요', en: 'Nothing is waiting' },
+        ib_more: { ko: '외 {n}개', en: '{n} more' },
+        ib_error: { ko: '목록을 불러오지 못했어요. 처리함을 열어 확인해 주세요.', en: "Couldn't load the list. Open the inbox to check." },
         iq_open: { ko: '문의하기', en: 'Contact us' },
         iq_intro: { ko: '궁금한 점이나 바라는 점을 적어 주세요. 답글은 고객센터에서 볼 수 있어요.', en: 'Ask us anything or tell us what you need. You can read our reply in the Help center.' },
         iq_detail_label: { ko: '내용 (필수)', en: 'Message (required)' },
