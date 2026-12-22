@@ -42,16 +42,16 @@
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-storage-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-functions-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-analytics-compat.js"></script>
-    <script src="js/firebase-init.js?v=67"></script>
-    <script src="js/dom-utils.js?v=67"></script>
-    <script src="js/urgent.js?v=67"></script>
-    <script src="js/this-week.js?v=67"></script>
-    <script src="js/back-nav.js?v=67"></script>
-    <script src="js/toast.js?v=67"></script>
-    <script src="js/field-error.js?v=67"></script>
-    <script src="js/dialog.js?v=67"></script>
+    <script src="js/firebase-init.js?v=68"></script>
+    <script src="js/dom-utils.js?v=68"></script>
+    <script src="js/urgent.js?v=68"></script>
+    <script src="js/this-week.js?v=68"></script>
+    <script src="js/back-nav.js?v=68"></script>
+    <script src="js/toast.js?v=68"></script>
+    <script src="js/field-error.js?v=68"></script>
+    <script src="js/dialog.js?v=68"></script>
     <!-- 소셜 로그인 진행 오버레이 — 첫 페인트 전에 상태를 잡아야 해서 head에서 로드 -->
-    <script src="js/auth-loading.js?v=67"></script>
+    <script src="js/auth-loading.js?v=68"></script>
 
 
     <!-- QR 코드 (인스타 스토리 카드의 ?spot= 딥링크) — 폰트와 동일 CDN(jsDelivr) 핀.
@@ -120,6 +120,12 @@
             <ul id="helpList" class="hp-list"></ul>
             <button type="button" id="helpInquiry" class="tb-main" data-i18n="iq_open">문의하기</button>
             <a id="supportLink" class="tb-link" href="support.html" data-i18n="sp_full">전체 화면으로 보기</a>
+            <!-- 정책 문서로 가는 길은 여기와 support.html 맨 아래뿐이다 -->
+            <div class="hp-policy">
+                <a href="terms.html" target="_blank" rel="noopener" data-i18n="policy_terms">이용약관</a>
+                <a href="guidelines.html" target="_blank" rel="noopener" data-i18n="policy_guidelines">운영 기준</a>
+                <a href="privacy.html" target="_blank" rel="noopener" data-i18n="policy_privacy">개인정보처리방침</a>
+            </div>
         </section>
 
         <!-- 사용설명서: 인스타 '사용법' 릴스 표지를 전자책 서재처럼 (js/top-panels.js) -->
@@ -319,14 +325,6 @@
                     <div class="chip chip-6s" onclick="toggleFilter('target', '6인제', this)" data-i18n="t_6s">6인제</div>
                 </div>
                 <div class="fs-en-hint">🏐 New to Korea? Most international players look for <strong>6s (6-a-side)</strong> — tap it above.</div>
-            </div>
-            <!-- 정책 문서 진입점: 이 페이지들이 어디서도 링크되지 않아 직접 URL로만 도달 가능했다. -->
-            <div class="fs-policy">
-                <a href="terms.html" target="_blank" rel="noopener" data-i18n="policy_terms">이용약관</a>
-                <a href="guidelines.html" target="_blank" rel="noopener" data-i18n="policy_guidelines">운영 기준</a>
-                <a href="privacy.html" target="_blank" rel="noopener" data-i18n="policy_privacy">개인정보처리방침</a>
-                <a href="support.html" data-i18n="sp_title">고객센터</a>
-                <button type="button" onclick="openInquiry()" data-i18n="iq_open">문의하기</button>
             </div>
         </div>
         <div class="fs-footer">
@@ -644,36 +642,36 @@
     <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js"></script>
 
     <!-- App modules (순서 중요) -->
-    <script src="js/i18n.js?v=67"></script>
-    <script src="js/data.js?v=67"></script>
-    <script src="js/pickup-filter.js?v=67"></script>
-    <script src="js/pickup-data.js?v=67"></script>
-    <script src="js/profile.js?v=67"></script>
-    <script src="js/friends.js?v=67"></script>
-    <script src="js/friends-share.js?v=67"></script>
-    <script src="js/inbox-card.js?v=67"></script>
-    <script src="js/auth.js?v=67"></script>
-    <script src="js/social-auth.js?v=67"></script>
-    <script src="js/lunchbox.js?v=67"></script>
-    <script src="js/share.js?v=67"></script>
-    <script src="js/my-card.js?v=67"></script>
-    <script src="js/insta-embed.js?v=67"></script>
-    <script src="js/map-core.js?v=67"></script>
-    <script src="js/support-receipts.js?v=67"></script>
-    <script src="js/support-push.js?v=67"></script>
-    <script src="js/data-trust.js?v=67"></script>
-    <script src="js/club-detail.js?v=67"></script>
-    <script src="js/filters.js?v=67"></script>
-    <script src="js/registration.js?v=67"></script>
-    <script src="js/verification.js?v=67"></script>
-    <script src="js/pickup-ui.js?v=67"></script>
-    <script src="js/tabs.js?v=67"></script>
-    <script src="js/pickup-host.js?v=67"></script>
-    <script src="js/pickup-detail.js?v=67"></script>
-    <script src="js/top-bar.js?v=67"></script>
-    <script src="js/top-panels.js?v=67"></script>
-    <script src="js/this-week-ui.js?v=67"></script>
-    <script src="js/app.js?v=67"></script>
-    <script src="js/app-banner.js?v=67"></script>
+    <script src="js/i18n.js?v=68"></script>
+    <script src="js/data.js?v=68"></script>
+    <script src="js/pickup-filter.js?v=68"></script>
+    <script src="js/pickup-data.js?v=68"></script>
+    <script src="js/profile.js?v=68"></script>
+    <script src="js/friends.js?v=68"></script>
+    <script src="js/friends-share.js?v=68"></script>
+    <script src="js/inbox-card.js?v=68"></script>
+    <script src="js/auth.js?v=68"></script>
+    <script src="js/social-auth.js?v=68"></script>
+    <script src="js/lunchbox.js?v=68"></script>
+    <script src="js/share.js?v=68"></script>
+    <script src="js/my-card.js?v=68"></script>
+    <script src="js/insta-embed.js?v=68"></script>
+    <script src="js/map-core.js?v=68"></script>
+    <script src="js/support-receipts.js?v=68"></script>
+    <script src="js/support-push.js?v=68"></script>
+    <script src="js/data-trust.js?v=68"></script>
+    <script src="js/club-detail.js?v=68"></script>
+    <script src="js/filters.js?v=68"></script>
+    <script src="js/registration.js?v=68"></script>
+    <script src="js/verification.js?v=68"></script>
+    <script src="js/pickup-ui.js?v=68"></script>
+    <script src="js/tabs.js?v=68"></script>
+    <script src="js/pickup-host.js?v=68"></script>
+    <script src="js/pickup-detail.js?v=68"></script>
+    <script src="js/top-bar.js?v=68"></script>
+    <script src="js/top-panels.js?v=68"></script>
+    <script src="js/this-week-ui.js?v=68"></script>
+    <script src="js/app.js?v=68"></script>
+    <script src="js/app-banner.js?v=68"></script>
 </body>
 </html>
