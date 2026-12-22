@@ -163,17 +163,22 @@ test('지도: 문의를 보내면 답글 푸시를 물어보고, 못 받는 기�
     await expect(page.locator('.nz-dialog')).toHaveCount(0);
 });
 
+// CI 의 헤드리스 셸은 권한을 줘도 알림을 늘 막는다. 그래서 실제 푸시를 워커에 넣고, 워커가 띄우려 한 알림을 적어 둔다.
 test('서비스 워커: 푸시를 알림으로 보여 준다', async ({ page, context }) => {
-    await context.grantPermissions(['notifications']);
     await page.goto('/support.html');
     await page.evaluate(() => navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready));
+    const worker = context.serviceWorkers()[0];
+    await worker.evaluate(() => {
+        globalThis.shown = [];
+        globalThis.registration.showNotification = async (title, o) => { globalThis.shown.push([title, o.body, o.tag, o.data.url]); };
+    });
     const cdp = await context.newCDPSession(page);
     const regId = new Promise((r) => cdp.on('ServiceWorker.workerRegistrationUpdated', (e) => { if (e.registrations[0]) r(e.registrations[0].registrationId); }));
     await cdp.send('ServiceWorker.enable');
     await cdp.send('ServiceWorker.deliverPushMessage', {
         origin: new URL(page.url()).origin, registrationId: await regId,
-        data: JSON.stringify({ title: '보낸 글에 답이 왔어요', body: 'b', url: 'https://evil.com/', tag: 't' })
+        data: JSON.stringify({ title: '보낸 글에 답이 왔어요', body: 'b', url: 'https://do.nulloongzi.com/support.html#t-a', tag: 't' })
     });
-    await expect.poll(() => page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => n.title)))
-        .toEqual(['보낸 글에 답이 왔어요']);
+    await expect.poll(() => worker.evaluate(() => globalThis.shown))
+        .toEqual([['보낸 글에 답이 왔어요', 'b', 't', 'https://do.nulloongzi.com/support.html#t-a']]);
 });
