@@ -20,7 +20,7 @@ const DEL = '<del>';
 const pure = require(path.join(process.cwd(), 'functions', 'lib', 'pure.js'));
 const ops = require(path.join(process.cwd(), 'functions', 'lib', 'ops.js'));
 
-let docs, sent, tgReply;
+let docs, sent, tgReply, accounts = {};
 const ms = (v) => (v && v.toMillis ? v.toMillis() : v instanceof Date ? v.getTime() : v);
 function apply(p, d) {
     const next = Object.assign({}, docs[p], d);
@@ -43,6 +43,7 @@ function query(name, conds) {
         get: async () => {
             const hit = Object.keys(docs).filter((p) => p.startsWith(name + '/')).filter((p) => conds.every(([f, op, v]) => {
                 const x = docs[p][f];
+                if (op === 'array-contains') return Array.isArray(x) && x.includes(v);
                 return op === '<=' ? x !== undefined && ms(x) <= ms(v) : x === v;
             })).map((p) => ({ id: p.split('/').pop(), ref: ref(p), data: () => docs[p] }));
             return { empty: !hit.length, size: hit.length, docs: hit, forEach: (fn) => hit.forEach(fn) };
@@ -60,7 +61,11 @@ const adminStub = {
         Timestamp: { fromMillis: (n) => ({ toMillis: () => n }) }
     }),
     storage: () => ({ bucket: () => ({ file: () => ({ delete: async () => {} }) }) }),
-    auth: () => ({ getUser: async () => ({ email: 'owner@example.com', emailVerified: true }) })
+    auth: () => ({ getUser: async (uid) => {
+        const u = accounts[uid] || { email: 'owner@example.com', emailVerified: true };
+        if (u instanceof Error) throw u;
+        return u;
+    } })
 };
 const httpStub = {
     KAPI_HOST: 'kapi.kakao.com', KAUTH_HOST: 'kauth.kakao.com',
@@ -109,7 +114,7 @@ async function review(kind, id, extra) {
     await fns.reviewRequest({ method: 'POST', body: Object.assign({ k: kind, id, t: pure.reviewToken(SECRET, kind, id) }, extra) }, res);
     return out;
 }
-beforeEach(() => { docs = { 'admins/boss': {} }; sent = []; pushed = []; logged = []; tgReply = () => ({ ok: true, result: {} }); });
+beforeEach(() => { accounts = {}; docs = { 'admins/boss': {} }; sent = []; pushed = []; logged = []; tgReply = () => ({ ok: true, result: {} }); });
 
 describe('권한', () => {
     test('로그인 안 했거나 운영자가 아니면 목록도 설정도 못 연다', async () => {
@@ -274,6 +279,38 @@ describe('고객센터 — 내가 보낸 글과 답글', () => {
         assert.strictEqual(docs['reports/anon'].reply.length, ops.REPLY_MAX);
         docs['reports/k'] = { status: 'open', kind: 'chatbot', detail: '제보' };
         assert.strictEqual((await review('report', 'k', { op: 'info' })).body.can_reply, false);
+    });
+});
+
+describe('처리 화면 — 보낸 사람', () => {
+    const anon = { providerData: [] };
+    const info = async (d) => {
+        docs['reports/r'] = Object.assign({ status: 'open', kind: 'club', target_id: 'c1', target_name: '팀' }, d);
+        return (await review('report', 'r', { op: 'info' })).body;
+    };
+    beforeEach(() => {
+        docs['clubs/c1'] = { name: '가나배구', admins: ['boss1'] };
+        docs['users/kakao:1'] = { full_nickname: '햇반-wv2' };
+        accounts = { 'kakao:1': anon, anon1: anon };
+        accounts.gone = Object.assign(new Error('x'), { code: 'auth/user-not-found' });
+        accounts.broken = new Error('network');
+    });
+    test('관리자 · 가입한 사용자 · 비로그인 · 지워진 계정을 가른다', async () => {
+        assert.strictEqual((await info({ reporter_uid: 'boss1' })).sender, '올린 사람·관리자');
+        assert.strictEqual((await info({ reporter_uid: 'boss1', kind: 'inquiry' })).sender, '팀 관리자 · 가나배구');
+        assert.strictEqual((await info({ reporter_uid: 'kakao:1' })).sender, '가입한 사용자 (햇반-wv2)');
+        assert.strictEqual((await info({ reporter_uid: 'anon1' })).sender, '로그인하지 않고 보냄');
+        assert.strictEqual((await info({ reporter_uid: 'gone' })).sender, '지워진 계정');
+        assert.strictEqual((await info({})).sender, '');
+    });
+    test('조회가 실패해도 처리 화면은 뜬다. 대상이 지워졌으면 알린다', async () => {
+        const b = await info({ reporter_uid: 'broken' });
+        assert.strictEqual(b.sender, '');
+        assert.strictEqual(b.found, true);
+        assert.strictEqual(b.target_gone, false);
+        assert.strictEqual((await info({ target_id: 'none' })).target_gone, true);
+        assert.strictEqual((await info({ kind: 'inquiry', target_id: 'inquiry' })).target_gone, false);
+        assert.ok(!JSON.stringify(await info({ reporter_uid: 'kakao:1' })).includes('kakao:1'), '내부 ID 는 싣지 않는다');
     });
 });
 

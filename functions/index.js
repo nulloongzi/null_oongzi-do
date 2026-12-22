@@ -1906,7 +1906,13 @@ async function reviewInfo(kind, id) {
     var snap = await db.collection(col).doc(id).get();
     if (!snap.exists) return { found: false };
     var d = snap.data() || {};
-    if (kind === "report") return reportReviewInfo(d);
+    if (kind === "report") {
+        var info = reportReviewInfo(d);
+        var extra = await reportSender(d);
+        info.sender = extra.sender;
+        info.target_gone = extra.target_gone;
+        return info;
+    }
     var pending = d.status === "pending";
     var out = {
         found: true,
@@ -1930,6 +1936,42 @@ async function reviewInfo(kind, id) {
         var club = await db.collection("clubs").doc(String(d.club_id)).get();
         out.admin_count = club.exists ? pure.clubAdminUids(club.data()).length : 0;
         out.admin_max = pure.MAX_CLUB_ADMINS;
+    }
+    return out;
+}
+
+// 보낸 사람이 누구인지(이 팀 관리자 · 가입한 사용자 · 비로그인 · 지워진 계정)와 대상이 남아 있는지.
+// 알려 주는 정보일 뿐이라 조회가 실패해도 처리 화면은 떠야 한다.
+async function reportSender(d) {
+    var out = { sender: "", target_gone: false };
+    try {
+        var col = pure.reportTargetCollection(d.kind);
+        var target = null;
+        if (col && d.target_id) {
+            var tSnap = await db.collection(col).doc(String(d.target_id)).get();
+            out.target_gone = !tSnap.exists;
+            target = tSnap.exists ? tSnap.data() || {} : null;
+        }
+        var uid = d.reporter_uid ? String(d.reporter_uid) : "";
+        if (!uid) return out;
+        var account;
+        try {
+            account = await admin.auth().getUser(uid);
+        } catch (e) {
+            if (!e || e.code !== "auth/user-not-found") throw e;
+            account = "missing";
+        }
+        var got = await Promise.all([
+            db.collection("users").doc(uid).get(),
+            db.collection("clubs").where("admins", "array-contains", uid).get()
+        ]);
+        var nickname = got[0].exists ? String((got[0].data() || {}).full_nickname || "") : "";
+        var teams = got[1].docs.map(function (c) { return String((c.data() || {}).name || ""); }).filter(Boolean);
+        var ownsTarget = !!target && (d.kind === "pickup"
+            ? target.owner_uid === uid : pure.clubAdminUids(target).indexOf(uid) !== -1);
+        out.sender = opsPure.senderLabel(uid, account, nickname, ownsTarget, teams);
+    } catch (e) {
+        console.error("보낸 사람 조회 실패:", e && e.message);
     }
     return out;
 }
