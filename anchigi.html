@@ -682,6 +682,16 @@
       font-size: 12.5px;
     }
 
+    /* 사람 바꾸기 — 누를 수 있는 칸과 먼저 고른 칸 */
+    [data-seat] {
+      cursor: pointer;
+    }
+
+    [data-seat].seat-sel {
+      outline: 2.5px solid var(--urgent-color);
+      outline-offset: 1px;
+    }
+
     /* 간단히 보기 — 코트 대신 이름만 줄로 */
     .lineup-list {
       display: grid;
@@ -1365,16 +1375,13 @@
         ok_abc: 'A · B · C 코어를 정하고 안 뛰는 팀에서 차출해 채웠어요. <b>차출</b> 표시가 붙은 사람은 원래 다른 팀이에요.',
         ok_free: '매 경기 두 팀을 새로 짰어요.',
         extra_title: '추가 기능', on_word: '켬', off_word: '끔',
-        tags_btn: '성별 · 소속', tags_sub: '남자겜 · 여자겜 · 한 팀 묶기',
-        tags_hint: '켜면 명단에 성별 · 소속 칸이 생기고, 경기마다 남자겜 · 여자겜을 고르거나 같은 소속끼리 한 팀으로 묶을 수 있어요. 끄면 적어 둔 값은 남지만 배치에는 쓰지 않아요.',
+        tags_btn: '성별', tags_sub: '남자겜 · 여자겜',
+        tags_hint: '켜면 명단에 성별 칸이 생기고, 경기마다 남자겜 · 여자겜을 고를 수 있어요. 끄면 적어 둔 값은 남지만 배치에는 쓰지 않아요. 한 팀으로 묶고 싶은 사람은 명단의 <b>팀</b> 칸에서 같은 팀을 골라 주세요.',
         bulk_hint_pos: '포지션을 같이 적어도 돼요. 예: <b>홍길동 세터 레프트</b><br>처음 적은 포지션이 주, 나머지는 가능으로 들어가요.',
-        bulk_hint: '성별 · 소속 · 포지션을 같이 적어도 돼요. 예: <b>남/홍길동/삼육대 세터 차</b><br>처음 적은 포지션이 주, 나머지는 가능으로 들어가요.',
+        bulk_hint: '성별 · 포지션을 같이 적어도 돼요. 예: <b>남/홍길동 세터 차</b><br>처음 적은 포지션이 주, 나머지는 가능으로 들어가요.',
         gk_title: '경기 종류', gk_hint: '남자겜은 남자부터, 여자겜은 여자부터 코트에 세우고 남는 자리를 다른 성별로 채워요. 먼저 채우는 성별은 <b>양 팀에 같은 수</b>(홀수면 1명 차이)로 나눠요. 성별은 명단 탭에서 이름 옆 <b>성별</b> 단추로 정해요. 자유 편성에서만 적용돼요.',
         gk_mix: '혼성', gk_m: '남자겜', gk_f: '여자겜',
-        gb_title: '소속 한 팀 묶기', gb_off: '끔', gb_m: '남자겜만', gb_all: '모든 경기',
-        gb_hint: '명단에서 <b>소속</b>을 적어 둔 사람끼리는 코트에 서면 같은 팀이 돼요(예: 삼육대 대 나머지). 켠 경기에서는 성별 수 맞추기보다 묶기가 먼저예요.',
-        g_m: '남', g_f: '여', g_none: '성별', grp_none: '소속', grp_prompt: '소속(같은 팀으로 묶을 이름). 비우면 해제',
-        rule_relaxed_bind: '소속 묶기를 지키면 배치가 안 나와서 이 경기는 묶기를 풀었어요.',
+        g_m: '남', g_f: '여', g_none: '성별',
         rule_relaxed_gender: '성별 조건을 지키면 배치가 안 나와서 이 경기는 성별 조건을 풀었어요.',
         ok_done_pre: '✓ ', ok_done_mid: 'R 배치 완료 — ', ok_done_suf: ' 모든 자리가 가능 포지션 안이고, 팀마다 S 1명 · 대각 배치를 만족해요.',
         core_title: '이번 라운드 코어', core_none: '없음 (전원 차출)',
@@ -1423,7 +1430,11 @@
         seat_qa: '앞A', seat_qb: '앞B', seat_b: 'B',
         seat_l9: '레프트', seat_r9: '라이트',
         seat_ch: '차', seat_fch: '앞차', seat_bch: '빽차',
-        seat_lb: '레프트백', seat_cb: '백센터', seat_cb2: '센터백', seat_rb: '라이트백',
+        seat_lb: '레프트백', seat_cb: '백센터', seat_cb2: '센터백', seat_rb: '라이트백', seat_bk: '백',
+        tsize_title: '팀 인원', tsize_hint: '팀마다 2~9명으로 고를 수 있고, 두 팀 인원이 달라도 돼요. 9명보다 적으면 그 인원에 맞는 자리만 쓰고, 속공은 고른 포메이션의 속공 수를 넘지 않아요.',
+        edit_btn: '사람 바꾸기', edit_done: '다 바꿨어요', edit_undo: '되돌리기', edit_out: '대기로 빼기',
+        edit_hint: '같은 경기에서 바꿀 두 사람을 차례로 누르세요. 대기 중인 사람이나 빈자리도 돼요. 대신 들어갈 사람이 없으면 그 사람을 누르고 <b>대기로 빼기</b>를 누르세요.',
+        edit_off: '명단에서 고르지 않은 자리: ', edit_tag: '손으로 바꿈',
         seat_s_front: 'S · OP',
         sport_v6: '6인제', sport_v6_sub: '로테이션 · 대각',
         sport_v9: '9인제', sport_v9_sub: '속공 수로 줄 구성',
@@ -1435,7 +1446,7 @@
         flex_hint: '주 자리가 아닌 사람이 설 수 있는 자리 수예요. 0이면 전원 주 자리로만 짜요.',
         pin_col: '고정', pin_on_title: '고정 해제', pin_off_title: '주 자리로 고정',
         pin_team_any: '팀 자동',
-        pin_hint: '📌 를 누르면 그 사람은 <b>주 자리</b>에만 서요. 옆 칸에서 A · B · C 코어도 지정할 수 있어요(A · B · C 고정 모드). ☕ 를 누르면 라운드마다 <b>첫 경기는 되도록 쉬어요</b>.',
+        pin_hint: '📌 를 누르면 그 사람은 <b>주 자리</b>에만 서요. 옆 칸에서는 팀을 고정해요. A · B · C 고정이면 코어, 자유 편성이면 A · B 팀이에요. ☕ 를 누르면 라운드마다 <b>첫 경기는 되도록 쉬어요</b>.',
         pin_relaxed: '고정(📌)을 전부 지키면 배치가 안 나와서, 이번 라운드는 고정을 풀고 짰어요.',
         need_label: '필요', needs_title: '비는 자리',
         ok_done_need: ' 채울 수 있는 자리는 다 채웠고, 사람이 없는 자리는 <b>(필요)</b>로 남겼어요.',
@@ -1451,7 +1462,7 @@
         tryall_btn: '신청 포지션 다 해보기', tryall_sub: '하루에 한 번씩은 꼭',
         tryall_hint: '켜면 각자 명단에 고른 <b>주 · 가능 자리</b>를 그날 한 번씩은 서 보게 해요. 아직 안 서 본 자리를 크게 먼저 주고, A · B · C 에서는 쉬는 팀 사람이 그 자리로 한 경기 대신 들어가요. 그만큼 출전 수가 한두 경기 차이 날 수 있어요.',
         tryall_left: '아직 안 서 본 신청 자리', tryall_done: '참석자 모두 신청한 자리를 한 번씩 서 봤어요(이번 라운드 포함).',
-        ok_done_suf9: ' 모든 자리가 그 사람 가능 역할 안이고, 포메이션의 아홉 자리를 모두 채웠어요.',
+        ok_done_suf9: ' 모든 자리가 그 사람 가능 역할 안이고, 빈자리가 없어요.',
         meet_title: '지난 모임',
         meet_rounds_suf: '개 라운드', meet_del_confirm: '이 모임 기록을 지울까요?',
         meet_hint: '날짜 기능이 생기기 전에 보관해 둔 모임이에요. 이제는 위 날짜 칸의 ＋로 날짜마다 따로 기록해요.',
@@ -1514,16 +1525,13 @@
         ok_abc: 'Set A · B · C cores and filled gaps by borrowing from the team sitting out. Players marked <b>borrowed</b> belong to another team.',
         ok_free: 'Drafted two fresh teams for each game.',
         extra_title: 'Extras', on_word: 'on', off_word: 'off',
-        tags_btn: 'Gender · group', tags_sub: 'men · women · one team',
-        tags_hint: 'When on, the roster gets gender and group fields, and you can pick men\'s or women\'s games or keep a group on one team. When off, what you entered is kept but not used for lineups.',
+        tags_btn: 'Gender', tags_sub: 'men\'s · women\'s games',
+        tags_hint: 'When on, the roster gets a gender field and you can make each game a men\'s or women\'s game. When off, what you entered is kept but not used for lineups. To keep people on one team, use the <b>team</b> box on the roster.',
         bulk_hint_pos: 'You can add seats too, e.g. <b>Alex S OH</b><br>The first seat becomes Main and the rest Can.',
-        bulk_hint: 'You can add gender, group and seats too, e.g. <b>M/Alex/ClubA S OH</b><br>The first seat becomes Main and the rest Can.',
+        bulk_hint: 'You can add gender and seats too, e.g. <b>M/Alex S OH</b><br>The first seat becomes Main and the rest Can.',
         gk_title: 'Game type', gk_hint: 'A men\'s game puts men on court first and a women\'s game puts women first; the other seats go to everyone else. The first-filled gender is split <b>evenly between the two teams</b> (one apart if odd). Set gender with the <b>gender</b> button next to each name on the roster. Free draft only.',
         gk_mix: 'Mixed', gk_m: 'Men', gk_f: 'Women',
-        gb_title: 'Keep groups together', gb_off: 'Off', gb_m: 'Men\'s games', gb_all: 'All games',
-        gb_hint: 'Players with the same <b>group</b> on the roster end up on the same team when they play (e.g. one club vs the rest). Where it is on, keeping groups together comes before the even gender split.',
-        g_m: 'M', g_f: 'W', g_none: 'Gender', grp_none: 'Group', grp_prompt: 'Group (players kept on one team). Leave empty to clear',
-        rule_relaxed_bind: 'Groups could not be kept together, so this game was drawn without that.',
+        g_m: 'M', g_f: 'W', g_none: 'Gender',
         rule_relaxed_gender: 'The gender rule could not be kept, so this game was drawn without it.',
         ok_done_pre: '✓ Round ', ok_done_mid: ' set — ', ok_done_suf: ' Every slot is within a player\'s positions, and each team has one setter with a valid diagonal.',
         core_title: 'Cores this round', core_none: 'none (all borrowed)',
@@ -1572,7 +1580,11 @@
         seat_qa: 'A quick', seat_qb: 'B quick', seat_b: 'B',
         seat_l9: 'Left', seat_r9: 'Right',
         seat_ch: 'Mid', seat_fch: 'Front mid', seat_bch: 'Back mid',
-        seat_lb: 'Left back', seat_cb: 'Back centre', seat_cb2: 'Centre back', seat_rb: 'Right back',
+        seat_lb: 'Left back', seat_cb: 'Back centre', seat_cb2: 'Centre back', seat_rb: 'Right back', seat_bk: 'Back',
+        tsize_title: 'Players per team', tsize_hint: 'Each team can have 2 to 9 players, and the two teams can differ. Below 9, only the needed roles are used, and the number of quicks stays within the formations you picked.',
+        edit_btn: 'Swap players', edit_done: 'Done', edit_undo: 'Undo', edit_out: 'To bench',
+        edit_hint: 'Tap two people in the same game to swap them. Benched players and empty seats work too. To take someone out without a replacement, tap them and then <b>To bench</b>.',
+        edit_off: 'Not a seat they picked: ', edit_tag: 'edited',
         seat_s_front: 'Setter · right',
         sport_v6: '6-a-side', sport_v6_sub: 'rotation · diagonals',
         sport_v9: '9-a-side', sport_v9_sub: 'rows by quick count',
@@ -1584,7 +1596,7 @@
         flex_hint: 'How many players may stand off their main seat. 0 means main seats only.',
         pin_col: 'Pin', pin_on_title: 'Unpin', pin_off_title: 'Pin to main seat',
         pin_team_any: 'Auto team',
-        pin_hint: 'Tap 📌 and that player only takes their <b>main seat</b>. The box next to it pins them to an A · B · C core (A · B · C mode). Tap ☕ to <b>sit out the first game</b> of each round.',
+        pin_hint: 'Tap 📌 and that player only takes their <b>main seat</b>. The box next to it fixes their team: an A · B · C core in A · B · C mode, or team A · B in a free draft. Tap ☕ to <b>sit out the first game</b> of each round.',
         pin_relaxed: 'Pins (📌) could not all be kept, so this round was drawn without them.',
         need_label: 'needed', needs_title: 'Open seats',
         ok_done_need: ' Every fillable seat is filled; the rest are left as <b>(needed)</b>.',
@@ -1600,7 +1612,7 @@
         tryall_btn: 'Try every signed-up seat', tryall_sub: 'each at least once a day',
         tryall_hint: 'When on, everyone plays each <b>Main and Can seat</b> they picked at least once that day. Unplayed seats go first, and in A · B · C a player from the resting team steps in for one game to take that seat. Game counts can differ by one or two.',
         tryall_left: 'Signed-up seats not played yet', tryall_done: 'Everyone present has played every seat they signed up for (this round included).',
-        ok_done_suf9: ' Every seat is within a player\'s roles, and all nine seats of the formation are filled.',
+        ok_done_suf9: ' Every seat is within a player\'s roles, and all seats are filled.',
         meet_title: 'Past meetups',
         meet_rounds_suf: ' rounds', meet_del_confirm: 'Delete this archived meetup?',
         meet_hint: 'Meetups archived before dates existed. Use + next to the date above to keep each day separately now.',
@@ -1642,7 +1654,7 @@
           '<li>Teams are formed by mode.<ul style="padding-left:16px;margin:4px 0">' +
           '<li><b>A · B · C fixed</b> — three team cores are set at round start. Games run A vs B → B vs C → C vs A, and cores always play their own team\'s game. Missing spots are <b>borrowed</b> from the team sitting out. Needs attendance of 2×–3× a team size; below that it falls back to a free draft.</li>' +
           '<li><b>Free draft</b> — two fresh teams are drafted from all attendees each game.</li></ul></li>' +
-          '<li><b>Pins (📌)</b> are kept first: a pinned player only takes their main seat, and a pinned team sends them to that core. If pins cannot all be kept, the round is drawn without them and says so.</li>' +
+          '<li><b>Pins (📌)</b> are kept first: a pinned player only takes their main seat, and a fixed team sends them to that core (or that team in a free draft). If pins cannot all be kept, the round is drawn without them and says so.</li>' +
           '<li>Every other seat must be within a player\'s <b>eligible seats</b>. Someone with no seats picked can play anywhere.</li>' +
           '<li>If there are not enough players, the seats that cannot be filled are left <b>(needed)</b> instead of refusing to draw — so you can see what to recruit.</li>' +
           '<li>Several valid lineups are drawn and the one with the best <b>fairness score</b> below is chosen.</li>' +
@@ -1655,7 +1667,7 @@
           '<div class="card"><h3>Who plays first (fairness score)</h3>' +
           '<p class="muted" style="margin:0 0 8px">Lower score goes on court first. It combines the confirmed cumulative record with what\'s happened within this round.</p>' +
           '<ul class="muted" style="margin:0;padding-left:18px">' +
-          '<li>Fewer <b>games played</b> → sooner.</li>' +
+          '<li>Lower <b>share of games played while present</b> → sooner. Someone who arrives late is not rushed into every remaining game to catch up.</li>' +
           '<li>More <b>times benched</b> → sooner, and being benched <b>twice in a row</b> is penalized hard.</li>' +
           '<li><b>Fewer eligible seats</b> → sooner. Setter-only players get the setter slot first, so they don\'t get benched.</li>' +
           '<li><b>Repeating the same seat</b> is avoided — but only for players who can pick; single-seat players get no penalty for repeating.</li>' +
@@ -1668,7 +1680,7 @@
           '<p class="muted" style="margin:0 0 8px"><b>Not enough people — what happens?</b><br>It still draws. Empty seats show as <b>(needed)</b> with the seat name, so you know whether you need a setter or a middle before texting the group chat.</p>' +
           '<p class="muted" style="margin:0 0 8px"><b>If there\'s a setter-only player, should I turn off S for others?</b><br>No. A setter-only player takes the setter slot first anyway. Keep S on so someone can cover when that setter is benched or has left.</p>' +
           '<p class="muted" style="margin:0 0 8px"><b>It says there\'s no C core.</b><br>That\'s when attendance is exactly 2× a team size. C is fully borrowed, so all three games pit the same two teams. Use Free draft to mix opponents.</p>' +
-          '<p class="muted" style="margin:0 0 8px"><b>When do I hit Confirm?</b><br>After actually playing that round. Confirming logs it and feeds next round\'s fairness. Not happy? Redraw before confirming.</p>' +
+          '<p class="muted" style="margin:0 0 8px"><b>When do I hit Confirm?</b><br>After actually playing that round. Confirming logs it and feeds next round\'s fairness. Not happy? Redraw before confirming, or use <b>Swap players</b> to change just a few. The record follows the edited lineup.</p>' +
           '<p class="muted" style="margin:0"><b>Next meetup?</b><br>Tap <b>＋</b> next to the date at the top to start a new date. Each date keeps its own roster, attendance and record, so you can collect sign-ups for upcoming pickups ahead of time (tick <b>copy the current roster</b> to bring positions and pins along). A lineup you drew but have not confirmed is saved too. Export a backup before changing devices — everything lives in this browser.</p>' +
           '</div>';
       }
@@ -1681,7 +1693,7 @@
         '<li>모드에 따라 팀을 짜요.<ul style="padding-left:16px;margin:4px 0">' +
         '<li><b>A · B · C 고정</b> — 라운드 시작에 세 팀 코어를 정하고 A vs B → B vs C → C vs A 로 붙어요. 코어는 자기 팀 경기에 반드시 출전하고, 모자란 자리는 안 뛰는 팀에서 <b>차출</b>해요. 참석이 팀 인원의 2~3배여야 하고, 그보다 적으면 자유 편성으로 내려가요.</li>' +
         '<li><b>자유 편성</b> — 경기마다 참석자 전원 중에서 두 팀을 새로 짜요.</li></ul></li>' +
-        '<li><b>고정(📌)</b>을 가장 먼저 지켜요. 고정한 사람은 주 자리에만 서고, 팀을 지정했으면 그 코어로 가요. 다 지킬 수 없으면 고정을 풀고 뽑은 뒤 그 사실을 알려 줘요.</li>' +
+        '<li><b>고정(📌)</b>을 가장 먼저 지켜요. 고정한 사람은 주 자리에만 서고, 팀을 고정했으면 그 코어(자유 편성에서는 그 팀)로만 가요. 다 지킬 수 없으면 고정을 풀고 뽑은 뒤 그 사실을 알려 줘요.</li>' +
         '<li>나머지 자리는 모두 그 사람의 <b>가능 자리 안</b>이어야 해요. 자리를 하나도 안 고른 사람은 어디든 설 수 있는 사람으로 봐요.</li>' +
         '<li>인원이 모자라면 못 뽑는다고 막지 않고, 못 채운 자리를 <b>(필요)</b>로 비워 둬요 — 어떤 자리를 더 구해야 하는지 보이라고요.</li>' +
         '<li>조건을 만족하는 배치를 여러 개 뽑아 아래 <b>공정성 점수</b>가 가장 좋은 것을 골라요.</li>' +
@@ -1694,7 +1706,7 @@
         '<div class="card"><h3>누가 먼저 뛰나 (공정성 점수)</h3>' +
         '<p class="muted" style="margin:0 0 8px">점수가 낮은 사람이 먼저 코트에 들어가요. 확정한 라운드의 누적 기록과 이번 라운드 안의 기록을 합쳐서 봐요.</p>' +
         '<ul class="muted" style="margin:0;padding-left:18px">' +
-        '<li><b>출전 횟수</b>가 적을수록 먼저.</li>' +
+        '<li><b>있었던 경기 중 뛴 비율</b>이 낮을수록 먼저. 늦게 온 사람은 없던 경기만큼 덜 뛰는 게 공평한 몫이라, 남은 경기에 몰아서 넣지 않아요.</li>' +
         '<li><b>대기 횟수</b>가 많을수록 먼저. 특히 <b>연달아 두 번</b> 쉬지 않게 큰 벌점을 걸어요.</li>' +
         '<li><b>가능 자리가 적은 사람</b>이 먼저. S만 되는 사람은 S 자리에 우선 들어가요. 그래야 그 사람이 대기로 밀리지 않아요.</li>' +
         '<li><b>같은 자리 반복</b>은 피해요. 단, 자리를 고를 수 있는 사람에게만 적용되고, 한 자리만 되는 사람은 반복해도 벌점이 없어요.</li>' +
@@ -1707,7 +1719,7 @@
         '<p class="muted" style="margin:0 0 8px"><b>인원이 모자라면 어떻게 돼요?</b><br>그래도 뽑아요. 못 채운 자리가 <b>(필요)</b> 로 자리 이름과 함께 뜨니, S가 필요한지 MB가 필요한지 보고 단톡방에 올리면 돼요.</p>' +
         '<p class="muted" style="margin:0 0 8px"><b>S 전용이 있으면 다른 사람 S를 꺼야 해요?</b><br>아니요. S 전용이 있으면 어차피 그 사람이 S 자리를 먼저 가져가요. S를 켜둬야 S 전용이 대기 중이거나 일찍 갔을 때 대신 들어갈 수 있어요.</p>' +
         '<p class="muted" style="margin:0 0 8px"><b>C 코어가 없다고 나와요.</b><br>참석이 팀 인원의 정확히 2배일 때예요. C는 전원 차출이라 세 경기 모두 같은 두 팀이 붙어요. 상대를 섞으려면 자유 편성을 쓰세요.</p>' +
-        '<p class="muted" style="margin:0 0 8px"><b>확정은 언제 눌러요?</b><br>그 라운드를 실제로 뛰고 나서요. 확정해야 기록에 쌓이고 다음 라운드 공정성에 반영돼요. 마음에 안 들면 확정 전에 다시 뽑으면 돼요.</p>' +
+        '<p class="muted" style="margin:0 0 8px"><b>확정은 언제 눌러요?</b><br>그 라운드를 실제로 뛰고 나서요. 확정해야 기록에 쌓이고 다음 라운드 공정성에 반영돼요. 마음에 안 들면 확정 전에 다시 뽑거나, <b>사람 바꾸기</b>로 몇 명만 바꾸면 돼요. 바꾼 배치가 그대로 기록에 쌓여요.</p>' +
         '<p class="muted" style="margin:0"><b>다음 모임은?</b><br>맨 위 날짜 칸 옆 <b>＋</b>로 새 날짜를 만들어요. 날짜마다 명단 · 참석 · 기록이 따로 저장돼서, 다가오는 픽업 명단을 미리 받아 둘 수 있어요(<b>지금 명단 그대로 가져오기</b>를 켜면 자리 · 고정까지 옮겨 와요). 뽑아 두고 아직 확정 안 한 배치도 저장돼요. 기기를 바꾸기 전에는 <b>백업 내보내기</b>를 하세요 — 모든 자료가 이 브라우저에만 있어요.</p>' +
         '</div>';
     }
@@ -1753,7 +1765,38 @@
           SL('L9', 0, 'seat_l9'), SL('CH', 0, 'seat_ch'), SL('R9', 0, 'seat_r9'),
           SL('BK', 0, 'seat_lb'), SL('BK', 0, 'seat_rb')] }
     ];
-    function tplById(id) { for (var i = 0; i < TEMPLATES.length; i++) if (TEMPLATES[i].id === id) return TEMPLATES[i]; return null; }
+    /* 9인제 자유 편성에서 팀 인원을 2~8명으로 줄였을 때의 구성. '/' 로 줄(앞 · 가운데 · 뒤)을 가른다.
+         S 세터 · Q 속공 · L 레프트 · C 차 · R 라이트 · B 백
+       한 구성만 두면 거기 없는 자리의 사람(예: 백만 하는 사람)이 하루 종일 쉰다.
+       인원마다 여러 개를 두고, 경기마다 출전이 고르게 되는 쪽을 솔버가 고르게 한다. */
+    var SMALL_MAX = 8, SMALL_MIN = 2;
+    var SMALL_KEYS = {
+      2: ['S/L', 'S/R', 'S/C', 'S/B', 'Q/B', 'L/B', 'R/B', 'C/B'],
+      3: ['S/LR', 'QS/B', 'S/L/B', 'S/R/B', 'S/C/B', 'Q/L/B', 'LR/B', 'Q/C/B'],
+      4: ['QS/LR', 'S/LR/B', 'QS/C/B', 'QS/L/B', 'QS/R/B', 'S/LC/B', 'S/CR/B', 'S/L/BB'],
+      5: ['QS/LR/B', 'S/LCR/B', 'QS/LC/B', 'QS/CR/B', 'S/LR/BB', 'QS/C/BB'],
+      6: ['QS/LCR/B', 'QS/LR/BB', 'S/LCR/BB', 'QSQ/LR/B'],
+      7: ['QS/LCR/BB', 'QSQ/LCR/B', 'QS/LCCR/B', 'QS/LR/BBB'],
+      8: ['QS/LCCR/BB', 'QSQ/LCR/BB', 'QS/LCR/BBB', 'QQSQ/LCR/B']
+    };
+    var SMALL_ROLE = { S: 'S9', Q: 'QK', L: 'L9', C: 'CH', R: 'R9', B: 'BK' };
+    var SMALL_SEAT = { S: 'seat_s9', Q: 'seat_qk', L: 'seat_l9', C: 'seat_ch', R: 'seat_r9', B: 'seat_bk' };
+    var SMALL_TPL = [];
+    Object.keys(SMALL_KEYS).forEach(function (n) {
+      SMALL_KEYS[n].forEach(function (k) {
+        var rows = k.split('/');
+        SMALL_TPL.push({
+          id: 'v9s:' + k, sport: 'v9', size: +n, quicks: k.split('Q').length - 1,
+          rows: rows.map(function (x) { return x.length; }),
+          slots: rows.join('').split('').map(function (c) { return SL(SMALL_ROLE[c], 0, SMALL_SEAT[c]); })
+        });
+      });
+    });
+    function tplById(id) {
+      var all = TEMPLATES.concat(SMALL_TPL);
+      for (var i = 0; i < all.length; i++) if (all[i].id === id) return all[i];
+      return null;
+    }
     /* 6인제는 전술까지 맞는 구성만. 9인제는 포메이션이 곧 구성이다. */
     function tplsOfSport() {
       return TEMPLATES.filter(function (t) {
@@ -1834,10 +1877,10 @@
       if (p.pinTeam !== 0 && p.pinTeam !== 1 && p.pinTeam !== 2) p.pinTeam = null;
       /* ☕ 라운드마다 첫 경기는 쉬고 싶은 사람(담타 등). 켠 사람만 저장본에 남긴다 */
       if (p.restFirst !== true) delete p.restFirst;
-      /* 성별(남자겜 · 여자겜)과 소속(한 팀 묶기). 정한 사람만 저장본에 남긴다 */
+      /* 성별(남자겜 · 여자겜). 정한 사람만 저장본에 남긴다 */
       if (p.g !== 'm' && p.g !== 'f') delete p.g;
-      if (typeof p.grp === 'string') p.grp = p.grp.trim().slice(0, 20);
-      if (!p.grp) delete p.grp;
+      /* 잠깐 있던 '소속' 칸 — 팀 고정(pinTeam)이 대신한다 */
+      delete p.grp;
       p.pos = POS.filter(function (P) { return !!p.tier[P]; });   /* 이 종목에서 뛸 수 있는 자리 */
       if (!p.pos.length) p.pos = POS.slice();                     /* 미지정 = 어디든 */
       return p;
@@ -1860,7 +1903,7 @@
     var PRIOS = ['custom', 'variety'];
     var PRIO = {
       /* 맞춘 자리 우선 — 고정(📌)과 각자 고른 주 자리를 지키는 쪽 */
-      custom: { flex: 1, fitW: 2.4, varietyW: 0.7, newBonus: 0.5, playW: 1.5, balanceW: 6.0, mateW: 0.6 },
+      custom: { flex: 1, fitW: 2.4, varietyW: 0.7, newBonus: 0.5, playW: 4.0, balanceW: 6.0, mateW: 0.6 },
       /* 다양성 우선 — 안 해본 자리를 먼저 주는 쪽. 고정은 여기서도 그대로 지킨다 */
       /* mateW — 같은 팀으로 많이 뛴 짝을 또 묶는 비용(한 짝 · 한 경기당).
          다양성 우선은 자리뿐 아니라 같이 뛰는 사람도 섞는다. */
@@ -1941,15 +1984,21 @@
     if (typeof flexSlots !== 'number') flexSlots = null;
     /* 신청 포지션 다 해보기 — 각자 고른 주 · 가능 자리를 그날 한 번씩은 서 보게 한다 */
     var tryAll = load(K('tryall'), null) === true;
-    /* 추가 기능 '성별 · 소속'. 꺼져 있으면 칸도 안 보이고 배치에도 쓰지 않는다
+    /* 추가 기능 '성별'. 꺼져 있으면 칸도 안 보이고 배치에도 쓰지 않는다
        (적어 둔 값은 남아 있어 다시 켜면 돌아온다) */
     var useTags = load(K('gtags'), null) === true;
     function genderOf(p) { return (useTags && p.g) || ''; }
-    /* 경기 종류(경기 순번마다 '' 혼성 · 'm' 남자겜 · 'f' 여자겜)와 소속 묶기('' · 'm' · 'all') */
+    /* 경기 종류(경기 순번마다 '' 혼성 · 'm' 남자겜 · 'f' 여자겜) */
     var gameKinds = load(K('gkinds'), null) || [];
-    var grpBind = load(K('grpbind'), null) || '';
     function kindOf(gi) { var k = useTags ? gameKinds[gi] : ''; return (k === 'm' || k === 'f') ? k : ''; }
-    function bindFor(kind) { return useTags && (grpBind === 'all' || (grpBind === 'm' && kind === 'm')); }
+    /* 9인제 자유 편성의 팀별 인원 [A, B]. 9 면 포메이션 그대로 */
+    function cleanSizes(v) {
+      return [0, 1].map(function (i) {
+        var n = Array.isArray(v) ? v[i] : 9;
+        return typeof n === 'number' && n >= SMALL_MIN && n <= 9 ? Math.floor(n) : 9;
+      });
+    }
+    var teamSizes = cleanSizes(load(K('tsize'), null));
     /* 6인제 전술 — 5-1(세터 1) / 6-2(세터 2). 9인제에는 없다. */
     var tactic = load(K('tactic'), null) || '5-1';
     if (tactic !== '5-1' && tactic !== '6-2') tactic = '5-1';
@@ -2046,7 +2095,7 @@
       save(KEY_P, players); save(KEY_H, stat); save(K('round'), round);
       save(K('ngames'), nGames); save(K('mode'), mode); save(K('tpl'), allowed);
       save(K('prio'), prio); save(K('flex'), flexSlots); save(K('tactic'), tactic);
-      save(K('tryall'), tryAll); save(K('gtags'), useTags); save(K('gkinds'), gameKinds); save(K('grpbind'), grpBind);
+      save(K('tryall'), tryAll); save(K('gtags'), useTags); save(K('gkinds'), gameKinds); save(K('tsize'), teamSizes);
       save(K('sport'), sport); save(K('meets'), meets); save(K('compact'), compact);
       save(K('schedule'), schedule);
       save(K('past'), pastRounds);
@@ -2062,6 +2111,21 @@
       var o = [], t = tpls(), i;
       for (i = 0; i < t.length; i++) if (o.indexOf(t[i].size) < 0) o.push(t[i].size);
       return o.sort(function (a, b) { return a - b; });
+    }
+    /* 이 팀(0 · 1)이 쓸 구성. 9인제 자유 편성에서 인원을 줄였을 때만 두 팀이 달라진다.
+       속공은 고른 포메이션의 속공 수를 넘기지 않는다. */
+    function tplsFor(team) {
+      if (sport !== 'v9' || mode !== 'free' || teamSizes[team] > SMALL_MAX) return tpls();
+      var maxQ = 0;
+      tpls().forEach(function (t) {
+        maxQ = Math.max(maxQ, t.slots.filter(function (x) { return x.p === 'QK'; }).length);
+      });
+      return SMALL_TPL.filter(function (t) { return t.size === teamSizes[team] && t.quicks <= maxQ; });
+    }
+    /* 이 팀의 가장 적은 · 많은 인원 */
+    function teamSpan(team) {
+      var z = tplsFor(team).map(function (t) { return t.size; });
+      return [Math.min.apply(null, z), Math.max.apply(null, z)];
     }
     function tplsOfSize(sz) { return tpls().filter(function (t) { return t.size === sz; }); }
 
@@ -2144,7 +2208,7 @@
       var s = sc[name];
       var f = F();
       var varietyW = f.varietyW, newBonus = f.newBonus, playW = f.playW;
-      var c = s.play * playW;
+      var c = s.load * playW;
       /* 적합도: 주 자리에 앉히면 0, 가능이면 fitW, 도전이면 2×fitW */
       c += (2 - (s.fit[pos] || 0)) * f.fitW;
       c -= (POS.length - nOpt) * 1.0;
@@ -2169,15 +2233,15 @@
          (하드 제약이 아니라 비용 편향이라, Flex가 없으면 여전히 이 세터가 들어감) */
       if (pos === setterKey()) {
         var avg = sc.__avgPlay != null ? sc.__avgPlay : 0;
-        if (nOpt === 1 && s.play >= avg + SETTER_OVERUSE_N) {
-          c += (s.play - avg) * 3.0;   // 많이 뛴 만큼 세터 자리 비용 가중
+        if (nOpt === 1 && s.load >= avg + SETTER_OVERUSE_N) {
+          c += (s.load - avg) * 3.0;   // 많이 뛴 만큼 세터 자리 비용 가중
         }
       }
       return c;
     }
     function benchCost(name, sc, avgPlay) {
       var s = sc[name];
-      return (avgPlay - s.play) * 3.5 + s.bench * 4.0
+      return (avgPlay - s.load) * 3.5 + s.bload * 4.0
         + (s.bstreak || 0) * BENCH_STREAK_PENALTY
         + (s.early ? EARLY_BENCH_PENALTY : 0)
         + (s.pin ? PIN_SLOT_BONUS : 0)
@@ -2201,25 +2265,32 @@
       }
       return n;
     }
+    /* 이 날짜에 지금까지 치른 경기 수. 기록이 비워진 옛 저장본이면 가장 오래 있던 사람으로 센다 */
+    function gamesSoFar() {
+      var n = 0, k;
+      pastRounds.forEach(function (R) { n += (R.games || []).length; });
+      for (k in stat) n = Math.max(n, (stat[k].play || 0) + (stat[k].bench || 0));
+      return n;
+    }
     function snapshot(present) {
-      var o = {};
-      var avg = 0;
-      present.forEach(function (p) { avg += st(p.id).play; });
-      avg = present.length ? avg / present.length : 0;
+      var o = {}, total = gamesSoFar();
       present.forEach(function (p) {
         var s = st(p.id);
         var fit = {}, pc = {};
         POS.forEach(function (P) { fit[P] = fitOf(p, P); pc[P] = s.pos[P] || 0; });
         var mt = {}, m0 = s.mates || {}, q;
         for (q in m0) mt[q] = m0[q];
-        o[p.id] = { play: s.play, bench: s.bench, bstreak: benchStreakOf(p.id), early: isEarly(p),
+        o[p.id] = { play: s.play, bench: s.bench,
+          /* 자리에 없던 경기(늦게 옴 · 불참) — refreshAvg 가 남들 뛴 비율로 쳐 준다 */
+          missed: Math.max(0, total - s.play - s.bench), load: 0, bload: 0,
+          bstreak: benchStreakOf(p.id), early: isEarly(p),
           fit: fit, pin: pinOf(p), pos: pc,
           /* 같은 팀으로 뛴 경기 수(상대 id → 횟수). 라운드 안에서도 경기마다 는다 */
           mates: mt,
           /* ☕ 라운드 첫 경기는 쉬고 싶은 사람 / 지금 푸는 경기에서 쉬기를 바라는지 */
           restFirst: !!p.restFirst, restNow: false };
       });
-      o.__avgPlay = avg;
+      refreshAvg(o);
       return o;
     }
     /* 이 경기에서 ☕ 쉬기를 바라는 사람 표시 — 라운드의 첫 경기만 */
@@ -2239,12 +2310,25 @@
       }
       return c * F().mateW;
     }
-    /* 경기가 끝날 때마다 평균 출전을 다시 잰다.
-       세터 과다 출전 개방(slotCost)이 이 값을 기준으로 걸리므로,
-       라운드 안에서도 최신이어야 한 라운드 세 경기 동안 세터가 몰리지 않는다. */
+    /* 경기가 끝날 때마다 출전 몫(load)과 그 평균을 다시 잰다.
+       출전은 총 경기 수가 아니라 '있었던 경기 중 뛴 비율'로 맞춘다. 없던 경기는 남들이 평균
+       뛴 만큼 이미 뛴 것으로 쳐서, 늦게 온 사람이 남은 경기에 몰려 들어가지 않게 한다.
+       세터 과다 출전 개방(slotCost)도 이 평균을 기준으로 걸리므로, 라운드 안에서도
+       최신이어야 한 라운드 세 경기 동안 세터가 몰리지 않는다. */
     function refreshAvg(sc) {
-      var tot = 0, cnt = 0, n;
-      for (n in sc) { if (n.slice(0, 2) === '__') continue; tot += sc[n].play; cnt++; }
+      var play = 0, seen = 0, tot = 0, cnt = 0, n, s, rate;
+      for (n in sc) {
+        if (n.slice(0, 2) === '__') continue;
+        play += sc[n].play; seen += sc[n].play + sc[n].bench;
+      }
+      rate = seen ? play / seen : 0;
+      for (n in sc) {
+        if (n.slice(0, 2) === '__') continue;
+        s = sc[n];
+        s.load = s.play + s.missed * rate;
+        s.bload = s.bench + s.missed * (1 - rate);
+        tot += s.load; cnt++;
+      }
       sc.__avgPlay = cnt ? tot / cnt : 0;
     }
 
@@ -2267,7 +2351,7 @@
       cost += Math.abs(need[0].length - need[1].length) * EMPTY_SLOT_COST * 0.5;
       var bench = present.filter(function (q) { return !used[q.id]; }).map(function (q) { return { id: q.id, n: q.name }; });
       var avg = 0;
-      present.forEach(function (q) { avg += sc[q.id].play; });
+      present.forEach(function (q) { avg += sc[q.id].load; });
       avg /= present.length;
       bench.forEach(function (b) { cost += benchCost(b.id, sc, avg); });
 
@@ -2310,45 +2394,40 @@
          slots[i] = {team, pos, allow}   allow=null 이면 누구나
          must[team] = 반드시 그 팀에 들어가야 하는 이름 집합 (A·B·C 모드)
        ============================================================ */
-    /* 이번 경기의 성별 · 소속 규칙. solveGameFree 가 경기마다 정한다(자유 편성 전용).
+    /* 이번 경기의 성별 규칙. solveGameRules 가 경기마다 정한다(자유 편성 전용).
          kind   — 'm' | 'f' : 그 성별을 먼저 채운다
          mustG  — 반드시 코트에 서야 하는 먼저 채울 성별 인원(id 집합)
-         capG   — 먼저 채울 성별의 팀당 최대 인원(양 팀 같은 수)
-         bind   — 같은 소속은 같은 팀 */
+         capG   — 먼저 채울 성별의 팀당 최대 인원(양 팀 같은 수) */
     var RULE = null;
     function search(present, sc, slots, must, nodeCap, slotBudget, maxEmpty, gate) {
       var N = slots.length, used = {}, assign = new Array(N), nodes = 0, cap = nodeCap || 3000;
-      var R = RULE, gCnt = [0, 0], grpT = {}, mustLeft = 0, grpMust = {};
+      var R = RULE, gCnt = [0, 0], mustLeft = 0, teamMust = [0, 0];
+      /* 자유 편성의 팀 고정 — A · B 만 있다. C 로 지정한 사람은 여기서는 자동이다
+         (A · B · C 고정에서는 코어를 나눌 때 이미 지켰다) */
+      var free = !slots[0].allow, teamPin = {};
+      if (free) for (i = 0; i < present.length; i++) {
+        var tp = pinTeamOf(present[i]);
+        if (tp === 0 || tp === 1) teamPin[present[i].id] = tp;
+      }
       if (R && R.mustG) for (i = 0; i < present.length; i++) {
         if (R.mustG[present[i].id]) {
           mustLeft++;
-          if (inBind(present[i])) grpMust[present[i].grp] = (grpMust[present[i].grp] || 0) + 1;
+          if (teamPin[present[i].id] != null) teamMust[teamPin[present[i].id]]++;
         }
       }
       function isG(p) { return !!(R && R.kind && p.g === R.kind); }
-      /* 남자겜 · 여자겜에서는 먼저 채우는 성별만 묶는다 — 다른 성별 소속원은
-         꽉 찬 소속 팀 대신 상대 팀 빈자리를 채울 수 있어야 계속 쉬지 않는다 */
-      function inBind(p) { return !!(R && R.bind && p.grp && (!R.kind || p.g === R.kind)); }
       function onAssign(p, tm, d) {
         if (isG(p)) gCnt[tm] += d;
         if (R && R.mustG && R.mustG[p.id]) {
           mustLeft -= d;
-          if (inBind(p)) grpMust[p.grp] -= d;
-        }
-        if (inBind(p)) {
-          var gs = grpT[p.grp] || (grpT[p.grp] = { t: tm, n: 0 });
-          gs.n += d;
-          if (!gs.n) delete grpT[p.grp];
+          if (teamPin[p.id] != null) teamMust[tm] -= d;
         }
       }
       function ruleDead() {
         if (!R) return false;
         if (mustLeft > left[0] + left[1]) return true;
         if (R.capG != null && mustLeft > (R.capG - gCnt[0]) + (R.capG - gCnt[1])) return true;
-        if (R.bind) for (var gk in grpT) {
-          if ((grpMust[gk] || 0) > left[grpT[gk].t]) return true;
-        }
-        return false;
+        return teamMust[0] > left[0] || teamMust[1] > left[1];
       }
       var left = [0, 0], need = [0, 0], i, emptyLeft = maxEmpty || 0;
       /* 팀별로 이미 쓴 '비(非)주 포지션' 자리 수. slotBudget 을 넘길 수 없다. */
@@ -2366,11 +2445,9 @@
         if (sl.allow && sl.allow.indexOf(p.core) < 0) return false;
         if (must && must[1 - sl.team][p.id]) return false;
         if (gate && !gate(p, sl, size[sl.team])) return false;
-        /* 먼저 채울 성별은 양 팀 같은 수 · 같은 소속은 같은 팀 */
-        if (R) {
-          if (R.capG != null && isG(p) && gCnt[sl.team] >= R.capG) return false;
-          if (inBind(p) && grpT[p.grp] && grpT[p.grp].t !== sl.team) return false;
-        }
+        /* 먼저 채울 성별은 양 팀 같은 수 · 팀을 고정한 사람은 그 팀에만 */
+        if (R && R.capG != null && isG(p) && gCnt[sl.team] >= R.capG) return false;
+        if (teamPin[p.id] != null && teamPin[p.id] !== sl.team) return false;
         /* 고정(📌)한 사람은 고정한 자리에만 선다 */
         var pn = sc[p.id] && sc[p.id].pin;
         if (pn && pn !== sl.pos) return false;
@@ -2499,37 +2576,34 @@
     /* ============================================================
        자유 편성 — 매 경기 참석자 전원 중에서 두 팀을 새로 짠다
        ============================================================ */
-    /* 성별 · 소속 규칙을 걸고 푼다. 안 되면 묶기 → 성별 순으로 풀고 그 사실을 남긴다. */
+    /* 성별 규칙을 걸고 푼다. 안 되면 양 팀 같은 수 → 성별 순으로 푼다. */
     function solveGameRules(present, sc, gi) {
-      var kind = kindOf(gi), bind = bindFor(kind);
-      var hasGrp = bind && present.some(function (p) { return !!p.grp; });
-      if (!kind && !hasGrp) return solveGameFree(present, sc);
-      var seats = 0, T = tpls();
-      T.forEach(function (t) { if (2 * t.size > seats) seats = 2 * t.size; });
-      function ruleFor(useG, useB) {
-        var r = { kind: '', mustG: null, capG: null, bind: useB };
-        if (useG && kind) {
-          var pri = present.filter(function (p) { return p.g === kind; });
-          var on = Math.min(pri.length, seats);
-          r.kind = kind;
-          /* 양 팀 같은 수(홀수면 1명 차이). 묶기를 켠 경기는 묶기가 먼저라 수는 맞추지 않는다 */
-          r.capG = useB && hasGrp ? null : Math.ceil(on / 2);
-          if (pri.length <= seats) {
-            r.mustG = {};
-            pri.forEach(function (p) { r.mustG[p.id] = 1; });
-          }
+      var kind = kindOf(gi);
+      if (!kind) return solveGameFree(present, sc);
+      var big = [teamSpan(0)[1], teamSpan(1)[1]], seats = big[0] + big[1];
+      var pri = present.filter(function (p) { return p.g === kind; });
+      function ruleFor(useG, useCap) {
+        var r = { kind: '', mustG: null, capG: null };
+        if (!useG) return r;
+        var on = Math.min(pri.length, seats);
+        r.kind = kind;
+        /* 양 팀 같은 수(홀수면 1명 차이). 한 팀이 작아 다 못 받으면 나머지는 큰 팀으로 */
+        if (useCap) r.capG = Math.max(Math.ceil(on / 2), on - Math.min(big[0], big[1]));
+        if (pri.length <= seats) {
+          r.mustG = {};
+          pri.forEach(function (p) { r.mustG[p.id] = 1; });
         }
         return r;
       }
       /* 먼저 채울 성별이 자리보다 많으면 다른 성별은 이 경기에 서지 않는다 */
-      function pool(useG) {
-        if (!useG || !kind) return present;
-        var pri = present.filter(function (p) { return p.g === kind; });
-        return pri.length > seats ? pri : present;
-      }
-      var steps = [[true, hasGrp, '']];
-      if (hasGrp) steps.push([true, false, 'bind']);
-      if (kind) steps.push([false, false, 'gender']);
+      function pool(useG) { return useG && pri.length > seats ? pri : present; }
+      var steps = [], pinned = [0, 0], cap = ruleFor(true, true).capG;
+      pri.forEach(function (p) { var t = pinTeamOf(p); if (t === 0 || t === 1) pinned[t]++; });
+      /* 팀을 고정한 사람이 많으면 같은 수로는 못 나눈다(9명을 한 팀에 묶어 둔 날 등).
+         진행하는 사람이 지정한 팀이 먼저라 수 맞추기만 조용히 푼다 */
+      if (Math.max(pinned[0], pinned[1]) <= cap) steps.push([true, true, '']);
+      if (pinned[0] || pinned[1]) steps.push([true, false, '']);
+      steps.push([false, false, 'gender']);
       for (var i = 0; i < steps.length; i++) {
         RULE = ruleFor(steps[i][0], steps[i][1]);
         var pl = pool(steps[i][0]), g;
@@ -2550,20 +2624,25 @@
     }
 
     function solveGameFree(present, sc, tries) {
-      var T = tpls(), best = null, i, j, a, b, as, probe = null, bud, sl, allow = 0, pass;
+      var TA = tplsFor(0), TB = tplsFor(1), best = null, i, j, a, b, as, probe = null, bud, sl, allow = 0, pass;
+      /* 이 두 구성을 붙이면 비는 자리 수. 채울 수 없는 조합은 탐색하지 않는다 —
+         끝까지 뒤져야 안 된다는 걸 알게 되어 여기서 시간을 다 쓴다 */
+      var gapOf = TA.map(function (x) {
+        return TB.map(function (y) { return emptyAllowance(present, mkSlots(x, y)); });
+      });
       /* 1차는 자리를 다 채우는 배치만 본다. 그래도 안 되면(인원 부족 등)
          2차에서 모자란 자리를 비워 둔 배치를 허용한다. */
       for (pass = 0; pass < 2 && !probe; pass++) {
         /* 설정한 실험 자리부터 시작해, 팀이 안 짜이면 한 칸씩 열어 준다.
            (주 자리만으로는 여섯 명이 안 나오는 인원 구성이 흔하다) */
         for (bud = budStart(); bud <= BUD_MAX && !probe; bud++) {
-          for (i = 0; i < T.length && !probe; i++) {
-            for (j = 0; j < T.length && !probe; j++) {
-              if (pass === 0 && T[i].size + T[j].size > present.length) continue;
-              sl = mkSlots(T[i], T[j]);
-              allow = pass === 0 ? 0 : emptyAllowance(present, sl);
+          for (i = 0; i < TA.length && !probe; i++) {
+            for (j = 0; j < TB.length && !probe; j++) {
+              if (pass === 0 && gapOf[i][j]) continue;
+              sl = mkSlots(TA[i], TB[j]);
+              allow = gapOf[i][j];
               as = search(present, sc, sl, null, 20000, bud, allow);
-              if (as) { probe = finish(present, sc, as, [T[i].id, T[j].id], ['A', 'B']); usedBudget = bud; }
+              if (as) { probe = finish(present, sc, as, [TA[i].id, TB[j].id], ['A', 'B']); usedBudget = bud; }
             }
           }
         }
@@ -2572,10 +2651,11 @@
       bud = usedBudget;
       best = probe;
       for (i = 0; i < (tries || 60); i++) {
-        a = T[(Math.random() * T.length) | 0]; b = T[(Math.random() * T.length) | 0];
+        var ai = (Math.random() * TA.length) | 0, bi = (Math.random() * TB.length) | 0;
+        if (!allow && gapOf[ai][bi]) continue;
+        a = TA[ai]; b = TB[bi];
         sl = mkSlots(a, b);
-        if (!allow && a.size + b.size > present.length) continue;
-        as = search(present, sc, sl, null, 3000, bud, allow ? emptyAllowance(present, sl) : 0);
+        as = search(present, sc, sl, null, 3000, bud, gapOf[ai][bi]);
         if (!as) continue;
         var r = finish(present, sc, as, [a.id, b.id], ['A', 'B']);
         if (r.cost < best.cost) best = r;
@@ -2627,14 +2707,12 @@
        A · B가 먼저 차고 남는 인원이 C로 간다. 단일 포지션 인원이 한 팀에
        몰리지 않도록 제약이 센 사람부터 배분한다. */
     function makeCores(present, szs, T, restC) {
-      var avgP = 0;
-      present.forEach(function (p) { avgP += st(p.id).play; });
-      avgP = present.length ? avgP / present.length : 0;
+      var sc0 = snapshot(present), avgP = sc0.__avgPlay;
       /* 과출전 세터 판정: 세터 전용(pos===['S'])이고 평균보다 N게임 이상 많이 뛴 사람.
          이런 사람은 코어 배정에서 뒤로 밀어 이번 라운드 쉬게 하고, 세터 자리를 Flex가 잇게 한다. */
       function overusedSetter(p) {
         return p.pos.length === 1 && p.pos[0] === setterKey() &&
-          st(p.id).play >= avgP + SETTER_OVERUSE_N;
+          sc0[p.id].load >= avgP + SETTER_OVERUSE_N;
       }
       var byFlex = present.slice().sort(function (a, b) {
         var ao = overusedSetter(a) ? 1 : 0, bo = overusedSetter(b) ? 1 : 0;
@@ -2758,6 +2836,7 @@
         });
       });
       g.bench.forEach(function (b) { sc[b.id].bench++; sc[b.id].bstreak = (sc[b.id].bstreak || 0) + 1; });
+      (g.left || []).forEach(function (x) { if (sc[x.id]) sc[x.id].missed++; });
       refreshAvg(sc);
     }
 
@@ -2867,33 +2946,27 @@
     /* ============================================================
        안 되는 이유 진단
        ============================================================ */
-    function maxSlotFor(P) {
-      var m = 0;
-      tpls().forEach(function (t) {
-        var c = t.slots.filter(function (x) { return x.p === P; }).length;
-        if (c > m) m = c;
+    function slotSpan(P) {
+      return [0, 1].map(function (team) {
+        var c = tplsFor(team).map(function (t) {
+          return t.slots.filter(function (x) { return x.p === P; }).length;
+        });
+        return [Math.min.apply(null, c), Math.max.apply(null, c)];
       });
-      return m * 2;
     }
-    function minSlotFor(P) {
-      var m = 99;
-      tpls().forEach(function (t) {
-        var c = t.slots.filter(function (x) { return x.p === P; }).length;
-        if (c < m) m = c;
-      });
-      return m * 2;
-    }
-    function minCourt() { return sizes()[0] * 2; }
+    function maxSlotFor(P) { var c = slotSpan(P); return c[0][1] + c[1][1]; }
+    function minSlotFor(P) { var c = slotSpan(P); return c[0][0] + c[1][0]; }
+    function minCourt() { return teamSpan(0)[0] + teamSpan(1)[0]; }
 
     /* 자리가 빌 것 같은 상황인지 — 막는 판단이 아니라 미리 알려주는 판단이다.
        인원이 코트를 다 못 채우거나, 어떤 템플릿을 써도 아무도 못 서는 자리가 있을 때. */
     function shortHanded(present) {
       if (!present.length) return false;
-      var ts = tpls(), i, j;
+      var ta = tplsFor(0), tb = tplsFor(1), i, j;
       /* 한 조합이라도 자리를 다 채울 수 있으면 부족하지 않다 */
-      for (i = 0; i < ts.length; i++) {
-        for (j = 0; j < ts.length; j++) {
-          if (emptyAllowance(present, mkSlots(ts[i], ts[j])) === 0) return false;
+      for (i = 0; i < ta.length; i++) {
+        for (j = 0; j < tb.length; j++) {
+          if (emptyAllowance(present, mkSlots(ta[i], tb[j])) === 0) return false;
         }
       }
       return true;
@@ -3007,7 +3080,7 @@
       /* 코트 밖에서 교대하는 자리(6인제 리베로) */
       for (i = 0; i < r.off.length; i++) {
         pl = r.off[i];
-        html += '<div class="libero"' + (pl.empty ? '' : ' data-p="' + pl.id + '"') + '>' +
+        html += '<div class="libero"' + seatAttr(pl) + (pl.empty ? '' : ' data-p="' + pl.id + '"') + '>' +
           '<span class="pos ' + pl.p + '">' + POSCHIP(pl.p) + '</span>' +
           '<span class="nm">' + (pl.empty ? '(' + L('need_label') + ')' : pl.n) +
           (!pl.empty && isBorrowed(coreNames, pl) ? '<span class="core">' + L('borrowed') + '</span>' : '') + '</span>' +
@@ -3017,28 +3090,44 @@
         (isTop ? label + html : html + label) + '</div>';
     }
 
+    /* 사람 바꾸기 중인 경기 {g, gi}. gameHTML 이 그리는 동안만 채워 둔다 */
+    var editGame = null;
+    /* 이 칸이 몇 번째 자리인지 '경기:팀:순번' — 바꾸기 중일 때만 붙는다 */
+    function seatAttr(pl) {
+      if (!editGame) return '';
+      for (var t = 0; t < 2; t++) {
+        var i = editGame.g.teams[t].indexOf(pl);
+        if (i >= 0) return ' data-seat="' + editGame.gi + ':' + t + ':' + i + '"';
+      }
+      return '';
+    }
+
     function cellHTML(pl, coreNames) {
       if (pl.empty) {
         /* 사람이 없어 비운 자리 — 어떤 자리를 구해야 하는지 여기서 읽힌다 */
-        return '<div class="cell need"><span class="zone">' + seatLabel(pl) + '</span>' +
+        return '<div class="cell need"' + seatAttr(pl) + '><span class="zone">' + seatLabel(pl) + '</span>' +
           '<span class="name">(' + L('need_label') + ')</span>' +
           '<span><span class="pos ' + pl.p + '">' + POSCHIP(pl.p) + '</span></span></div>';
       }
-      return '<div class="cell" data-p="' + pl.id + '"><span class="zone">' + seatLabel(pl) + '</span>' +
+      return '<div class="cell"' + seatAttr(pl) + ' data-p="' + pl.id + '"><span class="zone">' + seatLabel(pl) + '</span>' +
         '<span class="name">' + pl.n + (isBorrowed(coreNames, pl) ? '<span class="core">' + L('borrowed') + '</span>' : '') +
         '</span><span><span class="pos ' + pl.p + '">' + POSCHIP(pl.p) + '</span></span></div>';
     }
 
-    function gameHTML(g, idx, rnd, sp) {
+    function gameHTML(g, idx, rnd, sp, editable) {
       sp = sp || sport;
+      editGame = editable ? { g: g, gi: idx } : null;
       var timeStr = rnd ? '<span style="font-size:12px;font-weight:700;color:var(--nurungji-brown)">' +
         formatTime(gameStartMin(rnd, idx)) + '-' + formatTime(gameEndMin(rnd, idx)) + '</span>' : '';
       /* ☕ 첫 경기 쉬기를 고른 사람은 첫 경기 대기에 표시 */
       var rest = {};
       if (idx === 0) players.forEach(function (p) { if (p.restFirst) rest[p.id] = 1; });
       var bench = g.bench.length
-        ? g.bench.map(function (b) { return '<span class="chip" data-p="' + b.id + '">' + (rest[b.id] ? '☕ ' : '') + b.n + '</span>'; }).join('')
+        ? g.bench.map(function (b, bi) { return '<span class="chip"' + (editable ? ' data-seat="' + idx + ':b:' + bi + '"' : '') + ' data-p="' + b.id + '">' + (rest[b.id] ? '☕ ' : '') + b.n + '</span>'; }).join('')
         : '<span class="chip" style="opacity:.6">' + L('bench_none') + '</span>';
+      if (editable) bench += '<span class="chip" data-seat="' + idx + ':b:-1" style="border-style:dashed">' + L('edit_out') + '</span>';
+      /* 손으로 바꾼 뒤 명단에서 고르지 않은 자리에 선 사람 — 막지 않고 알려만 준다 */
+      var offs = g.edited && sp === sport ? offSeats(g) : [];
       var leftHtml = '';
       if (g.left && g.left.length) {
         leftHtml = '<div class="bench"><span style="color:var(--urgent-color)">' + L('leave_word') + '</span>' +
@@ -3080,7 +3169,10 @@
       return '<div class="game"><div class="game-title"><span class="badge-no">' +
         L('game_no') + ' ' + (idx + 1) +
         '</span>' + timeStr + (g.kind ? '<span class="badge-no">' + L('gk_' + g.kind) + '</span>' : '') +
-        g.names[0] + ' vs ' + g.names[1] + '</div>' + body +
+        g.names[0] + ' vs ' + g.names[1] +
+        (g.edited ? '<span class="muted" style="font-size:11.5px">✎ ' + L('edit_tag') + '</span>' : '') + '</div>' + body +
+        (offs.length ? '<p class="muted" style="margin:6px 0 0;font-size:11.5px;color:var(--urgent-color)">' + L('edit_off') +
+          offs.map(function (x) { return escAttr(x.n) + ' (' + POSCHIP(x.p) + ')'; }).join(' · ') + '</p>' : '') +
         (g.relaxed ? '<p class="muted" style="margin:6px 0 0;font-size:11.5px;color:var(--urgent-color)">' + L('rule_relaxed_' + g.relaxed) + '</p>' : '') +
         '<div class="bench"><span>' + L('bench_label') + '</span>' + bench + '</div>' +
         needHtml + leftHtml + noteHtml + '</div>';
@@ -3091,9 +3183,9 @@
       return '<div class="tline"><span class="tname">' + L('team_word') + ' ' + team + '</span>' +
         lineup.map(function (pl) {
           if (pl.empty) {
-            return '<span class="slot need"><span class="pos ' + pl.p + '">' + seatLabel(pl) + '</span>(' + L('need_label') + ')</span>';
+            return '<span class="slot need"' + seatAttr(pl) + '><span class="pos ' + pl.p + '">' + seatLabel(pl) + '</span>(' + L('need_label') + ')</span>';
           }
-          return '<span class="slot" data-p="' + pl.id + '"><span class="pos ' + pl.p + '">' + seatLabel(pl) + '</span>' +
+          return '<span class="slot"' + seatAttr(pl) + ' data-p="' + pl.id + '"><span class="pos ' + pl.p + '">' + seatLabel(pl) + '</span>' +
             pl.n + (isBorrowed(coreNames, pl) ? '<span class="core">' + L('borrowed') + '</span>' : '') + '</span>';
         }).join('') + '</div>';
     }
@@ -3113,7 +3205,8 @@
     function here() { return players.filter(function (p) { return p.here; }); }
 
     function renderPlay() {
-      var h = here(), n = h.length, szs = sizes();
+      if (!current) stopEdit();
+      var h = here(), n = h.length, spA = teamSpan(0), spB = teamSpan(1);
       renderActionBar();
 
       /* empty-state: 명단이 없으면 온보딩만 보여준다 */
@@ -3135,7 +3228,7 @@
         return;
       }
 
-      var lo = n - szs[szs.length - 1] * 2, hi = n - szs[0] * 2;
+      var lo = n - spA[1] - spB[1], hi = n - spA[0] - spB[0];
       var benchTxt = (lo === hi) ? Math.max(0, hi) + L('people') :
         Math.max(0, lo) + '~' + Math.max(0, hi) + L('people');
 
@@ -3167,7 +3260,8 @@
       var tplList = tplsOfSport();
       s += '<details class="fold-card"' + foldOpen + '><summary>' + L('card_settings') +
         ' <span class="muted">' + L('sport_' + sport) + (sport === 'v6' ? ' ' + L('tactic_' + tactic.replace('-', '')) : '') + ' · ' +
-        (mode === 'abc' ? L('mode_abc') : L('mode_free')) + ' · ' + L('prio_' + (prio === 'variety' ? 'variety2' : 'custom')) +
+        (mode === 'abc' ? L('mode_abc') : L('mode_free')) +
+        (sport === 'v9' && mode === 'free' && teamSizes[0] + teamSizes[1] < 18 ? ' ' + teamSizes.join(' : ') : '') + ' · ' + L('prio_' + (prio === 'variety' ? 'variety2' : 'custom')) +
         (tryAll ? ' · ' + L('tryall_btn') : '') + (useTags ? ' · ' + L('tags_btn') : '') + '</span></summary>' +
         '<p class="muted" style="margin:0 0 7px"><b>' + L('sport_title') + '</b></p>' +
         '<div class="seg" id="sport">' + SPORTS.map(function (sp) {
@@ -3192,6 +3286,17 @@
         '<button type="button" data-m="abc" aria-pressed="' + (mode === 'abc') + '">' + L('mode_abc') + '<small>' + L('mode_abc_sub') + '</small></button>' +
         '<button type="button" data-m="free" aria-pressed="' + (mode === 'free') + '">' + L('mode_free') + '<small>' + L('mode_free_sub') + '</small></button>' +
         '</div>' +
+        (sport === 'v9' && mode === 'free'
+          ? '<p class="muted" style="margin:11px 0 7px"><b>' + L('tsize_title') + '</b></p>' +
+          '<div class="row" id="tsize">' + [0, 1].map(function (k) {
+            return '<label class="chip" style="cursor:default">' + L('team_word') + ' ' + TEAM_NAME[k] +
+              ' <select data-k="' + k + '" style="border:0;padding:0 2px;font-size:12.5px;font-weight:700">' +
+              [2, 3, 4, 5, 6, 7, 8, 9].map(function (v) {
+                return '<option value="' + v + '"' + (v === teamSizes[k] ? ' selected' : '') + '>' + v + L('people') + '</option>';
+              }).join('') + '</select></label>';
+          }).join('') + '</div>' +
+          '<p class="muted" style="margin:7px 0 0;font-size:12px">' + L('tsize_hint') + '</p>'
+          : '') +
         '<p class="muted" style="margin:11px 0 7px"><b>' + L('prio_title') + '</b></p>' +
         '<div class="seg" id="prio">' +
         '<button type="button" data-f="custom" aria-pressed="' + (prio === 'custom') + '">' + L('prio_custom') + '<small>' + L('prio_custom_sub') + '</small></button>' +
@@ -3237,12 +3342,7 @@
           return '<button type="button" class="chip" data-g="' + gi + '" aria-pressed="' + (k !== '') + '">' +
             (gi + 1) + L('game_no_suf') + ' · <b>' + L('gk_' + (k || 'mix')) + '</b></button>';
         }).join('') + '</div>' +
-        '<p class="muted" style="margin:7px 0 0;font-size:12px">' + L('gk_hint') + '</p>' +
-        '<p class="muted" style="margin:11px 0 7px"><b>' + L('gb_title') + '</b></p>' +
-        '<div class="seg" id="grpbind">' + ['', 'm', 'all'].map(function (v) {
-          return '<button type="button" data-b="' + v + '" aria-pressed="' + (grpBind === v) + '">' + L('gb_' + (v || 'off')) + '</button>';
-        }).join('') + '</div>' +
-        '<p class="muted" style="margin:7px 0 0;font-size:12px">' + L('gb_hint') + '</p>'
+        '<p class="muted" style="margin:7px 0 0;font-size:12px">' + L('gk_hint') + '</p>'
         ) : '') +
         '</details>' +
         '<div class="row" style="margin-top:11px">' +
@@ -3307,10 +3407,16 @@
           '<button type="button" data-v="court" aria-pressed="' + (!compact) + '">' + L('compact_court') + '</button>' +
           '<button type="button" data-v="list" aria-pressed="' + (!!compact) + '">' + L('compact_list') + '</button>' +
           '</div></div>';
+        /* 뽑은 배치에서 몇 명만 손으로 바꾸기 */
+        s += '<div class="row" id="editrow" style="margin:0 0 11px;justify-content:flex-end">' +
+          (editing && editUndo.length ? '<button type="button" class="btn ghost" data-e="undo" style="padding:7px 12px;font-size:12.5px">↩ ' + L('edit_undo') + '</button>' : '') +
+          '<button type="button" class="btn ghost" data-e="toggle" aria-pressed="' + editing + '" style="padding:7px 12px;font-size:12.5px">' +
+          (editing ? '✓ ' + L('edit_done') : '✎ ' + L('edit_btn')) + '</button></div>' +
+          (editing ? '<div class="msg info">' + L('edit_hint') + '</div>' : '');
 
         if (compact) {
           /* 간단히 보기는 한 경기가 두어 줄이라 세 경기를 한눈에 둔다 */
-          s += current.games.map(function (g, idx) { return gameHTML(g, idx, current.round, current.sport); }).join('');
+          s += current.games.map(function (g, idx) { return gameHTML(g, idx, current.round, current.sport, editing); }).join('');
         } else {
           /* 코트는 한 장이 길어서 한 경기씩 본다 — 현장에서 필요한 건 지금 뛰는 경기다 */
           if (gameTab >= current.games.length) gameTab = 0;
@@ -3320,7 +3426,7 @@
               (gi + 1) + L('game_no_suf') + (gi === nowIdx ? ' <b class="nowdot">' + L('now_word') + '</b>' : '') +
               '<small>' + formatTime(gameStartMin(current.round, gi)) + '</small></button>';
           }).join('') + '</div>';
-          s += gameHTML(current.games[gameTab], gameTab, current.round, current.sport);
+          s += gameHTML(current.games[gameTab], gameTab, current.round, current.sport, editing);
         }
 
         s += '<p class="muted" style="margin:0 0 4px">' + L('confirm_hint') + '</p>';
@@ -3390,10 +3496,10 @@
         gameKinds[gi] = k === '' ? 'm' : (k === 'm' ? 'f' : '');
         current = null; persist(); renderPlay();
       };
-      var gbEl = document.getElementById('grpbind');
-      if (gbEl) gbEl.onclick = function (e) {
-        var b = e.target.closest('button'); if (!b) return;
-        grpBind = b.getAttribute('data-b') || ''; current = null; persist(); renderPlay();
+      var tszEl = document.getElementById('tsize');
+      if (tszEl) tszEl.onchange = function (e) {
+        var k = +e.target.getAttribute('data-k');
+        teamSizes[k] = +e.target.value; current = null; persist(); renderPlay();
       };
       var prioEl = document.getElementById('prio');
       if (prioEl) prioEl.onclick = function (e) {
@@ -3403,7 +3509,18 @@
       var gselEl = document.getElementById('gsel');
       if (gselEl) gselEl.onclick = function (e) {
         var b = e.target.closest('button'); if (!b) return;
-        gameTab = +b.getAttribute('data-g'); renderPlay();
+        gameTab = +b.getAttribute('data-g'); editSel = null; renderPlay();
+      };
+      var editEl = document.getElementById('editrow');
+      if (editEl) editEl.onclick = function (e) {
+        var b = e.target.closest('button'); if (!b) return;
+        if (b.getAttribute('data-e') === 'undo') {
+          var u = editUndo.pop();
+          if (u) current.games[u.gi] = JSON.parse(u.was);
+          editSel = null; persist();
+        } else if (editing) stopEdit();
+        else editing = true;
+        renderPlay();
       };
       var viewEl = document.getElementById('view');
       if (viewEl) viewEl.onclick = function (e) {
@@ -3428,6 +3545,69 @@
       if (trEl) trEl.onchange = function () {
         schedule.rest = +this.value; current = null; persist(); renderPlay();
       };
+      applyHL();
+    }
+
+    /* ============================================================
+       뽑은 배치에서 사람 바꾸기
+       ------------------------------------------------------------
+       확정 전의 배치(current)만 고친다. 기록은 확정할 때 배치에서 세므로 바꾼 대로 쌓인다.
+       다른 경기는 건드리지 않는다.
+       ============================================================ */
+    var editing = false, editSel = null, editUndo = [];
+    function stopEdit() { editing = false; editSel = null; editUndo = []; }
+    /* a · b = {t: 0 | 1 | 'b'(대기), i}. 대기의 i 가 -1 이면 '대기로 빼기'.
+       자리(포지션 · 존)는 그대로 두고 사람만 맞바꾼다. 바뀐 게 없으면 false */
+    function swapSeats(g, a, b) {
+      if (a.t === 'b' && b.t === 'b') return false;
+      if (a.t === 'b') { var tmp = a; a = b; b = tmp; }
+      function seat(x, who) {
+        var o = g.teams[x.t][x.i], n = who ? { id: who.id, n: who.n } : { empty: true };
+        n.p = o.p; n.z = o.z; n.l = o.l; n.off = o.off;
+        g.teams[x.t][x.i] = n;
+      }
+      function who(x) {
+        var o = x.t === 'b' ? g.bench[x.i] : g.teams[x.t][x.i];
+        return o && !o.empty ? { id: o.id, n: o.n } : null;
+      }
+      var wa = who(a), wb = who(b);
+      if ((!wa && !wb) || (wa && wb && wa.id === wb.id)) return false;
+      seat(a, wb);
+      if (b.t !== 'b') seat(b, wa);
+      else if (b.i < 0) g.bench.push(wa);
+      else if (wa) g.bench[b.i] = wa;
+      else g.bench.splice(b.i, 1);
+      g.need = g.teams.map(function (t) {
+        return t.filter(function (x) { return x.empty; }).map(function (x) { return x.p; });
+      });
+      g.edited = true;
+      return true;
+    }
+    /* 명단에서 고르지 않은 자리에 선 사람들 */
+    function offSeats(g) {
+      var by = {}, out = [];
+      players.forEach(function (p) { by[p.id] = p; });
+      g.teams.forEach(function (t) {
+        t.forEach(function (x) { if (!x.empty && by[x.id] && by[x.id].pos.indexOf(x.p) < 0) out.push(x); });
+      });
+      return out;
+    }
+    function tapSeat(key) {
+      var k = key.split(':'), hit = { gi: +k[0], t: k[1] === 'b' ? 'b' : +k[1], i: +k[2] };
+      if (!editSel || editSel.gi !== hit.gi) {
+        /* 처음부터 '대기로 빼기'는 뺄 사람이 없다 */
+        editSel = hit.i < 0 ? null : hit;
+      } else if (editSel.t === hit.t && editSel.i === hit.i) {
+        editSel = null;
+      } else if (editSel.t === 'b' && hit.t === 'b') {
+        editSel = hit.i < 0 ? null : hit;
+      } else {
+        var g = current.games[hit.gi], was = JSON.stringify(g);
+        if (swapSeats(g, editSel, hit)) editUndo.push({ gi: hit.gi, was: was });
+        editSel = null;
+        persist(); renderPlay();
+        return;
+      }
       applyHL();
     }
 
@@ -3479,6 +3659,7 @@
 
     function draw() {
       var h = here();
+      stopEdit();
       var btn = document.getElementById('go');
       if (btn) { btn.disabled = true; btn.textContent = L('drawing'); }
       setTimeout(function () {
@@ -3556,23 +3737,20 @@
       var rows = players.length ? players.map(function (p, i) {
         var flex = isFlex(p);
         var pinned = !!(p.pin && p.pin[sport]);
-        var teamSel = mode === 'abc'
-          ? '<select class="pinteam" data-i="' + i + '" data-act="pinteam">' +
-          ['', '0', '1', '2'].map(function (v) {
-            var sel = (v === '' ? p.pinTeam == null : p.pinTeam === +v) ? ' selected' : '';
-            return '<option value="' + v + '"' + sel + '>' + (v === '' ? L('pin_team_any') : TEAM_NAME[+v]) + '</option>';
-          }).join('') + '</select>'
-          : '';
+        /* 팀 고정 — A · B · C 고정이면 코어, 자유 편성이면 A · B 팀(C 는 없다) */
+        var teamSel = '<select class="pinteam" data-i="' + i + '" data-act="pinteam">' +
+          (mode === 'abc' ? ['', '0', '1', '2'] : ['', '0', '1']).map(function (v) {
+            return '<option value="' + v + '"' + (v !== '' && p.pinTeam === +v ? ' selected' : '') + '>' +
+              (v === '' ? L('pin_team_any') : TEAM_NAME[+v]) + '</option>';
+          }).join('') + '</select>';
         return '<div class="prow' + (p.here ? '' : ' off') + '">' +
           '<div class="who"><button class="chk" type="button" data-i="' + i + '" data-act="here" aria-pressed="' +
           (p.here ? 'true' : 'false') + '">✓</button><span class="nm" data-p="' + p.id + '">' + p.name + '</span>' +
           /* ✎ 이름 바꾸기 — 기록은 id 로 묶여 있어 그대로 이어진다 */
           '<button class="ren" type="button" data-i="' + i + '" data-act="rename" title="' + L('rename_title') + '" aria-label="' + L('rename_title') + '">✎</button>' +
-          /* 성별(남자겜 · 여자겜) · 소속(한 팀 묶기) — 추가 기능을 켰을 때만 */
+          /* 성별(남자겜 · 여자겜) — 추가 기능을 켰을 때만 */
           (useTags ? '<button class="restbtn" type="button" data-i="' + i + '" data-act="gender" aria-pressed="' + !!p.g + '">' +
-          L(p.g ? 'g_' + p.g : 'g_none') + '</button>' +
-          '<button class="restbtn" type="button" data-i="' + i + '" data-act="grp" aria-pressed="' + !!p.grp + '">' +
-          (p.grp ? escAttr(p.grp) : L('grp_none')) + '</button>' : '') + '</div>' +
+          L(p.g ? 'g_' + p.g : 'g_none') + '</button>' : '') + '</div>' +
           '<div class="ptoggle">' + POS.map(function (P) {
             /* '어디든'인 사람은 아직 아무것도 안 고른 상태 — 칩을 눌러 고르기 시작한다 */
             var t = rawTier(p, P);
@@ -3637,11 +3815,10 @@
         var names = (ta.value || '').split(/[\n,·]+/).map(function (x) { return x.trim(); })
           .filter(function (x) { return x.length; });
         if (!names.length) return;
-        /* '남/홍길동/삼육대 세터 차' 처럼 성별 · 소속 · 포지션을 같이 적어도 된다.
-           '/' 와 띄어쓰기로 끊고, 성별 · 포지션 말이 아닌 첫 낱말이 이름, 둘째가 소속.
+        /* '남/홍길동 세터 차' 처럼 성별 · 포지션을 같이 적어도 된다.
+           '/' 와 띄어쓰기로 끊고, 성별 · 포지션 말이 아닌 낱말을 모두 이름으로 본다.
            포지션은 처음 적은 것이 주, 나머지는 가능.
-           추가 기능(성별 · 소속)이 꺼져 있으면 소속을 가르지 않고 남은 낱말을 모두 이름으로 본다.
-           성별을 적어 넣었으면 쓰겠다는 뜻이니 켠다. */
+           성별을 적어 넣었으면 쓰겠다는 뜻이니 추가 기능을 켠다. */
         var GW = /^(남|남자|m|M|여|여자|f|F|w|W)$/;
         if (names.some(function (nm) { return nm.split(/[\/\s]+/).some(function (x) { return GW.test(x); }); })) useTags = true;
         names.forEach(function (nm) {
@@ -3662,8 +3839,7 @@
             }
             rest.push(x);
           });
-          o.name = (useTags ? rest[0] : rest.join(' ')) || nm;
-          if (useTags && rest[1]) o.grp = rest[1];
+          o.name = rest.join(' ') || nm;
           players.push(normalizePlayer(o));
         });
         ta.value = '';
@@ -3753,12 +3929,6 @@
       else if (act === 'gender') {
         var pg = players[i];
         if (!pg.g) pg.g = 'm'; else if (pg.g === 'm') pg.g = 'f'; else delete pg.g;
-      }
-      else if (act === 'grp') {
-        var gv = prompt(L('grp_prompt'), players[i].grp || '');
-        if (gv == null) return;
-        players[i].grp = String(gv);
-        normalizePlayer(players[i]);
       }
       else if (act === 'rename') {
         var v = prompt(L('rename_title'), players[i].name);
@@ -3880,7 +4050,7 @@
         days: (syncDay(), days), day: dayId,
         settings: {
           sport: sport, tactic: tactic, mode: mode, prio: prio, flex: flexSlots, tryAll: tryAll,
-          gtags: useTags, gkinds: gameKinds, grpbind: grpBind,
+          gtags: useTags, gkinds: gameKinds, tsize: teamSizes,
           tpl: allowed, ngames: nGames, compact: compact, schedule: schedule
         }
       };
@@ -3923,7 +4093,7 @@
         tryAll = sg.tryAll === true;
         useTags = sg.gtags === true;
         gameKinds = Array.isArray(sg.gkinds) ? sg.gkinds : [];
-        grpBind = sg.grpbind === 'm' || sg.grpbind === 'all' ? sg.grpbind : '';
+        teamSizes = cleanSizes(sg.tsize);
         if (Array.isArray(sg.tpl) && sg.tpl.length) allowed = sg.tpl;
         if (sg.ngames) nGames = sg.ngames;
         if (sg.schedule) schedule = sg.schedule;
@@ -4116,12 +4286,18 @@
 
     var picked = null;
     function applyHL() {
+      var sk = editSel ? editSel.gi + ':' + editSel.t + ':' + editSel.i : '';
+      [].forEach.call(document.querySelectorAll('[data-seat]'), function (el) {
+        el.classList.toggle('seat-sel', el.getAttribute('data-seat') === sk);
+      });
       [].forEach.call(document.querySelectorAll('[data-p]'), function (el) {
         if (el.hasAttribute('data-act')) return;
         el.classList.toggle('hl', !!picked && el.getAttribute('data-p') === picked);
       });
     }
     document.addEventListener('click', function (e) {
+      var se = editing && e.target.closest('[data-seat]');
+      if (se) { tapSeat(se.getAttribute('data-seat')); return; }
       var el = e.target.closest('[data-p]');
       if (!el || el.hasAttribute('data-act')) return;
       var n = el.getAttribute('data-p');

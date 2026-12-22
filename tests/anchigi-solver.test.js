@@ -792,20 +792,20 @@ describe('신청 포지션 다 해보기', () => {
     });
 });
 
-describe('경기 종류(남자겜 · 여자겜)와 소속 묶기', () => {
-    /* 12/19 픽업 같은 명단: 남 15(그중 한 소속 9) · 여 7(그중 같은 소속 2) */
+describe('경기 종류(남자겜 · 여자겜)와 팀 고정', () => {
+    /* 12/19 픽업 같은 명단: 남 15 · 여 7. club 이면 앞의 남자 9명을 A 팀으로 고정한다 */
     const V9 = [
         { S9: 'main', BK: 'sub' }, { QK: 'main', CH: 'sub' }, { L9: 'main', BK: 'sub' },
         { CH: 'main', R9: 'sub' }, { BK: 'main', L9: 'sub' }, { R9: 'main', CH: 'sub' },
         { BK: 'main', CH: 'sub' }, { CH: 'main', BK: 'sub' }, { BK: 'main', QK: 'sub' },
     ];
-    function day() {
+    function day(club) {
         const out = [];
         for (let i = 0; i < 15; i++) {
-            out.push({ name: 'M' + (i + 1), g: 'm', grp: i < 9 ? '삼육대' : '', tier: Object.assign({}, V9[i % 9]), here: true });
+            out.push({ name: 'M' + (i + 1), g: 'm', pinTeam: club && i < 9 ? 0 : null, tier: Object.assign({}, V9[i % 9]), here: true });
         }
         for (let i = 0; i < 7; i++) {
-            out.push({ name: 'W' + (i + 1), g: 'f', grp: i < 2 ? '삼육대' : '', tier: Object.assign({}, V9[(i + 3) % 9]), here: true });
+            out.push({ name: 'W' + (i + 1), g: 'f', tier: Object.assign({}, V9[(i + 3) % 9]), here: true });
         }
         return out;
     }
@@ -818,7 +818,6 @@ describe('경기 종류(남자겜 · 여자겜)와 소속 묶기', () => {
     test('남자겜은 남자 전원 출전, 양 팀 남자 수 차이 1 이하', () => {
         box.useTags = true;
         box.gameKinds = ['m', 'm', 'm'];
-        box.grpBind = '';
         for (let r = 0; r < 5; r++) {
             const games = draw(box, day(), { sport: 'v9' });
             assert.ok(games);
@@ -835,7 +834,6 @@ describe('경기 종류(남자겜 · 여자겜)와 소속 묶기', () => {
     test('여자겜은 여자 전원 출전, 양 팀 여자 수 차이 1 이하', () => {
         box.useTags = true;
         box.gameKinds = ['f', 'f', 'f'];
-        box.grpBind = '';
         for (let r = 0; r < 5; r++) {
             const games = draw(box, day(), { sport: 'v9' });
             assert.ok(games);
@@ -849,35 +847,26 @@ describe('경기 종류(남자겜 · 여자겜)와 소속 묶기', () => {
         }
     });
 
-    test('남자겜 + 소속 묶기: 같은 소속 남자는 한 팀, 남자는 전원 출전', () => {
+    test('남자겜 + 팀 고정: 고정한 아홉은 A 팀, 남자는 전원 출전', () => {
         box.useTags = true;
-        box.gameKinds = ['m', 'f', 'm'];
-        box.grpBind = 'm';
+        box.gameKinds = ['m', '', 'm'];
         for (let r = 0; r < 5; r++) {
-            const games = draw(box, day(), { sport: 'v9' });
+            const games = draw(box, day(true), { sport: 'v9' });
             assert.ok(games);
+            assert.strictEqual(box.pinsRelaxed, false);
             games.forEach((g) => {
-                if (g.kind === 'm') {
-                    // 남자겜에서는 남자 소속원만 묶는다(여자 소속원은 상대 팀 빈자리를 채울 수 있다)
-                    const s = g.teams.map((t) => count(box, t, (p) => p.grp === '삼육대' && p.g === 'm'));
-                    assert.ok(s[0] === 0 || s[1] === 0, '소속이 두 팀에 갈렸다 ' + s.join(':'));
-                    assert.ok(s[0] === 9 || s[1] === 9);
-                    const m = g.teams.map((t) => count(box, t, (p) => p.g === 'm'));
-                    assert.strictEqual(m[0] + m[1], 15);
-                    assert.ok(!g.relaxed);
-                } else {
-                    const f = g.teams.map((t) => count(box, t, (p) => p.g === 'f'));
-                    assert.strictEqual(f[0] + f[1], 7);
-                    assert.ok(Math.abs(f[0] - f[1]) <= 1);
-                }
+                assert.strictEqual(count(box, g.teams[1], (p) => p.pinTeam === 0), 0, '고정한 사람이 B 로 갔다');
+                if (g.kind !== 'm') return;
+                assert.strictEqual(count(box, g.teams[0], (p) => p.pinTeam === 0), 9);
+                assert.strictEqual(count(box, g.teams[1], (p) => p.g === 'm'), 6);
+                assert.ok(!g.relaxed);
             });
         }
     });
 
-    test('추가 기능은 기본이 꺼져 있고, 꺼져 있으면 경기 종류 · 소속 묶기를 쓰지 않는다', () => {
+    test('추가 기능은 기본이 꺼져 있고, 꺼져 있으면 경기 종류를 쓰지 않는다', () => {
         assert.strictEqual(box.useTags, false);
         box.gameKinds = ['f', 'f', 'f'];
-        box.grpBind = 'all';
         const games = draw(box, day(), { sport: 'v9' });
         assert.ok(games);
         games.forEach((g) => assert.ok(!g.kind && !g.relaxed));
@@ -885,10 +874,10 @@ describe('경기 종류(남자겜 · 여자겜)와 소속 묶기', () => {
         assert.strictEqual(box.players[0].g, 'm', '적어 둔 값은 남는다');
     });
 
-    test('일괄 추가에 성별 · 소속을 같이 적을 수 있다', () => {
-        const p = box.normalizePlayer({ name: 'x', g: 'x', grp: '  ', tier: {} });
+    test('성별은 남 · 여만 받고, 없앤 소속 칸은 저장본에서도 지운다', () => {
+        const p = box.normalizePlayer({ name: 'x', g: 'x', grp: '삼육대', tier: {} });
         assert.strictEqual(p.g, undefined);
-        assert.strictEqual(p.grp, undefined);
+        assert.ok(!('grp' in p));
     });
 });
 
@@ -909,5 +898,178 @@ describe('A · B · C 코어 성별 고르게', () => {
                 assert.ok(m === 6 || m === 7, '남 ' + m);
             });
         }
+    });
+});
+
+describe('자유 편성 팀 고정', () => {
+    test('A · B 로 고정한 사람은 그 팀에만 서고, C 로 지정한 사람은 자동이다', () => {
+        const people = roster(16, null);
+        people[0].pinTeam = people[1].pinTeam = 0;
+        people[2].pinTeam = people[3].pinTeam = 1;
+        people[4].pinTeam = 2;
+        for (let r = 0; r < 5; r++) {
+            const games = draw(box, people);
+            const id = box.players.map((p) => p.id);
+            assert.strictEqual(box.pinsRelaxed, false);
+            games.forEach((g) => {
+                g.teams[1].forEach((x) => assert.ok(x.id !== id[0] && x.id !== id[1]));
+                g.teams[0].forEach((x) => assert.ok(x.id !== id[2] && x.id !== id[3]));
+            });
+            assert.ok(games.some((g) => g.teams.some((t) => t.some((x) => x.id === id[4]))));
+        }
+    });
+});
+
+describe('있었던 경기 중 뛴 비율로 맞추기', () => {
+    /* 라운드를 n 번 확정한다. late 번째 사람은 첫 라운드에 없다 */
+    function play(people, rounds, late) {
+        box.players = people.map((p) => box.normalizePlayer(Object.assign({ pin: {} }, p)));
+        const who = box.players[late];
+        for (let r = 1; r <= rounds; r++) {
+            who.here = r > 1;
+            const games = box.solveRound(box.here(), 3);
+            assert.ok(games);
+            box.current = { round: box.round, games, mode: 'free', sport: 'v6' };
+            box.commit();
+        }
+        return box.players.map((p) => box.st(p.id));
+    }
+
+    test('한 라운드 늦게 온 사람이 처음부터 있던 사람만큼 뛰지 않는다', () => {
+        box.sport = 'v6'; box.POS = box.POS_BY_SPORT.v6; box.mode = 'free'; box.nGames = 3;
+        box.allowed = ['mb1li'];
+        /* 20명 · 12자리 · 12경기 — 몫은 약 7경기, 9경기만 있던 사람은 약 5.4경기 */
+        let sum = 0;
+        for (let k = 0; k < 4; k++) {
+            box.stat = {}; box.round = 1; box.pastRounds = [];
+            const s = play(roster(20, null), 4, 19);
+            assert.strictEqual(s[19].play + s[19].bench, 9);
+            sum += s[19].play;
+            s.slice(0, 19).forEach((x) => assert.ok(x.play >= 6 && x.play <= 9, '출전 ' + x.play));
+        }
+        assert.ok(sum / 4 <= 6, '늦게 온 사람 평균 ' + sum / 4);
+        assert.ok(sum / 4 >= 4.5, '늦게 온 사람 평균 ' + sum / 4);
+    });
+
+    test('빠진 경기가 없으면 출전 몫은 출전 수와 같다', () => {
+        box.players = roster(12, null).map((p) => box.normalizePlayer(p));
+        box.stat = {}; box.pastRounds = [];
+        box.players.forEach((p, i) => { box.st(p.id).play = i % 2 ? 2 : 1; box.st(p.id).bench = i % 2 ? 1 : 2; });
+        const sc = box.snapshot(box.players);
+        box.players.forEach((p, i) => assert.strictEqual(sc[p.id].load, i % 2 ? 2 : 1));
+        assert.strictEqual(sc.__avgPlay, 1.5);
+    });
+});
+
+describe('9인제 자유 편성 팀 인원', () => {
+    test('2~9명, 두 팀이 달라도 그 인원대로 짜고 자리는 가능 자리 안이다', () => {
+        const roles = box.POS_BY_SPORT.v9;
+        /* 한 자리만 하는 사람 셋씩 18명 */
+        const people = [];
+        for (let i = 0; i < 18; i++) people.push({ name: 'P' + i, tier: { [roles[i % 6]]: 'main' }, here: true });
+        [[2, 2], [3, 3], [4, 4], [5, 5], [6, 6], [7, 7], [8, 8], [9, 9], [7, 8], [2, 9]].forEach((sz) => {
+            box.teamSizes = sz;
+            const games = draw(box, people, { sport: 'v9' });
+            assert.ok(games, sz.join(':'));
+            const byId = {};
+            box.players.forEach((p) => { byId[p.id] = p; });
+            games.forEach((g) => {
+                assert.deepStrictEqual(Array.from(g.teams, (t) => t.length), sz);
+                assert.strictEqual(g.bench.length + g.teams.flat().filter((x) => !x.empty).length, 18);
+                g.teams.forEach((t, k) => {
+                    t.forEach((x) => assert.ok(x.empty || byId[x.id].pos.includes(x.p)));
+                    const rows = box.courtRows(t, g.tpls[k], k === 0, 'v9').rows;
+                    assert.strictEqual(rows.flat().length, sz[k]);
+                });
+            });
+        });
+    });
+
+    test('적은 인원이어도 한 자리만 하는 사람이 하루 종일 쉬지 않는다', () => {
+        const roles = box.POS_BY_SPORT.v9, people = [];
+        for (let i = 0; i < 12; i++) people.push({ name: 'P' + i, tier: { [roles[i % 6]]: 'main' }, here: true });
+        box.teamSizes = [4, 4];
+        const games = draw(box, people, { sport: 'v9', nGames: 6 });
+        const n = {};
+        games.forEach((g) => g.teams.flat().forEach((x) => { n[x.id] = (n[x.id] || 0) + 1; }));
+        box.players.forEach((p) => assert.ok(n[p.id] >= 2, p.name + ' ' + n[p.id]));
+    });
+
+    test('속공은 고른 포메이션의 속공 수를 넘지 않고, A · B · C 와 6인제에는 쓰지 않는다', () => {
+        box.sport = 'v9'; box.mode = 'free'; box.teamSizes = [8, 8]; box.allowed = ['v9q1'];
+        assert.ok(box.tplsFor(0).length);
+        box.tplsFor(0).forEach((t) => assert.strictEqual(t.quicks, 1));
+        box.mode = 'abc';
+        assert.strictEqual(box.tplsFor(0)[0].size, 9);
+        box.mode = 'free'; box.sport = 'v6';
+        assert.ok(box.tplsFor(0)[0].size < 8);
+        assert.deepStrictEqual(Array.from(box.cleanSizes([1, 20])), [9, 9]);
+    });
+});
+
+describe('뽑은 배치에서 사람 바꾸기', () => {
+    const ids = (t) => t.map((x) => x.id || null);
+    function one() {
+        box.allowed = ['mb2'];
+        box.sport = 'v6'; box.POS = box.POS_BY_SPORT.v6; box.mode = 'free';
+        box.players = roster(14, null).map((p) => box.normalizePlayer(p));
+        const g = box.solveRound(box.players, 1)[0];
+        box.current = { round: 1, games: [g], mode: 'free', sport: 'v6' };
+        return g;
+    }
+
+    test('대기와 바꾸면 자리는 그대로고 사람만 바뀌며, 기록은 바꾼 배치로 쌓인다', () => {
+        const g = one();
+        const out = g.teams[0][2], inn = g.bench[1], other = g.bench[0].id;
+        assert.ok(box.swapSeats(g, { t: 0, i: 2 }, { t: 'b', i: 1 }));
+        assert.strictEqual(g.teams[0][2].id, inn.id);
+        assert.strictEqual(g.teams[0][2].p, out.p);
+        assert.strictEqual(g.teams[0][2].z, out.z);
+        assert.deepStrictEqual(ids(g.bench), [other, out.id]);
+        assert.ok(g.edited);
+        box.commit();
+        assert.strictEqual(box.st(inn.id).play, 1);
+        assert.strictEqual(box.st(inn.id).pos[out.p], 1);
+        assert.strictEqual(box.st(out.id).play, 0);
+        assert.strictEqual(box.st(out.id).bench, 1);
+        assert.ok(!(box.st(out.id).mates || {})[inn.id]);
+    });
+
+    test('두 팀 사람끼리 바꾸고, 대기로 빼면 빈자리가 되고 다시 채울 수 있다', () => {
+        const g = one();
+        const a = g.teams[0][0].id, b = g.teams[1][3].id;
+        assert.ok(box.swapSeats(g, { t: 0, i: 0 }, { t: 1, i: 3 }));
+        assert.strictEqual(g.teams[0][0].id, b);
+        assert.strictEqual(g.teams[1][3].id, a);
+
+        const pos = g.teams[0][1].p, gone = g.teams[0][1].id;
+        assert.ok(box.swapSeats(g, { t: 0, i: 1 }, { t: 'b', i: -1 }));
+        assert.ok(g.teams[0][1].empty);
+        assert.deepStrictEqual(Array.from(g.need[0]), [pos]);
+        assert.strictEqual(g.bench[2].id, gone);
+
+        assert.ok(box.swapSeats(g, { t: 'b', i: 0 }, { t: 0, i: 1 }));
+        assert.strictEqual(g.need[0].length, 0);
+        assert.strictEqual(g.bench.length, 2);
+        const all = g.teams.flat().concat(g.bench).map((x) => x.id);
+        assert.strictEqual(new Set(all).size, 14);
+    });
+
+    test('같은 대기끼리 · 빈자리끼리는 아무것도 바꾸지 않는다', () => {
+        const g = one();
+        const was = JSON.stringify(g);
+        assert.ok(!box.swapSeats(g, { t: 'b', i: 0 }, { t: 'b', i: 1 }));
+        assert.strictEqual(JSON.stringify(g), was);
+    });
+
+    test('누르는 순서대로 바꾸고, 다른 경기를 누르면 새로 고른다', () => {
+        const g = one();
+        const x = g.teams[0][0].id, y = g.teams[1][0].id;
+        box.editing = true;
+        box.tapSeat('1:0:0'); box.tapSeat('0:0:0'); box.tapSeat('0:1:0');
+        assert.strictEqual(g.teams[0][0].id, y);
+        assert.strictEqual(g.teams[1][0].id, x);
+        assert.strictEqual(box.editUndo.length, 1);
+        assert.strictEqual(box.editSel, null);
     });
 });
