@@ -14,6 +14,11 @@ on:
         required: true
         default: "functions"
         type: string
+      delete:
+        description: "먼저 지울 함수 이름(공백으로 구분). 코드에서 이미 뺀 것만. 보통은 비워 둔다"
+        required: false
+        default: ""
+        type: string
 
 # 동시 배포 방지 — 겹치면 Functions 상태가 꼬인다
 concurrency:
@@ -40,12 +45,26 @@ jobs:
       # 배포되는 코드에 해당하는 테스트만 게이팅한다.
       # (전체 test:unit 은 이 변경과 무관한 기존 실패가 있어 여기서 막지 않는다)
       - name: Functions tests
-        run: node --test tests/functions-pure.test.js tests/functions-provider-http.test.js tests/functions-notify-link.test.js tests/chatbot-access.test.js tests/claim-dedupe.test.js tests/chatbot-teamlist.test.js tests/verify-approve.test.js tests/urgent-functions.test.js tests/urgent.test.js tests/review-link.test.js tests/ops-inbox.test.js tests/support-push.test.js
+        run: node --test tests/functions-pure.test.js tests/functions-provider-http.test.js tests/functions-notify-link.test.js tests/claim-dedupe.test.js tests/verify-approve.test.js tests/urgent-functions.test.js tests/urgent.test.js tests/review-link.test.js tests/ops-inbox.test.js tests/support-push.test.js
 
       - name: Auth to Google Cloud
         run: |
           echo '${{ secrets.GCP_SA_KEY }}' > "$RUNNER_TEMP/sa.json"
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/sa.json" >> "$GITHUB_ENV"
+
+      # 코드에서 뺀 함수를 프로젝트에서도 지운다. 남겨 두면 아래 배포가 멈춘다.
+      # 코드에 아직 있는 이름은 거부한다 — 쓰는 함수를 잘못 지우지 않게.
+      - name: Delete removed functions
+        if: inputs.delete != ''
+        env:
+          NAMES: ${{ inputs.delete }}
+        run: |
+          read -r -a names <<< "$NAMES"
+          for n in "${names[@]}"; do
+            [[ "$n" =~ ^[A-Za-z][A-Za-z0-9]*$ ]] || { echo "이름이 이상해요: $n"; exit 1; }
+            if grep -rqE "exports\.$n\b" functions/*.js; then echo "아직 코드에 있어요: $n"; exit 1; fi
+          done
+          npx firebase-tools functions:delete "${names[@]}" --region us-central1 --project nulloongzi-do --force
 
       # --force 를 일부러 안 준다. 로컬 소스에 없는 함수가 프로젝트에 있으면
       # 삭제 대신 여기서 실패하고 멈춘다 (geocodeAddress 삭제 사고 재발 방지).

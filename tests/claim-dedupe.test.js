@@ -5,7 +5,7 @@
 // 조회와 쓰기 사이가 비어 있어서, 같은 사람의 호출이 겹치면 둘 다 "없다"를 보고
 // 각자 문서를 만든다. 실제로 로그인 한 번에 이 함수가 같은 초에 두 번 불린
 // 기록이 있다(2026-09-16 05:44:02, Cloud Run 요청 로그). 그러면 운영자의
-// '클레임관리' 목록에 같은 건이 두 장 뜬다.
+// 처리함 목록에 같은 건이 두 장 뜬다.
 //
 // 그리고 거절도 pending 이 아니라서 통과했다 — 거절당한 사람이 로그인할 때마다
 // 요청이 새로 생겼다는 뜻이다. 운영자가 내린 판단이 매번 되살아나면 그게 도배다.
@@ -206,16 +206,15 @@ describe('claimMyClubs — 관리자 유무로 판단', () => {
     });
 });
 
-describe('클레임 승인 (resolveClaim) — 승인이 실제로 관리 권한을 준다', () => {
-    function capture() {
-        let out = null;
-        return { res: { json: (v) => { out = v; }, status() { return this; }, send() {} }, get: () => out };
-    }
-    const textOf = (c) => c.get().template.outputs[0].simpleText.text;
-    function req(claimId) {
-        docs['admin_kakao_ids/kakao-op'] = { ok: true };
-        return { body: { userRequest: { user: { id: 'kakao-op' } }, action: { clientExtra: { claim_id: claimId } } } };
-    }
+// 처리 화면(review.html)이 부르는 그대로 — 서명 링크로 reviewRequest 를 탄다.
+async function review(k, id, op, reason) {
+    const out = { code: 200, body: null };
+    const res = { status(c) { out.code = c; return this; }, json(b) { out.body = b; return this; } };
+    await fns.reviewRequest({ method: 'POST', body: { k, id, op, reason, t: pure.reviewToken('secret', k, id) } }, res);
+    return out;
+}
+
+describe('클레임 승인 (settleClaim) — 승인이 실제로 관리 권한을 준다', () => {
     function seedPending(club) {
         docs['clubs/' + CLUB] = club;
         docs[REQ_PATH] = { club_id: CLUB, club_name: '가나배구', uid: UID, status: 'pending' };
@@ -225,45 +224,42 @@ describe('클레임 승인 (resolveClaim) — 승인이 실제로 관리 권한�
     // "이제 고칠 수 있어요"라고 안내하고 실제로는 못 고치는 꼴.
     test('주인 없는 팀: registered_by 와 admins 를 함께 이 사람으로', async () => {
         seedPending({ name: '가나배구' });
-        const c = capture();
-        await fns.chatbotClaimApprove(req(CLUB + '__' + UID), c.res);
+        const r = await review('claim', CLUB + '__' + UID, 'approve');
         assert.strictEqual(docs['clubs/' + CLUB].registered_by, UID);
         assert.deepStrictEqual(docs['clubs/' + CLUB].admins, [UID]);
         assert.ok(pure.canManageClub(docs['clubs/' + CLUB], UID));
         assert.strictEqual(docs[REQ_PATH].status, 'approved');
-        assert.match(textOf(c), /승인했어요/);
+        assert.match(r.body.message, /승인했어요/);
     });
 
     test('admins: [] 팀: 떠난 등록자를 덮고 이 사람만 관리자', async () => {
         seedPending({ name: '가나배구', admins: [], registered_by: 'left-uid' });
-        await fns.chatbotClaimApprove(req(CLUB + '__' + UID), capture().res);
+        await review('claim', CLUB + '__' + UID, 'approve');
         assert.strictEqual(docs['clubs/' + CLUB].registered_by, UID);
         assert.deepStrictEqual(docs['clubs/' + CLUB].admins, [UID]);
     });
 
     test('그새 관리자가 생겼으면 덮지 않고 already_owned 로 거절', async () => {
         seedPending({ name: '가나배구', admins: ['someone'], registered_by: 'someone' });
-        const c = capture();
-        await fns.chatbotClaimApprove(req(CLUB + '__' + UID), c.res);
+        const r = await review('claim', CLUB + '__' + UID, 'approve');
         assert.deepStrictEqual(docs['clubs/' + CLUB].admins, ['someone']);
         assert.strictEqual(docs['clubs/' + CLUB].registered_by, 'someone');
         assert.strictEqual(docs[REQ_PATH].status, 'rejected');
         assert.strictEqual(docs[REQ_PATH].reject_reason, 'already_owned');
-        assert.match(textOf(c), /이미 관리자가 있는 팀/);
+        assert.match(r.body.message, /이미 관리자가 있는 팀/);
     });
 
     test('두 번 눌러도 한 번만 — 두 번째는 "이미 처리"', async () => {
         seedPending({ name: '가나배구' });
-        await fns.chatbotClaimApprove(req(CLUB + '__' + UID), capture().res);
-        const c = capture();
-        await fns.chatbotClaimReject(req(CLUB + '__' + UID), c.res);
+        await review('claim', CLUB + '__' + UID, 'approve');
+        const r = await review('claim', CLUB + '__' + UID, 'reject');
         assert.strictEqual(docs[REQ_PATH].status, 'approved');
-        assert.match(textOf(c), /이미 처리된/);
+        assert.match(r.body.message, /이미 처리된/);
     });
 
     test('거절하면 팀은 그대로', async () => {
         seedPending({ name: '가나배구' });
-        await fns.chatbotClaimReject(req(CLUB + '__' + UID), capture().res);
+        await review('claim', CLUB + '__' + UID, 'reject');
         assert.strictEqual(docs[REQ_PATH].status, 'rejected');
         assert.ok(!('admins' in docs['clubs/' + CLUB]));
         assert.ok(!('registered_by' in docs['clubs/' + CLUB]));

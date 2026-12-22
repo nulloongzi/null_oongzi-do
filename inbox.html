@@ -37,6 +37,8 @@
   .item:hover,.item:focus-visible{border-color:var(--accent)}
   .row{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--sub)}
   .late{color:var(--no);font-weight:700}
+  #recentList a{display:block;color:inherit;text-decoration:none;padding:10px 0;border-top:1px solid var(--line)}
+  #recentList li:first-child a{border-top:0}
   .t{font-weight:700;overflow-wrap:anywhere}
   label{display:block;font-size:13px;font-weight:700;margin:12px 0 4px}
   input{font:inherit;width:100%;min-height:44px;border:1px solid #D7CCC8;border-radius:12px;padding:8px 12px;background:#fff}
@@ -55,6 +57,12 @@
   <div id="main" hidden>
     <div class="chips" id="filters" role="group" aria-label="종류"></div>
     <ul id="list"></ul>
+
+    <div class="card" id="recent" hidden>
+      <h2>최근 등록된 팀</h2>
+      <p class="sub">누르면 지도에서 열려요. 창을 위로 끌어 올리면 고치거나 지울 수 있어요.</p>
+      <ul id="recentList"></ul>
+    </div>
 
     <div class="card" id="tg">
       <h2>텔레그램 알림</h2>
@@ -79,7 +87,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-storage-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-functions-compat.js"></script>
-<script src="js/firebase-init.js?v=65"></script>
-<script src="js/inbox.js?v=65"></script>
+<script src="js/firebase-init.js?v=66"></script>
+<script src="js/inbox.js?v=66"></script>
 </body>
 </html>

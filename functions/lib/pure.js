@@ -24,63 +24,6 @@ function generateToken(secret, requestId, action) {
         .substring(0, 16);
 }
 
-// 권한 없음 응답 (카카오 챗봇 통일 포맷)
-function unauthorizedResponse() {
-    return {
-        version: "2.0",
-        template: {
-            outputs: [{
-                simpleText: {
-                    text: "⛔ 운영자만 쓸 수 있는 명령어예요."
-                }
-            }]
-        }
-    };
-}
-
-// 챗봇 요청에서 request_id 추출: 버튼 extra(clientExtra) 우선, utterance 마지막 토큰 폴백.
-// (chatbotApprove / chatbotRejectAsk 공통 — 기존 3중 복붙을 단일 소스로)
-function extractRequestId(body) {
-    var clientExtra = (body && body.action && body.action.clientExtra) || {};
-    var requestId = clientExtra.request_id || "";
-    var source = "clientExtra";
-    if (!requestId) {
-        source = "utterance";
-        var utterance = (body && body.userRequest && body.userRequest.utterance) || "";
-        var parts = utterance.split(/\s+/);
-        requestId = parts.length > 1 ? parts[parts.length - 1].trim() : "";
-    }
-    return { requestId: requestId, source: source };
-}
-
-// 거절확정 요청 파싱: clientExtra → action.params → contexts(reject_context) 3중 폴백.
-// reason은 clientExtra.reason 우선, 없으면 utterance 전체.
-function extractRejectInfo(body) {
-    body = body || {};
-    var clientExtra = (body.action && body.action.clientExtra) || {};
-    var requestId = clientExtra.request_id || null;
-    var clubName = clientExtra.club_name || null;
-    var reason = clientExtra.reason ||
-        (body.userRequest && body.userRequest.utterance) || "";
-    var contexts = clientExtra.contexts || body.contexts || [];
-
-    if (!requestId && body.action && body.action.params) {
-        requestId = body.action.params.request_id;
-        clubName = body.action.params.club_name;
-    }
-    if (!requestId && Array.isArray(contexts)) {
-        for (var i = 0; i < contexts.length; i++) {
-            if (contexts[i].name === "reject_context") {
-                requestId = contexts[i].params.request_id && contexts[i].params.request_id.value;
-                clubName = contexts[i].params.club_name && contexts[i].params.club_name.value;
-                break;
-            }
-        }
-    }
-    var source = clientExtra.request_id ? "clientExtra" : "fallback";
-    return { requestId: requestId, clubName: clubName, reason: reason, source: source };
-}
-
 // 승인/거절 결과 페이지. title/message는 이스케이프되어 삽입된다(XSS 방지).
 function renderResultPage(title, message) {
     return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
@@ -337,8 +280,7 @@ function accountDeletionClubPatch(club, uid) {
     return changed ? patch : null;
 }
 
-// 운영자가 관리자 신청을 손으로 거절할 때 고르는 사유. 챗봇 '관리자관리'의 거절 버튼과
-// 알림의 거절 링크(review.html)가 같은 목록을 쓴다. label 은 운영자가 보는 짧은 말,
+// 운영자가 관리자 신청을 손으로 거절할 때 고르는 사유(review.html). label 은 운영자가 보는 짧은 말,
 // 신청자가 보는 문장은 웹 i18n ad_reason_* · 앱 strings.dart 같은 키가 따로 갖는다.
 var ADMIN_MANUAL_REJECT_REASONS = [
     { code: "photo_unclear", label: "사진으로 확인 안 됨" },
@@ -360,7 +302,7 @@ function adminRejectReason(reason) {
     return ADMIN_REJECT_REASONS.indexOf(r) !== -1 ? r : null;
 }
 
-// 운영자가 고를 수 있는 사유인가(챗봇·링크에서 들어온 값 검사). 아니면 null.
+// 운영자가 고를 수 있는 사유인가(링크에서 들어온 값 검사). 아니면 null.
 function adminManualRejectReason(reason) {
     var r = String(reason == null ? "" : reason);
     for (var i = 0; i < ADMIN_MANUAL_REJECT_REASONS.length; i++) {
@@ -370,7 +312,7 @@ function adminManualRejectReason(reason) {
 }
 
 // 팀 인증 거절 사유 — 예전부터 글자 그대로 reject_reason 에 들어가고 화면도 그대로
-// 보여 준다(코드 아님). 챗봇 '인증관리'와 알림 링크가 같은 목록을 쓴다.
+// 보여 준다(코드 아님).
 var VERIFY_REJECT_REASONS = ["사진 불분명", "관련 없는 사진", "내용 부족", "중복 신청", "기타 부적합"];
 
 function verifyRejectReason(reason) {
@@ -616,46 +558,8 @@ function placeQueryVariants(raw) {
     return out.slice(0, 4);
 }
 
-// ── 챗봇 스킬 호출 검증 ───────────────────────────────────────────
-// 스킬 URL 은 invoker: "public" 이다. 카카오 서버가 불러야 하니 어쩔 수 없는데,
-// 지금까지는 본문에 실린 user.id 만 봤다. 그러면 운영자의 카카오 user id 를 아는
-// 사람이 주소만 알면 팀 삭제·관리자 승인·소유권 이전까지 할 수 있다 —
-// 그 id 는 카카오가 정하는 값이라 새어도 사장이 바꿀 수가 없다.
-//
-// 그래서 카카오 콘솔이 붙여 보내는 공유 비밀을 **먼저** 본다.
-function skillKeyOk(provided, expected) {
-    var want = String(expected == null ? "" : expected).trim();
-    if (!want) return false;
-    var got = String(provided == null ? "" : provided).trim();
-    // 길이로 먼저 빠지면 길이가 새지만, 비밀 자체보다 훨씬 덜 민감하다.
-    if (got.length !== want.length) return false;
-    var diff = 0;
-    for (var i = 0; i < want.length; i++) diff |= got.charCodeAt(i) ^ want.charCodeAt(i);
-    return diff === 0;
-}
-
-// 키를 **여러 개** 받는다. 하나만 두면 값을 바꾸는 순간 콘솔과 서버 중 어느 쪽을
-// 먼저 고쳐도 그 사이 챗봇이 죽는다. 목록이면 회전이 끊김 없이 된다:
-//   새 키 추가 → 콘솔 헤더 교체 → 옛 키 제거
-//
-// 목록이 비어 있으면 '아직 설정 안 함'이고 통과시킨다. 설정 전에 배포해도
-// 챗봇이 죽지 않아야 이행이 가능하다(호출부가 경고를 남긴다).
-function skillKeyMatches(provided, keys) {
-    var list = Array.isArray(keys) ? keys : [];
-    var usable = [];
-    for (var i = 0; i < list.length; i++) {
-        var k = String(list[i] == null ? "" : list[i]).trim();
-        if (k) usable.push(k);
-    }
-    if (!usable.length) return { configured: false, ok: true };
-    for (var j = 0; j < usable.length; j++) {
-        if (skillKeyOk(provided, usable[j])) return { configured: true, ok: true };
-    }
-    return { configured: true, ok: false };
-}
-
 // ── 신고 종류 라벨 ───────────────────────────────────────────────
-// 'chatbot' 은 카톡 채널로 들어온 제보다. 앱 신고와 한 목록에 섞이는데,
+// 'chatbot' 은 2026-12 까지 카톡 채널로 들어온 제보다(남은 문서를 위해 둔다). 앱 신고와 한 목록에 섞이는데,
 // 모르는 값을 전부 '동호회' 로 보여주면 대상이 특정되지 않은 글을 보고
 // 운영자가 어느 팀인지 찾아 헤맨다.
 var REPORT_KIND_LABEL = { club: "동호회", pickup: "픽업", chatbot: "카톡 제보", inquiry: "문의" };
@@ -669,23 +573,6 @@ function reportTargetCollection(kind) {
 
 function reportKindLabel(kind) {
     return REPORT_KIND_LABEL[String(kind == null ? "" : kind)] || "동호회";
-}
-
-// ── 공개 제보 파싱 ───────────────────────────────────────────────
-// "제보 GVT 주소가 바뀌었어요" → "GVT 주소가 바뀌었어요"
-// 오픈빌더가 발화 전체를 넘겨주므로 앞의 키워드만 떼고 나머지를 내용으로 본다.
-// 되묻는 단계를 두지 않는 이유: 카톡 스킬은 5초 제한이 있고, 왕복이 늘수록
-// 제보를 하다 마는 사람이 늘어난다. 한 번에 받는 쪽이 실제로 접수된다.
-var PUBLIC_REPORT_PREFIX = /^(제보하기|제보|정보수정|정보 수정|수정요청|수정 요청|오류신고|오류 신고)\s*/;
-var PUBLIC_REPORT_MAX = 500;
-function parsePublicReport(utterance) {
-    var raw = String(utterance == null ? "" : utterance).replace(/\s+/g, " ").trim();
-    if (!raw) return { ok: false, reason: "empty", text: "" };
-    var body = raw.replace(PUBLIC_REPORT_PREFIX, "").trim();
-    // 키워드만 보냈다 — 안내를 돌려줘야지 빈 제보를 접수하면 안 된다.
-    if (!body) return { ok: false, reason: "no_body", text: "" };
-    if (body.length < 2) return { ok: false, reason: "too_short", text: body };
-    return { ok: true, reason: null, text: body.slice(0, PUBLIC_REPORT_MAX) };
 }
 
 // ── 인스타 릴스 커버 추출 (insta-cover.js) ──
@@ -849,13 +736,9 @@ function recruitSweepAction(club, nowMs) {
 }
 
 module.exports = {
-    skillKeyOk: skillKeyOk,
-    skillKeyMatches: skillKeyMatches,
     reportKindLabel: reportKindLabel,
     reportTargetCollection: reportTargetCollection,
     reassignOwnerUpdate: reassignOwnerUpdate,
-    parsePublicReport: parsePublicReport,
-    PUBLIC_REPORT_MAX: PUBLIC_REPORT_MAX,
     escapeHtml: escapeHtml,
     placeQueryVariants: placeQueryVariants,
     AREA_GRID_DIVISOR: AREA_GRID_DIVISOR,
@@ -894,9 +777,6 @@ module.exports = {
     claimReuseReason: claimReuseReason,
     pickKakaoPlace: pickKakaoPlace,
     generateToken: generateToken,
-    unauthorizedResponse: unauthorizedResponse,
-    extractRequestId: extractRequestId,
-    extractRejectInfo: extractRejectInfo,
     renderResultPage: renderResultPage,
     refreshTokenFingerprint: refreshTokenFingerprint,
     chooseRefreshToken: chooseRefreshToken,
