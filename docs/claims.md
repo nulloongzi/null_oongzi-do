@@ -17,7 +17,7 @@ claimMyClubs (onCall)         로그인할 때마다 불린다
         │  Auth 레코드에서 메일 확인 → 일치하면
         ▼
 club_claim_requests/{clubId}__{uid}    status: pending
-        │  카카오 알림 → 챗봇 '클레임관리'
+        │  알림 → 처리 화면(review.html)
         ▼
 운영자 승인 → clubs/{clubId} 에 { registered_by: uid, admins: [uid] }
 ```
@@ -110,7 +110,7 @@ gcloud projects add-iam-policy-binding <project-id> \
 
 ## 인증 승인은 팀이 있을 때만
 
-`chatbotApprove` 는 `clubs/{id}` 에 `set({ is_verified: true }, { merge: true })`
+예전 승인 함수는 `clubs/{id}` 에 `set({ is_verified: true }, { merge: true })`
 를 썼다. `merge` 는 문서가 없으면 **만든다** — 삭제된 팀의 인증 요청을 승인하면
 `is_verified` 하나만 든 문서가 새로 생겼다. 이름도 좌표도 없어 지도엔 안 뜨고
 목록에만 남는다.
@@ -135,8 +135,8 @@ gcloud projects add-iam-policy-binding <project-id> \
 | 파일 | 역할 |
 |---|---|
 | `functions/index.js` `claimMyClubs` | 매칭 · 요청 생성 |
-| `functions/index.js` `chatbotClaims` / `resolveClaim` | 챗봇 목록 · 승인/거절 |
+| `functions/index.js` `settleClaim` | 승인/거절(처리 화면이 부른다) |
 | `functions/lib/pure.js` `claimRequestId` / `claimReuseReason` / `claimBlockReason` / `reassignOwnerUpdate` | 순수 판단 · 승인 때 쓰는 값 |
 | `js/auth.js` `checkClubClaims` | 로그인 직후 호출 · 결과 안내 |
 | `tests/claim-dedupe.test.js` | 중복 방지 · 승인 결과(관리 권한) 검증 |
-| `docs/chatbot-blocks.md` | 카카오 콘솔 블록 설정 |
+| `docs/ops-inbox.md` | 처리함과 알림 |

@@ -38,70 +38,6 @@ describe('escapeHtml / renderResultPage (XSS 방지)', () => {
     });
 });
 
-describe('extractRequestId (챗봇 승인/거절 파싱)', () => {
-    test('clientExtra.request_id 우선', () => {
-        const r = pure.extractRequestId({
-            action: { clientExtra: { request_id: 'req-extra' } },
-            userRequest: { utterance: '인증승인 req-utter' },
-        });
-        assert.deepStrictEqual(r, { requestId: 'req-extra', source: 'clientExtra' });
-    });
-    test('extra 없으면 utterance 마지막 토큰', () => {
-        const r = pure.extractRequestId({ userRequest: { utterance: '인증승인  abc123' } });
-        assert.deepStrictEqual(r, { requestId: 'abc123', source: 'utterance' });
-    });
-    test('단일 토큰 utterance → 빈 id (명령어만 입력)', () => {
-        assert.strictEqual(pure.extractRequestId({ userRequest: { utterance: '인증승인' } }).requestId, '');
-    });
-    test('빈/누락 body 안전', () => {
-        assert.strictEqual(pure.extractRequestId({}).requestId, '');
-        assert.strictEqual(pure.extractRequestId(undefined).requestId, '');
-    });
-});
-
-describe('extractRejectInfo (거절확정 3중 폴백)', () => {
-    test('1순위: clientExtra (reason 포함)', () => {
-        const r = pure.extractRejectInfo({
-            action: { clientExtra: { request_id: 'r1', club_name: '강남배구', reason: '사진 불분명' } },
-        });
-        assert.strictEqual(r.requestId, 'r1');
-        assert.strictEqual(r.clubName, '강남배구');
-        assert.strictEqual(r.reason, '사진 불분명');
-        assert.strictEqual(r.source, 'clientExtra');
-    });
-    test('2순위: action.params + reason은 utterance', () => {
-        const r = pure.extractRejectInfo({
-            action: { params: { request_id: 'r2', club_name: '한강배구' } },
-            userRequest: { utterance: '중복 신청' },
-        });
-        assert.strictEqual(r.requestId, 'r2');
-        assert.strictEqual(r.clubName, '한강배구');
-        assert.strictEqual(r.reason, '중복 신청');
-        assert.strictEqual(r.source, 'fallback');
-    });
-    test('3순위: contexts의 reject_context', () => {
-        const r = pure.extractRejectInfo({
-            contexts: [
-                { name: 'other', params: {} },
-                { name: 'reject_context', params: { request_id: { value: 'r3' }, club_name: { value: '분당배구' } } },
-            ],
-        });
-        assert.strictEqual(r.requestId, 'r3');
-        assert.strictEqual(r.clubName, '분당배구');
-    });
-    test('모두 없으면 requestId null (핸들러가 재시작 안내)', () => {
-        assert.strictEqual(pure.extractRejectInfo({}).requestId, null);
-    });
-});
-
-describe('unauthorizedResponse', () => {
-    test('카카오 2.0 포맷 + 관리자 전용 문구', () => {
-        const r = pure.unauthorizedResponse();
-        assert.strictEqual(r.version, '2.0');
-        assert.match(r.template.outputs[0].simpleText.text, /운영자만 쓸 수 있는/);
-    });
-});
-
 // 2026-09-08 KOE322 장애의 재발 방지선.
 // 카카오 refresh token 은 60일 만료이고, 갱신 응답에 새 토큰이 실려오는 건
 // 만료 1개월 미만일 때뿐이다. 예전 코드는 그 토큰을 로그로만 남기고 버려서
@@ -581,43 +517,6 @@ describe('placeQueryVariants (시설명 검색 재시도)', () => {
     });
 });
 
-// ── 챗봇 접근 경계·공개 제보 (2026-09-16) ────────────────────────
-describe('skillKeyOk', () => {
-    test('일치하면 true, 다르면 false', () => {
-        assert.strictEqual(pure.skillKeyOk('abc123', 'abc123'), true);
-        assert.strictEqual(pure.skillKeyOk('abc124', 'abc123'), false);
-    });
-    test('앞뒤 공백은 무시한다 — 콘솔에서 복붙하면 잘 붙는다', () => {
-        assert.strictEqual(pure.skillKeyOk('  abc123 ', 'abc123'), true);
-    });
-    test('길이가 다르면 false', () => {
-        assert.strictEqual(pure.skillKeyOk('abc', 'abc123'), false);
-        assert.strictEqual(pure.skillKeyOk('abc1234', 'abc123'), false);
-    });
-    test('빈 값끼리는 통과가 아니다 — 여기서 열면 안 된다', () => {
-        assert.strictEqual(pure.skillKeyOk('', ''), false);
-        assert.strictEqual(pure.skillKeyOk(undefined, undefined), false);
-    });
-});
-
-describe('skillKeyMatches', () => {
-    test('목록이 비면 미설정 — 통과시키되 configured 로 구분한다', () => {
-        assert.deepStrictEqual(pure.skillKeyMatches('x', []), { configured: false, ok: true });
-        assert.deepStrictEqual(pure.skillKeyMatches('x', undefined), { configured: false, ok: true });
-    });
-    test('빈 문자열만 든 목록도 미설정으로 본다', () => {
-        assert.deepStrictEqual(pure.skillKeyMatches('x', ['', '   ']), { configured: false, ok: true });
-    });
-    test('하나라도 맞으면 통과 — 회전 중에는 두 키가 동시에 산다', () => {
-        assert.deepStrictEqual(pure.skillKeyMatches('b2', ['a1', 'b2']), { configured: true, ok: true });
-        assert.deepStrictEqual(pure.skillKeyMatches('a1', ['a1', 'b2']), { configured: true, ok: true });
-    });
-    test('설정됐는데 안 맞으면 거부', () => {
-        assert.deepStrictEqual(pure.skillKeyMatches('zz', ['a1']), { configured: true, ok: false });
-        assert.deepStrictEqual(pure.skillKeyMatches('', ['a1']), { configured: true, ok: false });
-    });
-});
-
 describe('reportKindLabel', () => {
     test('알려진 종류', () => {
         assert.strictEqual(pure.reportKindLabel('club'), '동호회');
@@ -657,43 +556,6 @@ describe('reassignOwnerUpdate', () => {
     test('빈 uid 는 null', () => {
         assert.strictEqual(pure.reassignOwnerUpdate(''), null);
         assert.strictEqual(pure.reassignOwnerUpdate(null), null);
-    });
-});
-
-describe('parsePublicReport', () => {
-    test('키워드를 떼고 내용만 남긴다', () => {
-        const r = pure.parsePublicReport('제보 GVT 운동 시간이 바뀌었어요');
-        assert.strictEqual(r.ok, true);
-        assert.strictEqual(r.text, 'GVT 운동 시간이 바뀌었어요');
-    });
-    test('여러 키워드 표기를 받는다', () => {
-        for (const k of ['제보', '제보하기', '정보수정', '정보 수정', '수정요청', '오류신고']) {
-            const r = pure.parsePublicReport(k + ' 주소가 틀려요');
-            assert.strictEqual(r.ok, true, k + ' 가 안 먹는다');
-            assert.strictEqual(r.text, '주소가 틀려요');
-        }
-    });
-    test('키워드 없이 본문만 보내도 받는다 — 폴백에서 넘어올 수 있다', () => {
-        const r = pure.parsePublicReport('여기 주소가 틀렸어요');
-        assert.strictEqual(r.ok, true);
-        assert.strictEqual(r.text, '여기 주소가 틀렸어요');
-    });
-    test('키워드만 보내면 거부 — 빈 제보가 쌓이면 안 된다', () => {
-        assert.strictEqual(pure.parsePublicReport('제보').ok, false);
-        assert.strictEqual(pure.parsePublicReport('제보   ').ok, false);
-        assert.strictEqual(pure.parsePublicReport('').ok, false);
-    });
-    test('한 글자는 거부', () => {
-        assert.strictEqual(pure.parsePublicReport('제보 ㅇ').ok, false);
-    });
-    test('너무 길면 자른다', () => {
-        const r = pure.parsePublicReport('제보 ' + 'ㄱ'.repeat(900));
-        assert.strictEqual(r.ok, true);
-        assert.strictEqual(r.text.length, pure.PUBLIC_REPORT_MAX);
-    });
-    test('줄바꿈·연속 공백을 한 칸으로 정리한다', () => {
-        const r = pure.parsePublicReport('제보  GVT\n\n주소가   틀려요');
-        assert.strictEqual(r.text, 'GVT 주소가 틀려요');
     });
 });
 

@@ -19,7 +19,7 @@ var secretValue = providerHttp.secretValue;
 
 // 카카오 앱의 숫자 app_id (개발자 콘솔 → 앱 설정). 설정 시 위조 토큰 방지 강화.
 var KAKAO_APP_ID = defineString("KAKAO_APP_ID", { default: "" });
-// 웹(리다이렉트+code) 흐름에서 code→access_token 교환용. 챗봇과 동일 시크릿 재사용.
+// 웹(리다이렉트+code) 흐름에서 code→access_token 교환용. 운영자 카카오 알림과 같은 시크릿을 쓴다.
 var KAKAO_REST_API_KEY = defineSecret("KAKAO_REST_API_KEY");
 var KAKAO_CLIENT_SECRET = defineSecret("KAKAO_CLIENT_SECRET");
 

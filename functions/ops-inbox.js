@@ -4,7 +4,7 @@
 // 연결돼 있으면 그쪽으로 보내고, 연결 전이거나 전송이 실패하면 예전처럼 카카오로 보낸다.
 //
 // 봇 토큰은 system/telegram 에 둔다(규칙상 Functions 만 읽는다). Secret Manager 를 안 쓰는
-// 이유는 chatbot_skill_key 와 같다 — 값이 없으면 배포가 막히고, 바꿀 때마다 재배포해야 한다.
+// 이유: 값이 없으면 배포가 막히고, 바꿀 때마다 재배포해야 한다.
 // 토큰은 요청 경로에 실리므로 **경로를 로그에 찍지 않는다.**
 var crypto = require("node:crypto");
 var ops = require("./lib/ops");
@@ -190,6 +190,7 @@ module.exports = function (ctx) {
     }
 
     return {
+        inboxUrl: inboxUrl,
         notifyNew: notifyNew,
         inboxHandler: inboxHandler,
         mySupportHandler: mySupportHandler,

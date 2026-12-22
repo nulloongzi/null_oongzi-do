@@ -3,7 +3,7 @@
 //
 // 보는 것:
 //  · 서명(pure.reviewToken)이 (종류, id) 에 묶여 있고 틀리면 아무것도 못 한다
-//  · 확인 페이지가 부르는 reviewRequest 가 챗봇과 같은 결과를 낸다(인증 · 관리자 신청)
+//  · 확인 페이지가 부르는 reviewRequest 가 인증 · 관리자 신청을 제대로 처리한다
 //  · 거절은 사유가 있어야 하고, 고른 사유가 그대로 남는다
 //  · 관리자 신청 거절 사유 코드마다 웹·앱에 신청자가 볼 문장이 있다
 //
@@ -133,7 +133,7 @@ describe('서명 (pure.reviewToken · reviewTokenOk)', () => {
         assert.strictEqual(pure.reviewTokenOk(SECRET, 'admin', 'r1', null), false);
         assert.strictEqual(pure.reviewTokenOk(SECRET, 'admin', 'r1', ['x']), false);
     });
-    test('버튼은 비밀이 없으면 만들지 않는다(그땐 예전처럼 챗봇 안내만)', () => {
+    test('버튼은 비밀이 없으면 만들지 않는다(그땐 처리함 주소만)', () => {
         assert.strictEqual(pure.reviewButtons('', 'admin', 'r1'), null);
         assert.strictEqual(pure.reviewButtons(SECRET, 'admin', ''), null);
         assert.strictEqual(pure.reviewButtons(SECRET, 'admin', 'r1').length, 2);
@@ -186,7 +186,7 @@ describe('reviewRequest — 관리자 신청', () => {
         assert.deepStrictEqual(d.reasons.map((x) => x.code), ['photo_unclear', 'photo_unrelated', 'duplicate', 'other']);
     });
 
-    test('승인: 명단에 들어가고 사진을 지운다 — 챗봇 승인과 같은 결과', async () => {
+    test('승인: 명단에 들어가고 사진을 지운다', async () => {
         const r = await call(signed('admin', 'r1', { op: 'approve' }));
         assert.strictEqual(r.body.outcome, 'approved');
         assert.deepStrictEqual(docs['clubs/c1'].admins, ['u-old', 'u-new']);
@@ -238,7 +238,7 @@ describe('reviewRequest — 팀 인증 신청', () => {
         docs['clubs/c1'] = { name: '누룽지팀', admins: [] };
     });
 
-    test('info: 인증 거절 사유는 챗봇과 같은 글자 목록', async () => {
+    test('info: 인증 거절 사유는 정해 둔 글자 목록', async () => {
         const r = await call(signed('verify', 'v1', { op: 'info' }));
         assert.strictEqual(r.body.kind, 'verify');
         assert.deepStrictEqual(r.body.reasons.map((x) => x.code), pure.VERIFY_REJECT_REASONS);
