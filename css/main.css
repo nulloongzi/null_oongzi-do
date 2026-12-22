@@ -3038,6 +3038,14 @@
             margin-top: 6px;
         }
 
+        .rp-support {
+            display: block;
+            margin-top: 14px;
+            text-align: center;
+            font-size: 12px;
+            color: var(--nurungji-brown);
+        }
+
         .rp-reason-chip {
             padding: 7px 13px;
             font-size: 13px;

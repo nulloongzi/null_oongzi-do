@@ -94,6 +94,28 @@ module.exports = function (ctx) {
         return { items: got[0], telegram: publicStatus(got[1]) };
     }
 
+    // 고객센터(support.html): 내가 보낸 신고·문의와 답글. 로그인 없이 보낸 글도 봐야 하므로
+    // 로그인을 요구하지 않는다 — uid 로 찾은 글과, 접수증이 맞는 글만 돌려준다.
+    async function mySupportHandler(request) {
+        var uid = request.auth && request.auth.uid;
+        var found = {};
+        if (uid) {
+            var snap = await db.collection("reports").where("reporter_uid", "==", uid).limit(100).get();
+            snap.forEach(function (doc) { found[doc.id] = ops.toTicket(doc.id, doc.data()); });
+        }
+        var receipts = ops.cleanReceipts(request.data && request.data.receipts)
+            .filter(function (r) { return !found[r.id]; });
+        var docs = await Promise.all(receipts.map(function (r) { return db.collection("reports").doc(r.id).get(); }));
+        docs.forEach(function (doc, i) {
+            var d = doc.exists ? doc.data() || {} : {};
+            // 탈퇴로 신고자를 지운 글은 reporter_uid 가 없다 — 접수증이 있어도 열지 않는다.
+            if (d.reporter_uid && d.reporter_uid === receipts[i].uid) found[doc.id] = ops.toTicket(doc.id, d);
+        });
+        var items = Object.keys(found).map(function (id) { return found[id]; });
+        items.sort(function (a, b) { return b.at - a.at; });
+        return { items: items };
+    }
+
     // op: connect(토큰 확인·저장) → 운영자가 link_url 에서 '시작' → link(대화 찾기) → test
     async function telegramHandler(request) {
         await requireOperator(request);
@@ -170,6 +192,7 @@ module.exports = function (ctx) {
     return {
         notifyNew: notifyNew,
         inboxHandler: inboxHandler,
+        mySupportHandler: mySupportHandler,
         telegramHandler: telegramHandler,
         dailyHandler: dailyHandler
     };

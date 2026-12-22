@@ -1,6 +1,6 @@
 // tests/smoke/inbox.spec.js — 처리함(inbox.html) · 신고/문의 처리 화면 · 문의하기 창. 서버는 가짜로 대신한다.
 'use strict';
-/* global window, document */
+/* global window, document, localStorage */
 const { test, expect } = require('@playwright/test');
 
 const NOW = Date.now();
@@ -74,7 +74,7 @@ async function openReview(page, kind, info) {
 
 test('문의 처리: 답장 버튼이 있고, 결과를 골라야 닫힌다', async ({ page }) => {
     const calls = await openReview(page, 'report', {
-        label: '문의', detail: '관리자를 바꾸고 싶어요', contact: 'me@example.com',
+        label: '문의', detail: '관리자를 바꾸고 싶어요', contact: 'me@example.com', can_reply: true,
         reasons: [{ code: 'fixed', label: '고쳤어요' }, { code: 'answered', label: '답장했어요' }]
     });
     await expect(page.locator('#title')).toHaveText('문의');
@@ -83,10 +83,12 @@ test('문의 처리: 답장 버튼이 있고, 결과를 골라야 닫힌다', as
     await expect(page.locator('#approveCard')).toBeHidden();
     await expect(page.locator('#hideReelsBtn')).toBeHidden();
     await expect(page.locator('#resolveBtn')).toBeDisabled();
+    await page.locator('#reply').fill('이렇게 하시면 돼요');
+    await expect(page.locator('#mailLink')).toHaveAttribute('href', new RegExp(encodeURIComponent('이렇게 하시면 돼요')));
     await page.getByRole('button', { name: '답장했어요' }).click();
     await page.locator('#resolveBtn').click();
     await expect(page.locator('#msg')).toContainText('처리 완료');
-    expect(calls[1]).toMatchObject({ op: 'resolve', reason: 'answered' });
+    expect(calls[1]).toMatchObject({ op: 'resolve', reason: 'answered', reply: '이렇게 하시면 돼요' });
 });
 
 test('클레임 처리: 사유 없이 바로 거절할 수 있다', async ({ page }) => {
@@ -104,8 +106,8 @@ test('문의하기: ?inquiry=1 로 열리고, 내용·메일을 확인한 뒤 re
     await expect(page.locator('#reportReasonGroup')).toBeHidden();
     await page.evaluate(() => {
         window.saved = [];
-        window.currentUser = { uid: 'u1' };
-        window.firebaseDB = { collection: (n) => ({ add: (d) => { window.saved.push([n, d]); return Promise.resolve(); } }) };
+        window.currentUser = { uid: 'u1', isAnonymous: true };
+        window.firebaseDB = { collection: (n) => ({ add: (d) => { window.saved.push([n, d]); return Promise.resolve({ id: 'doc1' }); } }) };
     });
     await page.locator('#reportSubmitBtn').click();
     await expect(page.locator('#reportError')).toBeVisible();
@@ -119,6 +121,9 @@ test('문의하기: ?inquiry=1 로 열리고, 내용·메일을 확인한 뒤 re
     const [name, doc] = await page.evaluate(() => window.saved[0]);
     expect(name).toBe('reports');
     expect(doc).toMatchObject({ kind: 'inquiry', target_id: 'inquiry', reason: 'other', detail: '관리자를 바꾸고 싶어요', contact: 'me@example.com', status: 'open' });
+
+    // 로그인 없이 보냈으니 접수증이 남는다
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('nz_support_receipts')))).toEqual([{ id: 'doc1', uid: 'u1' }]);
 
     // 신고로 다시 열면 사유 칸이 돌아오고 메일 칸은 비어 있다
     await page.evaluate(() => window.openReportModal('club', 'c1', '가나배구'));

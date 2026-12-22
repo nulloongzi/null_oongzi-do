@@ -31,13 +31,19 @@ function reportReasonLabel(reason) {
 // 신고를 닫을 때 운영자가 고르는 결과. resolution 필드에 남는다.
 var REPORT_RESOLUTIONS = [
     { code: "fixed", label: "고쳤어요" },
-    { code: "answered", label: "답장했어요" },
+    { code: "answered", label: "답했어요" },
     { code: "no_action", label: "조치 없음" }
 ];
 
 function reportResolution(code) {
     var c = String(code == null ? "" : code);
     return REPORT_RESOLUTIONS.some(function (r) { return r.code === c; }) ? c : null;
+}
+
+// 운영자 답글. 앞뒤 공백을 떼고 길이를 자른다. 없으면 빈 문자열.
+var REPLY_MAX = 1000;
+function cleanReply(v) {
+    return typeof v === "string" ? v.trim().slice(0, REPLY_MAX) : "";
 }
 
 function millis(v) {
@@ -97,6 +103,35 @@ function digestText(stale, nowMs) {
     return lines.join("\n");
 }
 
+// ── 고객센터(support.html) ──
+// 보낸 사람에게 돌려주는 모양. 답장 메일 · 신고자 uid · 처리한 운영자는 싣지 않는다.
+function toTicket(id, d) {
+    d = d || {};
+    return {
+        id: id,
+        kind: d.kind === "inquiry" ? "inquiry" : "report",
+        target_name: d.kind === "inquiry" ? "" : String(d.target_name || ""),
+        reason: d.kind === "inquiry" ? "" : String(d.reason || ""),
+        detail: String(d.detail || ""),
+        at: millis(d.created_at),
+        status: d.status === "open" ? "open" : "resolved",
+        resolution: d.status === "open" ? "" : String(d.resolution || ""),
+        reply: d.status === "open" ? "" : String(d.reply || ""),
+        resolved_at: d.status === "open" ? 0 : millis(d.resolved_at)
+    };
+}
+
+// 로그인 없이 보낸 사람의 접수증 [{id, uid}]. 문서 id 와 그때의 익명 uid 를 둘 다 알아야
+// 자기 글로 본다. 모양이 다른 값은 버리고 30장까지만 읽는다.
+var RECEIPT_MAX = 30;
+function cleanReceipts(list) {
+    if (!Array.isArray(list)) return [];
+    return list.filter(function (r) {
+        return r && typeof r.id === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(r.id)
+            && typeof r.uid === "string" && /^[A-Za-z0-9:_-]{1,128}$/.test(r.uid);
+    }).slice(-RECEIPT_MAX).map(function (r) { return { id: r.id, uid: r.uid }; });
+}
+
 // ── 텔레그램 ──
 // 토큰 모양: <봇 id>:<35자 안팎>. 여기서 걸러야 엉뚱한 값이 요청 경로에 실리지 않는다.
 function telegramTokenOk(token) {
@@ -134,6 +169,10 @@ module.exports = {
     REPORT_RESOLUTIONS: REPORT_RESOLUTIONS,
     reportResolution: reportResolution,
     reportReasonLabel: reportReasonLabel,
+    REPLY_MAX: REPLY_MAX,
+    cleanReply: cleanReply,
+    toTicket: toTicket,
+    cleanReceipts: cleanReceipts,
     kindLabel: kindLabel,
     toItem: toItem,
     sortItems: sortItems,
