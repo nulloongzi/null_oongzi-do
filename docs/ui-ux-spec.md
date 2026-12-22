@@ -969,8 +969,7 @@ flowchart TD
   - 찾지 못하면 "데이터 없음"(`no_data`)
   - 비었으면 "찜한 팀이 없어요"(`no_saved_team`, EN은 "Your lunchbox is empty 🍱")
 - 푸터: [로그아웃] (`logout`), "🎁 포장하기" (`share_wrap`)
-- 푸터 아래에 "💬 고객센터"(`sp_title`, `.pc-support-btn`) → `support.html`.
-- 그 아래에 작은 밑줄 글자 "계정 삭제"(`acct_delete`, `.pc-delete-link`). §13-D.
+- 푸터 아래에 작은 밑줄 글자 "계정 삭제"(`acct_delete`, `.pc-delete-link`). §13-D.
 
 **3) 상태**
 - 로그아웃하면 워터마크와 스탬프를 지우고 배경을 #fff9c4로 되돌립니다 (`auth.js:329-338`).
