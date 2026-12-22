@@ -4,6 +4,7 @@ var { onSchedule } = require("firebase-functions/v2/scheduler");
 var { defineSecret } = require("firebase-functions/params");
 var admin = require("firebase-admin");
 var pure = require("./lib/pure");
+var opsPure = require("./lib/ops");
 // 카카오 호출은 전역 fetch 금지 — 이유는 lib/provider-http.js 상단 주석 참고(406/KOE001).
 var providerHttp = require("./lib/provider-http");
 
@@ -257,6 +258,36 @@ async function markNotifyResult(ref, ok, message) {
     }
 }
 
+// 카카오 '나에게 보내기' 한 통. 텔레그램이 없거나 실패했을 때의 대체 통로다
+// (메모용이라 푸시가 울리지 않는다 — docs/ops-inbox.md). 절대 throw 하지 않는다.
+async function sendKakaoMemo(text, url) {
+    try {
+        var kakaoToken = await getKakaoAccessToken();
+        if (!kakaoToken) return { ok: false, message: "KAKAO_ACCESS_TOKEN 미설정" };
+        var templateObject = { object_type: "text", text: text, link: { web_url: url, mobile_web_url: url } };
+        var r = await providerHttp.postForm(providerHttp.KAPI_HOST, "/v2/api/talk/memo/default/send",
+            "template_object=" + encodeURIComponent(JSON.stringify(templateObject)), kakaoToken);
+        return { ok: providerHttp.isOk(r.status), message: "전송 응답 " + r.status };
+    } catch (e) {
+        console.error("카카오 메모 전송 실패:", e && e.message);
+        return { ok: false, message: "전송 예외: " + (e && e.message) };
+    }
+}
+
+// ── 처리함(inbox.html) · 텔레그램 알림 · 밀린 건 재알림 — ops-inbox.js ──
+var opsInbox = require("./ops-inbox")({
+    admin: admin, db: db, pure: pure, providerHttp: providerHttp, HttpsError: HttpsError,
+    reviewSecret: function () { return reviewSecret(); },
+    sendKakaoMemo: sendKakaoMemo
+});
+
+exports.adminInbox = onCall({ secrets: [APP_SECRET] }, opsInbox.inboxHandler);
+exports.adminTelegram = onCall(opsInbox.telegramHandler);
+exports.opsDailyDigest = onSchedule({
+    schedule: "0 9 * * *", timeZone: "Asia/Seoul",
+    secrets: [KAKAO_TOKEN, KAKAO_REFRESH_TOKEN, KAKAO_REST_API_KEY, KAKAO_CLIENT_SECRET, APP_SECRET]
+}, opsInbox.dailyHandler);
+
 // ── 트리거 1: 인증 신청 생성 시 카카오톡 알림 ──
 // 기존 verificationNotify(공개 HTTP POST)는 무인증 호출로 임의 알림
 // 스팸/Functions 비용 폭격이 가능했음. Firestore onDocumentCreated으로
@@ -283,6 +314,11 @@ exports.onVerificationCreated = onDocumentCreated(
             console.warn("onVerificationCreated: club_name 누락 - 알림 생략");
             return;
         }
+
+        // 텔레그램이 연결돼 있으면 그쪽으로(푸시가 울린다). 아니면 예전처럼 카카오로.
+        var tg = await opsInbox.notifyNew("verify", snap.id || (event.params && event.params.requestId),
+            "[인증 신청] " + data.club_name + "\n\n새 팀 인증 신청이 왔어요.");
+        if (tg.ok) { await markNotifyResult(snap.ref, true); return; }
 
         var kakaoToken = null;
         try {
@@ -953,24 +989,14 @@ function reportHideReelsBlockId() {
     return (process.env.REPORT_HIDE_REELS_BLOCK_ID || "").trim();
 }
 
-var REPORT_REASON_LABELS = {
-    wrong_info: "정보가 틀림",
-    closed: "운영 종료/해체",
-    duplicate: "중복 등록",
-    inappropriate: "부적절한 내용",
-    other: "기타"
-};
-
-function reportReasonLabel(reason) {
-    return REPORT_REASON_LABELS[reason] || reason || "사유 없음";
-}
+var reportReasonLabel = opsPure.reportReasonLabel;
 
 // 신고 접수 즉시 운영자에게 알린다. guidelines.html 이 약속한 "영업일 7일 이내 확인"은
 // 알림이 실시간으로 도착해야 지킬 수 있는 값이다.
 exports.onReportCreated = onDocumentCreated(
     {
         document: "reports/{reportId}",
-        secrets: [KAKAO_TOKEN, KAKAO_REFRESH_TOKEN, KAKAO_REST_API_KEY, KAKAO_CLIENT_SECRET]
+        secrets: [KAKAO_TOKEN, KAKAO_REFRESH_TOKEN, KAKAO_REST_API_KEY, KAKAO_CLIENT_SECRET, APP_SECRET]
     },
     async function (event) {
         var snap = event.data;
@@ -983,6 +1009,19 @@ exports.onReportCreated = onDocumentCreated(
             console.log("onReportCreated: status가 open이 아님 - 알림 생략", d.status);
             return;
         }
+
+        var reportId = snap.id || (event.params && event.params.reportId);
+        var isInquiry = d.kind === "inquiry";
+        var lines = [
+            isInquiry ? "[문의 접수]" : "[신고 접수] " + pure.reportKindLabel(d.kind) + " · " + (d.target_name || d.target_id || ""),
+            ""
+        ];
+        if (!isInquiry) lines.push("사유: " + reportReasonLabel(d.reason));
+        if (d.detail) lines.push("내용: " + String(d.detail).slice(0, 200));
+        if (d.contact) lines.push("답장을 기다려요.");
+
+        var tg = await opsInbox.notifyNew("report", reportId, lines.join("\n"));
+        if (tg.ok) { await markNotifyResult(snap.ref, true); return; }
 
         var kakaoToken = null;
         try {
@@ -1000,13 +1039,6 @@ exports.onReportCreated = onDocumentCreated(
             return;
         }
 
-        var kindLabel = pure.reportKindLabel(d.kind);
-        var lines = [
-            "[신고 접수] " + kindLabel + " · " + (d.target_name || d.target_id || ""),
-            "",
-            "사유: " + reportReasonLabel(d.reason)
-        ];
-        if (d.detail) lines.push("내용: " + String(d.detail).slice(0, 200));
         lines.push("", "카카오톡 챗봇에서 '신고관리'를 입력해 확인·처리해 주세요.");
 
         try {
@@ -1160,31 +1192,15 @@ exports.chatbotReportDone = onRequest(CHATBOT_OPTS, async function (req, res) {
             return;
         }
 
-        var ref = db.collection("reports").doc(String(reportId));
-        var doc = await ref.get();
-        if (!doc.exists) {
+        var r = await closeReport(reportId, null, auth.userId || "unknown");
+        if (r.outcome !== "resolved") {
             res.json({
                 version: "2.0",
-                template: { outputs: [{ simpleText: { text: "이 신고를 찾지 못했어요." } }] }
+                template: { outputs: [{ simpleText: { text: r.outcome === "missing" ? "이 신고를 찾지 못했어요." : "이미 처리된 신고예요." } }] }
             });
             return;
         }
-        var d = doc.data() || {};
-        if (d.status !== "open") {
-            res.json({
-                version: "2.0",
-                template: { outputs: [{ simpleText: { text: "이미 처리된 신고예요." } }] }
-            });
-            return;
-        }
-
-        await ref.update({
-            status: "resolved",
-            resolved_at: admin.firestore.FieldValue.serverTimestamp(),
-            resolved_by: auth.userId || "unknown"
-        });
-
-        console.log("신고 처리 완료 - report_id:", reportId);
+        var d = r.d;
 
         res.json({
             version: "2.0",
@@ -1205,6 +1221,64 @@ exports.chatbotReportDone = onRequest(CHATBOT_OPTS, async function (req, res) {
     }
 });
 
+// 신고·문의 닫기 — 챗봇 '신고관리'와 처리 화면(reviewRequest) 공통.
+// 답장용 메일이 있으면 90일 뒤 지울 날짜를 적어 둔다(ops-inbox.js purgeContacts).
+function reportClosePatch(d, resolution, by) {
+    var patch = {
+        status: "resolved",
+        resolved_at: admin.firestore.FieldValue.serverTimestamp(),
+        resolved_by: by
+    };
+    if (resolution) patch.resolution = resolution;
+    if (d.contact) patch.contact_purge_at = new Date(Date.now() + opsPure.CONTACT_KEEP_MS);
+    return patch;
+}
+
+// 결과: missing | done | resolved
+async function closeReport(reportId, resolution, by) {
+    var ref = db.collection("reports").doc(String(reportId));
+    var snap = await ref.get();
+    if (!snap.exists) return { outcome: "missing", d: {} };
+    var d = snap.data() || {};
+    if (d.status !== "open") return { outcome: "done", d: d };
+    await ref.update(reportClosePatch(d, resolution, by));
+    console.log("신고 처리 완료 - report_id:", reportId, "resolution:", resolution || "-");
+    return { outcome: "resolved", d: d };
+}
+
+// 결과: missing | no_target | target_missing | hidden
+async function hideReportReels(reportId, who) {
+    var reportRef = db.collection("reports").doc(String(reportId));
+    var reportSnap = await reportRef.get();
+    if (!reportSnap.exists) return { outcome: "missing", d: {} };
+    var d = reportSnap.data() || {};
+    var col = pure.reportTargetCollection(d.kind);
+    if (!col || !d.target_id) return { outcome: "no_target", d: d };
+    var targetRef = db.collection(col).doc(String(d.target_id));
+    var targetSnap = await targetRef.get();
+    if (!targetSnap.exists) return { outcome: "target_missing", d: d };
+
+    var batch = db.batch();
+    batch.update(targetRef, {
+        reels_hidden: true,
+        reels_hidden_at: admin.firestore.FieldValue.serverTimestamp(),
+        reels_hidden_by: who
+    });
+    if (d.status === "open") batch.update(reportRef, reportClosePatch(d, "reels_hidden", who));
+    await batch.commit();
+    console.log("릴스 숨김 - report_id:", reportId, "target:", col + "/" + d.target_id);
+    return { outcome: "hidden", d: d, path: col + "/" + d.target_id };
+}
+
+function hideReelsText(r) {
+    var target = r.d.target_name || r.d.target_id || "";
+    if (r.outcome === "missing") return "이 신고를 찾지 못했어요.";
+    if (r.outcome === "no_target") return "신고 대상을 알 수 없어요.";
+    if (r.outcome === "target_missing") return "대상이 이미 지워졌어요: " + target;
+    return "🙈 릴스를 숨겼어요.\n대상: " + target
+        + "\n되돌리려면 콘솔에서 " + r.path + " 의 reels_hidden 을 false 로 바꿔 주세요.";
+}
+
 // ── 스킬 9-1: 신고 대상의 릴스 숨김 ──
 // 팀 관리자·픽업 소유자가 팀과 상관없는 릴스를 걸었을 때, 팀 자체는 두고 릴스만 내린다.
 // reels_hidden 은 firestore.rules 가 관리자·소유자의 변경을 막으므로 본인이 다시 켤 수 없다.
@@ -1224,37 +1298,7 @@ exports.chatbotReportHideReels = onRequest(CHATBOT_OPTS, async function (req, re
         var reportId = clientExtra.report_id || params.report_id;
         if (!reportId) { reply("처리할 신고 id가 없어요. '신고관리'로 다시 해 주세요."); return; }
 
-        var reportRef = db.collection("reports").doc(String(reportId));
-        var reportSnap = await reportRef.get();
-        if (!reportSnap.exists) { reply("이 신고를 찾지 못했어요."); return; }
-        var d = reportSnap.data() || {};
-        var col = pure.reportTargetCollection(d.kind);
-        if (!col || !d.target_id) { reply("신고 대상을 알 수 없어요."); return; }
-
-        var targetRef = db.collection(col).doc(String(d.target_id));
-        var targetSnap = await targetRef.get();
-        if (!targetSnap.exists) { reply("대상이 이미 지워졌어요: " + (d.target_name || d.target_id)); return; }
-
-        var who = auth.userId || "unknown";
-        var batch = db.batch();
-        batch.update(targetRef, {
-            reels_hidden: true,
-            reels_hidden_at: admin.firestore.FieldValue.serverTimestamp(),
-            reels_hidden_by: who
-        });
-        if (d.status === "open") {
-            batch.update(reportRef, {
-                status: "resolved",
-                resolution: "reels_hidden",
-                resolved_at: admin.firestore.FieldValue.serverTimestamp(),
-                resolved_by: who
-            });
-        }
-        await batch.commit();
-        console.log("릴스 숨김 - report_id:", reportId, "target:", col + "/" + d.target_id);
-
-        reply("🙈 릴스를 숨겼어요.\n대상: " + (d.target_name || d.target_id)
-            + "\n되돌리려면 콘솔에서 " + col + "/" + d.target_id + " 의 reels_hidden 을 false 로 바꿔 주세요.");
+        reply(hideReelsText(await hideReportReels(reportId, auth.userId || "unknown")));
     } catch (error) {
         console.error("chatbotReportHideReels 오류:", error);
         reply("릴스를 숨기지 못했어요. 잠시 후 다시 해 주세요.");
@@ -1326,7 +1370,7 @@ exports.adminSetClubClaimEmails = onCall(async function (request) {
 
 // 로그인한 사용자가 부르는 진입점. 자기 메일로 등록된 팀이 있으면 요청을 만든다.
 exports.claimMyClubs = onCall(
-    { secrets: [KAKAO_TOKEN, KAKAO_REFRESH_TOKEN, KAKAO_REST_API_KEY, KAKAO_CLIENT_SECRET] },
+    { secrets: [KAKAO_TOKEN, KAKAO_REFRESH_TOKEN, KAKAO_REST_API_KEY, KAKAO_CLIENT_SECRET, APP_SECRET] },
     async function (request) {
         if (!request.auth) throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
         var uid = request.auth.uid;
@@ -1385,7 +1429,7 @@ exports.claimMyClubs = onCall(
             });
             if (outcome) { skipped.push({ clubId: clubId, reason: outcome }); continue; }
 
-            created.push({ clubId: clubId, requestId: reqRef.id, clubName: clubName });
+            created.push({ clubId: clubId, requestId: reqId, clubName: clubName });
         }
 
         if (created.length) await notifyClaimRequests(created, pure.maskEmail(email));
@@ -1542,6 +1586,10 @@ exports.onClubAdminRequestCreated = onDocumentCreated(
                 return;
             }
         }
+
+        var tg = await opsInbox.notifyNew("admin", snap.id || (event.params && event.params.requestId),
+            "[관리자 권한 신청] " + (d.club_name || d.club_id || "") + "\n\n증빙 사진을 보고 처리해 주세요.");
+        if (tg.ok) { await markNotifyResult(snap.ref, true); return; }
 
         var kakaoToken = null;
         try {
@@ -1845,10 +1893,11 @@ function reviewSecret() {
 }
 
 async function reviewInfo(kind, id) {
-    var col = kind === "verify" ? "verification_requests" : "club_admin_requests";
+    var col = opsPure.KINDS[kind].col;
     var snap = await db.collection(col).doc(id).get();
     if (!snap.exists) return { found: false };
     var d = snap.data() || {};
+    if (kind === "report") return reportReviewInfo(d);
     var pending = d.status === "pending";
     var out = {
         found: true,
@@ -1862,8 +1911,12 @@ async function reviewInfo(kind, id) {
         reject_reason: d.status === "rejected" && d.reject_reason ? String(d.reject_reason) : "",
         reasons: kind === "verify"
             ? pure.VERIFY_REJECT_REASONS.map(function (l) { return { code: l, label: l }; })
-            : pure.ADMIN_MANUAL_REJECT_REASONS
+            : kind === "admin" ? pure.ADMIN_MANUAL_REJECT_REASONS : []
     };
+    if (kind === "claim") {
+        out.email_masked = d.email_masked || "";
+        out.requested_at = d.created_at && d.created_at.toMillis ? d.created_at.toMillis() : 0;
+    }
     if (kind === "admin" && d.club_id) {
         var club = await db.collection("clubs").doc(String(d.club_id)).get();
         out.admin_count = club.exists ? pure.clubAdminUids(club.data()).length : 0;
@@ -1872,7 +1925,45 @@ async function reviewInfo(kind, id) {
     return out;
 }
 
+// 신고·문의는 승인/거절이 아니라 '어떻게 처리했나'를 고른다.
+function reportReviewInfo(d) {
+    var hasTarget = !!pure.reportTargetCollection(d.kind) && !!d.target_id;
+    var open = d.status === "open";
+    return {
+        found: true, kind: "report", report_kind: d.kind || "",
+        label: opsPure.kindLabel("report", d),
+        status: open ? "pending" : "resolved",
+        resolution: d.resolution || "",
+        club_name: hasTarget ? (d.target_name || d.target_id) : "",
+        club_url: hasTarget ? pure.deepLinkUrl(d.kind, d.target_id) : "",
+        requested_at: d.created_at && d.created_at.toMillis ? d.created_at.toMillis() : 0,
+        reason: hasTarget ? opsPure.reportReasonLabel(d.reason) : "",
+        detail: d.detail || "",
+        // 답장할 메일은 처리 전에만 내보낸다.
+        contact: open && d.contact ? String(d.contact) : "",
+        can_hide_reels: open && hasTarget,
+        reasons: opsPure.REPORT_RESOLUTIONS
+    };
+}
+
+async function reviewReport(id, op, resolutionIn) {
+    if (op === "hide_reels") {
+        var h = await hideReportReels(id, "review_link");
+        return { outcome: h.outcome === "hidden" ? "resolved" : "error", message: hideReelsText(h) };
+    }
+    var resolution = opsPure.reportResolution(resolutionIn);
+    if (!resolution) return { outcome: "need_reason", message: "어떻게 처리했는지 골라 주세요." };
+    var r = await closeReport(id, resolution, "review_link");
+    if (r.outcome === "missing") return { outcome: "missing", message: "이 건을 찾지 못했어요." };
+    if (r.outcome === "done") return { outcome: "done", message: "이미 처리된 건이에요." };
+    return { outcome: "resolved", message: "✅ 처리 완료로 표시했어요." };
+}
+
 async function reviewDecide(kind, id, approve, reasonIn) {
+    if (kind === "claim") {
+        var c = await settleClaim(id, approve, "review_link");
+        return { outcome: c.outcome === "no_uid" ? "unprocessable" : c.outcome, message: claimDecisionText(c) };
+    }
     if (kind === "verify") {
         if (approve) {
             var a = await approveVerification(id);
@@ -1913,6 +2004,11 @@ exports.reviewRequest = onRequest(
         }
         try {
             if (op === "info") { res.json(await reviewInfo(kind, id)); return; }
+            if (kind === "report") {
+                if (op !== "resolve" && op !== "hide_reels") { res.status(400).json({ error: "bad_op" }); return; }
+                res.json(await reviewReport(id, op, b.reason));
+                return;
+            }
             if (op !== "approve" && op !== "reject") { res.status(400).json({ error: "bad_op" }); return; }
             var out = await reviewDecide(kind, id, op === "approve", b.reason);
             console.log("알림 링크 심사 - kind:", kind, "id:", id, "op:", op, "outcome:", out.outcome);
@@ -2214,37 +2310,32 @@ exports.sweepClubFlags = onSchedule({ schedule: "every 60 minutes", timeZone: "A
 });
 
 // 운영자에게 알린다. 실패해도 요청 문서는 남고 '클레임관리'로 따라잡을 수 있다.
+// 팀마다 처리 화면이 달라 텔레그램은 한 건씩, 카카오는 예전처럼 한 번에 묶어 보낸다.
+// 결과는 요청 문서마다 남긴다 — 안 남기면 못 보낸 클레임을 아무도 모른다.
 async function notifyClaimRequests(created, emailMasked) {
-    var kakaoToken = null;
-    try {
-        kakaoToken = await getKakaoAccessToken();
-    } catch (e) {
-        console.error("카카오 토큰 획득 실패(클레임 알림):", e && e.message);
-        return;
+    function refOf(c) { return db.collection("club_claim_requests").doc(c.requestId); }
+    var rest = [];
+    for (var i = 0; i < created.length; i++) {
+        var c = created[i];
+        var tg = await opsInbox.notifyNew("claim", c.requestId,
+            "[소유권 클레임] " + (c.clubName || c.clubId) + "\n\n신청자 메일: " + emailMasked);
+        if (tg.ok) await markNotifyResult(refOf(c), true);
+        else rest.push(c);
     }
-    if (!kakaoToken) return;
-    var names = created.map(function (c) { return c.clubName || c.clubId; }).join(", ");
-    var lines = [
-        "[소유권 클레임] " + created.length + "건",
+    if (!rest.length) return;
+
+    var names = rest.map(function (x) { return x.clubName || x.clubId; }).join(", ");
+    // 여러 팀을 한 번에 신청했으면 아무거나 골라 보내면 오히려 헷갈린다.
+    // 하나일 때만 그 팀으로, 아니면 첫 화면 그대로.
+    var sent = await sendKakaoMemo([
+        "[소유권 클레임] " + rest.length + "건",
         "",
         "대상: " + names,
         "신청자 메일: " + emailMasked,
         "",
         "카카오톡 챗봇에서 '클레임관리'를 입력해 확인·승인해 주세요."
-    ];
-    try {
-        var templateObject = {
-            object_type: "text",
-            text: lines.join("\n"),
-            // 여러 팀을 한 번에 신청했으면 아무거나 골라 보내면 오히려 헷갈린다.
-            // 하나일 때만 그 팀으로, 아니면 첫 화면 그대로.
-            link: pure.kakaoLink("club", created.length === 1 ? created[0].clubId : null)
-        };
-        await providerHttp.postForm(providerHttp.KAPI_HOST, "/v2/api/talk/memo/default/send",
-            "template_object=" + encodeURIComponent(JSON.stringify(templateObject)), kakaoToken);
-    } catch (e) {
-        console.error("클레임 알림 전송 실패:", e && e.message);
-    }
+    ].join("\n"), pure.deepLinkUrl("club", rest.length === 1 ? rest[0].clubId : null));
+    for (var j = 0; j < rest.length; j++) await markNotifyResult(refOf(rest[j]), sent.ok, sent.message);
 }
 
 // ── 스킬 10: 대기 중인 소유권 클레임 (발화: 클레임관리) ──
@@ -2336,28 +2427,9 @@ exports.chatbotClaims = onRequest(CHATBOT_OPTS, async function (req, res) {
 // 클레임 읽기·팀 상태 확인·팀 쓰기·클레임 상태 기록을 한 트랜잭션에 묶는다. 두 번
 // 누르기나 승인·거절이 겹쳐도 한 번만 처리되고, 그 사이 누가 관리자가 됐으면
 // 덮어쓰지 않는다. 실패하면 아무것도 안 쓰여 클레임은 pending 그대로다.
-async function resolveClaim(req, res, approve) {
-    if (!(await skillCallAllowed(req))) { rejectSkillCall(res); return; }
-    var auth = await isAllowedKakaoUser(req);
-    if (!auth.allowed) { res.json(unauthorizedResponse()); return; }
-
-    var clientExtra = (req.body.action && req.body.action.clientExtra) || {};
-    var params = (req.body.action && req.body.action.params) || {};
-    var claimId = clientExtra.claim_id || params.claim_id;
-    function say(text) {
-        res.json({
-            version: "2.0",
-            template: {
-                outputs: [{ simpleText: { text: text } }],
-                quickReplies: [{ label: "📋 클레임관리", action: "message", messageText: "클레임관리" }]
-            }
-        });
-    }
-    if (!claimId) { say("처리할 클레임 id가 없어요. '클레임관리'로 다시 해 주세요."); return; }
-
+async function settleClaim(claimId, approve, resolvedBy) {
     var ref = db.collection("club_claim_requests").doc(String(claimId));
-    var resolvedBy = auth.userId || "unknown";
-    var r = await db.runTransaction(async function (tx) {
+    return await db.runTransaction(async function (tx) {
         var doc = await tx.get(ref);
         if (!doc.exists) return { outcome: "missing", d: {} };
         var d = doc.data() || {};
@@ -2384,26 +2456,48 @@ async function resolveClaim(req, res, approve) {
         tx.update(ref, { status: "approved", resolved_at: now, resolved_by: resolvedBy });
         return { outcome: "approved", d: d };
     });
+}
+
+// 결과를 운영자에게 보일 말로. 챗봇과 처리 화면(reviewRequest)이 같은 말을 쓴다.
+function claimDecisionText(r) {
     var d = r.d || {};
     var target = d.club_name || d.club_id || "";
 
-    if (r.outcome === "missing") { say("이 클레임을 찾지 못했어요."); return; }
-    if (r.outcome === "done") { say("이미 처리된 클레임이에요."); return; }
-    if (r.outcome === "rejected") { say("❌ 거절했어요.\n대상: " + target); return; }
+    if (r.outcome === "missing") return "이 클레임을 찾지 못했어요.";
+    if (r.outcome === "done") return "이미 처리된 클레임이에요.";
+    if (r.outcome === "rejected") return "❌ 거절했어요.\n대상: " + target;
     if (r.outcome === "no_uid") {
-        say("신청자 정보가 없어 승인하지 못했어요. 클레임은 대기 중 그대로예요.\n대상: " + target);
-        return;
+        return "신청자 정보가 없어 승인하지 못했어요. 클레임은 대기 중 그대로예요.\n대상: " + target;
     }
     if (r.outcome === "blocked") {
-        say(r.reason === "already_owned"
+        return r.reason === "already_owned"
             ? "이미 관리자가 있는 팀이라 승인하지 않았어요.\n대상: " + (d.club_name || "")
                 + "\n이분이 함께 관리해야 하면 '관리자 신청'(사진 증빙)으로 받아 주세요."
-            : "팀 문서를 찾지 못해 승인하지 않았어요.");
-        return;
+            : "팀 문서를 찾지 못해 승인하지 않았어요.";
     }
-    console.log("클레임 승인 - club:", d.club_id, "uid:", d.uid);
-    say("✅ 승인했어요.\n대상: " + target
-        + "\n이제 이분이 이 팀의 관리자예요(1/" + pure.MAX_CLUB_ADMINS + "명) — 팀 정보를 고칠 수 있어요.");
+    return "✅ 승인했어요.\n대상: " + target
+        + "\n이제 이분이 이 팀의 관리자예요(1/" + pure.MAX_CLUB_ADMINS + "명) — 팀 정보를 고칠 수 있어요.";
+}
+
+async function resolveClaim(req, res, approve) {
+    if (!(await skillCallAllowed(req))) { rejectSkillCall(res); return; }
+    var auth = await isAllowedKakaoUser(req);
+    if (!auth.allowed) { res.json(unauthorizedResponse()); return; }
+
+    var clientExtra = (req.body.action && req.body.action.clientExtra) || {};
+    var params = (req.body.action && req.body.action.params) || {};
+    var claimId = clientExtra.claim_id || params.claim_id;
+    function say(text) {
+        res.json({
+            version: "2.0",
+            template: {
+                outputs: [{ simpleText: { text: text } }],
+                quickReplies: [{ label: "📋 클레임관리", action: "message", messageText: "클레임관리" }]
+            }
+        });
+    }
+    if (!claimId) { say("처리할 클레임 id가 없어요. '클레임관리'로 다시 해 주세요."); return; }
+    say(claimDecisionText(await settleClaim(claimId, approve, auth.userId || "unknown")));
 }
 
 // ── 스킬 11·12: 클레임 승인 / 거절 ──

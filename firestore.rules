@@ -321,9 +321,14 @@ service cloud.firestore {
       let d = request.resource.data;
       return d.keys().hasOnly([
                'kind', 'target_id', 'target_name', 'reason', 'detail',
-               'reporter_uid', 'status', 'created_at'
+               'reporter_uid', 'status', 'created_at', 'contact'
              ])
-          && d.kind in ['club', 'pickup']
+          // inquiry: 특정 팀이 아닌 일반 문의. 내용이 없으면 받을 이유가 없다.
+          && d.kind in ['club', 'pickup', 'inquiry']
+          && (d.kind != 'inquiry' || ('detail' in d && d.detail is string && d.detail.size() >= 2))
+          // 답장받을 메일(선택). 처리 90일 뒤 서버가 지운다.
+          && (!('contact' in d) || (d.contact is string && d.contact.size() <= 120
+              && d.contact.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$')))
           && d.target_id is string && d.target_id.size() > 0 && d.target_id.size() <= 200
           && (!('target_name' in d) || (d.target_name is string && d.target_name.size() <= 120))
           && d.reason in ['wrong_info', 'closed', 'duplicate', 'inappropriate', 'other']

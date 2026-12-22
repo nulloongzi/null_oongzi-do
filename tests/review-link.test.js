@@ -127,7 +127,7 @@ describe('서명 (pure.reviewToken · reviewTokenOk)', () => {
     });
     test('비밀이 비었거나 값이 이상하면 거절', () => {
         assert.strictEqual(pure.reviewTokenOk('', 'admin', 'r1', pure.reviewToken('', 'admin', 'r1')), false);
-        assert.strictEqual(pure.reviewTokenOk(SECRET, 'claim', 'r1', pure.reviewToken(SECRET, 'claim', 'r1')), false);
+        assert.strictEqual(pure.reviewTokenOk(SECRET, 'club', 'r1', pure.reviewToken(SECRET, 'club', 'r1')), false);
         assert.strictEqual(pure.reviewTokenOk(SECRET, 'admin', 'a/b', pure.reviewToken(SECRET, 'admin', 'a/b')), false);
         assert.strictEqual(pure.reviewTokenOk(SECRET, 'admin', 'r1', t.toUpperCase()), false);
         assert.strictEqual(pure.reviewTokenOk(SECRET, 'admin', 'r1', null), false);
