@@ -255,7 +255,7 @@ window.editNickname = async function () {
 
 // 프로필 카드 닫기(화면만). 뒤로가기로 닫힐 때도 이걸 부른다(js/back-nav.js)
 window.hideProfileCard = function () {
-    document.getElementById('profileOverlay').style.display = 'none';
+    window.popOut(document.getElementById('profileOverlay'), 'fabProfile');
     // 로그인 게이트 상태에서 로그인 없이 닫으면: 작성 중이던 등록 폼을 복원하고 대기 해제
     if (window._regResumePending) {
         window._regResumePending = false;
@@ -268,8 +268,11 @@ window.hideProfileCard = function () {
 
 // 프로필 카드 열기(화면 + 폰 뒤로가기 칸). resetPage: 첫 장(내 카드)부터
 window.showProfileCard = function (resetPage) {
-    document.getElementById('profileOverlay').style.display = 'flex';
+    var overlay = document.getElementById('profileOverlay');
+    var was = overlay.style.display === 'flex';
+    overlay.style.display = 'flex';
     if (resetPage && window.resetProfilePager) window.resetProfilePager();
+    if (!was) window.popIn(overlay, 'fabProfile');
     if (window.backNav) window.backNav.open('profile', window.hideProfileCard);
 };
 

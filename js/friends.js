@@ -318,7 +318,7 @@
     window.goProfilePage = function (i, smooth) {
         var p = pager();
         if (!p) return;
-        p.scrollTo({ left: i * p.clientWidth, behavior: smooth === false ? 'auto' : 'smooth' });
+        p.scrollTo({ left: i * p.clientWidth, behavior: smooth === false || window.calmMotion() ? 'auto' : 'smooth' });
         if (i === 1) onFriendsPageShown();
         syncDots(i);
     };

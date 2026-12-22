@@ -295,6 +295,7 @@ window.openLunchbox = function () {
     setTempSlots(normalized);
     renderLunchboxGrid();
     overlay.style.display = 'flex';
+    window.popIn(overlay, 'fabLunchbox');
     if (window.backNav) window.backNav.open('lunchbox', hideLunchbox); // 폰 뒤로가기로 닫기
 };
 
@@ -551,21 +552,37 @@ function handleSlotClick(index) {
     if (isDietPlanOpen) renderCombinedSchedule();
 }
 
-async function deleteSlot(index) {
-    if (await window.nzConfirm({ title: window.t('lb_remove_confirm'), confirm: window.t('lb_remove_btn') })) {
-        if (window.track) window.track('remove_bookmark'); // 앱 패리티 W4
-        var tempSlots = getTempSlots();
-        tempSlots[index] = null;
-        setTempSlots(tempSlots);
-        renderLunchboxGrid();
-        if (isDietPlanOpen) renderCombinedSchedule();
-    }
+// 묻지 않고 바로 빼고, 되돌릴 기회를 준다
+function deleteSlot(index) {
+    var slots = getTempSlots(), taken = slots[index];
+    if (window.track) window.track('remove_bookmark'); // 앱 패리티 W4
+    slots[index] = null;
+    putSlots(slots);
+    window.showToast(window.t('lb_removed'), {
+        ms: 5000,
+        action: window.t('undo'),
+        onAction: function () {
+            var now = getTempSlots();
+            var at = now[index] === null ? index : now.indexOf(null); // 그새 자리를 옮겼으면 빈칸으로
+            if (at < 0) return;
+            now[at] = taken;
+            setTempSlots(now);
+            if (!isEditMode) saveLunchboxToDB();
+            putSlots(now);
+        }
+    });
+}
+function putSlots(slots) {
+    setTempSlots(slots);
+    renderLunchboxGrid();
+    if (isDietPlanOpen) renderCombinedSchedule();
 }
 
 // 뒤로가기로 닫힐 때(back-nav 가 칸을 이미 뺐다)
 function hideLunchbox() {
     if (isEditMode) saveLunchboxToDB();
-    document.getElementById('lunchboxOverlay').style.display = 'none';
+    window.hideToast(); // 닫은 뒤의 되돌리기는 엉뚱한 칸을 건드릴 수 있다
+    window.popOut(document.getElementById('lunchboxOverlay'), 'fabLunchbox');
 }
 
 window.closeLunchbox = function () {

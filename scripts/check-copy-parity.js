@@ -81,7 +81,9 @@ const PAIRS = {
     lb_add_name_label: 'lb_add_name_label',
     lb_add_time_label: 'lb_add_time_label',
     lb_add_btn: 'lb_add_btn',
-    lb_remove: 'lb_remove_btn',
+    lb_removed: 'lb_removed',
+    undo: 'undo',
+    fs_show: 'fs_show',
     // 안내·상태 문구(웹 <br> 은 앱 \n 과 같게 본다)
     login_cancelled: 'au_login_cancelled',
     nickname_reserved: 'nickname_reserved',

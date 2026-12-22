@@ -217,11 +217,40 @@ var EXPANDED_HEIGHT = window.innerHeight * 0.9;
 var BUBBLE_HEIGHT = 60;
 // 빠르게 튕기면(px/ms) 위치와 상관없이 그 방향으로 간다. 앱 map_detail_panel.dart kSheetFlingVelocity 와 같은 값(800px/s)
 var SHEET_FLING_VELOCITY = 0.8;
-// 시트 모션은 토큰(--motion-sheet-* · --ease-sheet*, tokens/design-tokens.json)에서 온다 — 앱과 같은 값. docs/motion-spec.md §2 M01·M02
-var SHEET_MOVE = 'height var(--motion-sheet-enter) var(--ease-sheet)';
-var SHEET_CLOSE_MOVE = 'height var(--motion-sheet-exit) var(--ease-sheet-exit)';
+// 높이는 spring.js 가 매 프레임 움직인다: 끌던 속도를 이어받고, 던졌을 때만 살짝 튕긴다. docs/motion-spec.md §2 M01·M02
+var sheetSpring = { x: 0, v: 0 };
+var sheetFrame = null;
 
-function updateSheetState(newState, animation) {
+// 시트를 높이 to 로. velocity(px/s, 위가 +)가 있으면 던진 것으로 본다
+function moveSheet(to, velocity, instant) {
+    var sheet = document.getElementById('bottomSheet');
+    if (sheetFrame) { cancelAnimationFrame(sheetFrame); sheetFrame = null; }
+    if (instant || window.calmMotion()) {
+        sheet.style.height = to + 'px';
+        sheetSpring.v = 0;
+        if (to > 0) interpolateMorph(sheetRatio(to));
+        return;
+    }
+    var spec = to === 0 ? window.sheetMotion.CLOSE : velocity ? window.sheetMotion.FLICK : window.sheetMotion.SETTLE;
+    sheetSpring.x = sheet.offsetHeight;
+    if (velocity) sheetSpring.v = velocity;
+    var last = window.performance.now();
+    sheetFrame = requestAnimationFrame(function step(now) {
+        var moving = window.springStep(sheetSpring, to, spec, Math.min(0.064, Math.max(0, now - last) / 1000));
+        last = now;
+        if (!moving || to === 0 && sheetSpring.x < 1) {
+            sheetSpring.x = to;
+            sheetSpring.v = 0;
+            moving = false;
+        }
+        sheet.style.height = Math.max(0, sheetSpring.x) + 'px';
+        // 시간표 모프를 시트 높이에 묶는다(앱 map_detail_panel.dart 와 같은 방식). docs/motion-spec.md M03
+        if (to > 0) interpolateMorph(sheetRatio(sheetSpring.x));
+        sheetFrame = moving ? requestAnimationFrame(step) : null;
+    });
+}
+
+function updateSheetState(newState, animation, velocity) {
     if (animation === undefined) animation = true;
     var sheet = document.getElementById('bottomSheet');
     var hint = document.getElementById('expandHint');
@@ -231,40 +260,12 @@ function updateSheetState(newState, animation) {
     if (newState === 'CLOSED') { sheet.setAttribute('inert', ''); sheet.setAttribute('aria-hidden', 'true'); }
     else { sheet.removeAttribute('inert'); sheet.removeAttribute('aria-hidden'); }
 
-    if (animation) sheet.style.transition = newState === 'CLOSED' ? SHEET_CLOSE_MOVE : SHEET_MOVE;
-    else sheet.style.transition = 'none';
-
-    if (newState === 'CLOSED') {
-        sheet.style.height = '0';
-    } else if (newState === 'PEEK') {
-        sheet.style.height = PEEK_HEIGHT + 'px';
-        hint.innerText = window.t('expand_hint');
-    } else if (newState === 'EXPANDED') {
-        sheet.style.height = EXPANDED_HEIGHT + 'px';
-        hint.innerText = window.t('collapse_hint');
-    }
-    if (newState === 'CLOSED') return;
-    if (animation) followMorph(newState === 'EXPANDED' ? 1 : 0);
-    else interpolateMorph(newState === 'EXPANDED' ? 1 : 0);
+    if (newState === 'PEEK') hint.innerText = window.t('expand_hint');
+    else if (newState === 'EXPANDED') hint.innerText = window.t('collapse_hint');
+    moveSheet(newState === 'CLOSED' ? 0 : newState === 'PEEK' ? PEEK_HEIGHT : EXPANDED_HEIGHT, velocity, !animation);
 }
 
-// 시간표 모프를 시트 높이에 묶는다 — 끌 때뿐 아니라 붙기·탭으로 높이가 움직이는 동안에도
-// 매 프레임 실제 높이로 요약↔시간표를 섞는다(앱 map_detail_panel.dart 와 같은 방식). docs/motion-spec.md M03
-var morphFrame = null;
 function sheetRatio(h) { return (h - PEEK_HEIGHT) / (EXPANDED_HEIGHT - PEEK_HEIGHT); }
-function followMorph(finalRatio) {
-    var sheet = document.getElementById('bottomSheet');
-    var container = document.getElementById('timeMorphContainer');
-    if (morphFrame) cancelAnimationFrame(morphFrame);
-    container.style.transition = 'none';
-    var until = Date.now() + 450; // 시트 전환(300ms)보다 넉넉히
-    (function step() {
-        interpolateMorph(sheetRatio(sheet.offsetHeight));
-        if (Date.now() < until) { morphFrame = requestAnimationFrame(step); return; }
-        morphFrame = null;
-        interpolateMorph(finalRatio);
-    })();
-}
 
 function interpolateMorph(ratio) {
     var summary = document.getElementById('summaryContent');
@@ -1238,9 +1239,8 @@ window.closeClubRecruiting = async function (club) {
         startY = e.touches ? e.touches[0].clientY : e.clientY;
         lastY = startY; lastT = Date.now(); velocity = 0;
         isDragging = true;
-        if (morphFrame) { cancelAnimationFrame(morphFrame); morphFrame = null; }
-        sheet.style.transition = 'none';
-        document.getElementById('timeMorphContainer').style.transition = 'none';
+        if (sheetFrame) { cancelAnimationFrame(sheetFrame); sheetFrame = null; } // 움직이는 중에도 그 자리에서 잡힌다
+        sheetSpring.v = 0;
         startHeight = sheet.offsetHeight;
     }
 
@@ -1253,7 +1253,8 @@ window.closeClubRecruiting = async function (club) {
         lastY = currentY; lastT = now;
         var deltaY = currentY - startY;
         var newHeight = startHeight - deltaY;
-        if (newHeight > EXPANDED_HEIGHT) newHeight = EXPANDED_HEIGHT;
+        // 더 없는 곳까지 올리면 고무줄처럼 버틴다
+        newHeight = Math.min(newHeight, EXPANDED_HEIGHT) + window.rubberBand(Math.max(0, newHeight - EXPANDED_HEIGHT), window.sheetMotion.STRETCH);
         sheet.style.height = newHeight + 'px';
         interpolateMorph(sheetRatio(newHeight));
     }
@@ -1263,16 +1264,19 @@ window.closeClubRecruiting = async function (club) {
         isDragging = false;
         if (Date.now() - lastT > 100) velocity = 0; // 멈췄다 놓으면 튕김이 아니다
         var currentH = sheet.offsetHeight;
+        var fling = Math.abs(velocity) > SHEET_FLING_VELOCITY;
+        sheetSpring.v = -velocity * 1000;
+        var thrown = fling ? sheetSpring.v : 0;
         // 빠르게 튕기면 그 방향으로: 위 → 펼침, 아래 → 펼침에서는 접힘·접힘 근처에서는 닫힘
-        if (velocity < -SHEET_FLING_VELOCITY) updateSheetState('EXPANDED');
+        if (velocity < -SHEET_FLING_VELOCITY) updateSheetState('EXPANDED', true, thrown);
         else if (velocity > SHEET_FLING_VELOCITY) {
-            if (currentH > PEEK_HEIGHT) updateSheetState('PEEK');
+            if (currentH > PEEK_HEIGHT) updateSheetState('PEEK', true, thrown);
             else window.closeBottomSheet();
         } else if (currentH > (PEEK_HEIGHT + EXPANDED_HEIGHT) / 2) {
-            updateSheetState('EXPANDED');
+            updateSheetState('EXPANDED', true, thrown);
         } else {
             if (currentH < PEEK_HEIGHT * SHEET_CLOSE_RATIO) window.closeBottomSheet(); // 아래로 쓸어내려 닫기
-            else updateSheetState('PEEK');
+            else updateSheetState('PEEK', true, thrown);
         }
         currentY = 0;
         startY = 0;

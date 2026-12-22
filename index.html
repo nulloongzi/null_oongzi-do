@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>누룽지도 Nulloongzi-do</title>
 
     <!-- SEO / 링크 미리보기 (OG / Twitter) — 한·영 병기 (외국인 타겟) -->
@@ -32,7 +32,7 @@
          dynamic-subset 이면 아직 안 받은 글자가 카드에 대체 폰트로 찍힌다. 규칙: docs/design-system.md §1 -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable.css">
     <!-- ?v=N: JS/CSS 수정 후 배포할 때마다 버전을 올려 캐시 무효화 (returning user 혼합버전 방지) -->
-    <link rel="stylesheet" href="css/main.css?v=50">
+    <link rel="stylesheet" href="css/main.css?v=51">
 
     <!-- Firebase compat SDK -->
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
@@ -42,16 +42,17 @@
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-storage-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-functions-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-analytics-compat.js"></script>
-    <script src="js/firebase-init.js?v=71"></script>
-    <script src="js/dom-utils.js?v=71"></script>
-    <script src="js/urgent.js?v=71"></script>
-    <script src="js/this-week.js?v=71"></script>
-    <script src="js/back-nav.js?v=71"></script>
-    <script src="js/toast.js?v=71"></script>
-    <script src="js/field-error.js?v=71"></script>
-    <script src="js/dialog.js?v=71"></script>
+    <script src="js/firebase-init.js?v=72"></script>
+    <script src="js/dom-utils.js?v=72"></script>
+    <script src="js/urgent.js?v=72"></script>
+    <script src="js/this-week.js?v=72"></script>
+    <script src="js/back-nav.js?v=72"></script>
+    <script src="js/spring.js?v=72"></script>
+    <script src="js/toast.js?v=72"></script>
+    <script src="js/field-error.js?v=72"></script>
+    <script src="js/dialog.js?v=72"></script>
     <!-- 소셜 로그인 진행 오버레이 — 첫 페인트 전에 상태를 잡아야 해서 head에서 로드 -->
-    <script src="js/auth-loading.js?v=71"></script>
+    <script src="js/auth-loading.js?v=72"></script>
 
 
     <!-- QR 코드 (인스타 스토리 카드의 ?spot= 딥링크) — 폰트와 동일 CDN(jsDelivr) 핀.
@@ -139,8 +140,56 @@
         <section id="searchPanel" class="tb-panel" aria-label="검색과 필터" data-i18n-aria="tb_search">
             <input type="search" id="topSearchInput" class="main-search-input" placeholder="팀명, 지역으로 검색..." data-i18n-placeholder="search_ph" autocomplete="off" enterkeyhint="search" oninput="onSearchInput()">
             <div class="tb-row">
-                <button type="button" id="filterBtnIcon" class="filter-btn" onclick="openFilterSheet()"><span data-i18n="tb_filter">지역·요일·대상 고르기</span><span id="filterBadge" class="filter-badge"></span></button>
+                <button type="button" id="filterBtnIcon" class="filter-btn" aria-expanded="false" aria-controls="filterFields"><span data-i18n="tb_filter">지역·요일·대상 고르기</span><span id="filterBadge" class="filter-badge"></span></button>
                 <button type="button" id="langToggle" class="lang-toggle" onclick="toggleLang()" aria-label="언어 바꾸기 / Change language"><span id="langToggleLabel">EN</span></button>
+            </div>
+            <div id="filterFields" class="fs-body" hidden>
+                <!-- 급구·회원 모집 깃발. 앱 필터 시트의 같은 두 칩(ug_filter · rc_filter) -->
+                <div class="fs-section">
+                    <div class="chip-group" id="flagChips">
+                        <button type="button" class="chip" aria-pressed="false" onclick="toggleFilter('flag', 'urgent', this)" data-i18n="ug_filter">🔥 게스트 급구만</button>
+                        <button type="button" class="chip" aria-pressed="false" onclick="toggleFilter('flag', 'recruiting', this)" data-i18n="rc_filter">식구 모집</button>
+                    </div>
+                </div>
+                <div class="fs-section"><span class="fs-label" data-i18n="region_label">📍 지역 (중복 선택 가능)</span>
+                    <div class="chip-group" id="regionChips">
+                        <button type="button" class="chip" aria-pressed="false" onclick="toggleFilter('region', '서울', this)" data-i18n="r_seoul">서울</button>
+                        <button type="button" class="chip" aria-pressed="false" onclick="toggleFilter('region', '경기', this)" data-i18n="r_gyeonggi">경기</button>
+                        <button type="button" class="chip" aria-pressed="false" onclick="toggleFilter('region', '인천', this)" data-i18n="r_incheon">인천</button>
+                        <button type="button" class="chip" aria-pressed="false" onclick="toggleFilter('region', '강원', this)" data-i18n="r_gangwon">강원</button>
+                        <button type="button" class="chip" aria-pressed="false" onclick="toggleFilter('region', '충청', this)" data-i18n="r_chungcheong">충청</button>
+                        <button type="button" class="chip" aria-pressed="false" onclick="toggleFilter('region', '전라', this)" data-i18n="r_jeolla">전라</button>
+                        <button type="button" class="chip" aria-pressed="false" onclick="toggleFilter('region', '경상', this)" data-i18n="r_gyeongsang">경상</button>
+                        <button type="button" class="chip" aria-pressed="false" onclick="toggleFilter('region', '제주', this)" data-i18n="r_jeju">제주</button>
+                    </div>
+                </div>
+                <div class="fs-section"><span class="fs-label" data-i18n="day_label">📅 요일</span>
+                    <div class="chip-group" id="dayChips">
+                        <button type="button" class="chip" aria-pressed="false" onclick="toggleFilter('day', '월', this)" data-i18n="d_mon">월</button>
+                        <button type="button" class="chip" aria-pressed="false" onclick="toggleFilter('day', '화', this)" data-i18n="d_tue">화</button>
+                        <button type="button" class="chip" aria-pressed="false" onclick="toggleFilter('day', '수', this)" data-i18n="d_wed">수</button>
+                        <button type="button" class="chip" aria-pressed="false" onclick="toggleFilter('day', '목', this)" data-i18n="d_thu">목</button>
+                        <button type="button" class="chip" aria-pressed="false" onclick="toggleFilter('day', '금', this)" data-i18n="d_fri">금</button>
+                        <button type="button" class="chip" aria-pressed="false" onclick="toggleFilter('day', '토', this)" data-i18n="d_sat">토</button>
+                        <button type="button" class="chip" aria-pressed="false" onclick="toggleFilter('day', '일', this)" data-i18n="d_sun">일</button>
+                    </div>
+                </div>
+                <div class="fs-section"><span class="fs-label" data-i18n="target_label">🏐 대상 및 특징</span>
+                    <div class="chip-group" id="targetChips">
+                        <button type="button" class="chip" aria-pressed="false" onclick="toggleFilter('target', '성인', this)" data-i18n="t_adult">성인</button>
+                        <button type="button" class="chip" aria-pressed="false" onclick="toggleFilter('target', '대학생', this)" data-i18n="t_college">대학생</button>
+                        <button type="button" class="chip" aria-pressed="false" onclick="toggleFilter('target', '청소년', this)" data-i18n="t_youth">청소년</button>
+                        <button type="button" class="chip" aria-pressed="false" onclick="toggleFilter('target', '여성전용', this)" data-i18n="t_women">여성전용</button>
+                        <button type="button" class="chip" aria-pressed="false" onclick="toggleFilter('target', '남성전용', this)" data-i18n="t_men">남성전용</button>
+                        <button type="button" class="chip" aria-pressed="false" onclick="toggleFilter('target', '선출가능', this)" data-i18n="t_expro">선출가능</button>
+                        <button type="button" class="chip chip-6s" aria-pressed="false" onclick="toggleFilter('target', '6인제', this)" data-i18n="t_6s">6인제</button>
+                    </div>
+                    <div class="fs-en-hint">🏐 New to Korea? Most international players look for <strong>6s (6-a-side)</strong> — tap it above.</div>
+                </div>
+            </div>
+            <div id="filterFoot" class="fs-footer" hidden>
+                <button type="button" class="btn btn-reset" onclick="resetFilters()" data-i18n="reset">초기화</button>
+                <button type="button" id="filterShow" class="btn btn-apply" role="status"></button>
             </div>
         </section>
     </div>
@@ -273,64 +322,6 @@
             <div id="inboxCardBody" class="inbox-card-body"></div>
         </div>
         </div>
-    </div>
-
-    <!-- 필터 시트 -->
-    <div id="filterDim" class="filter-dim" onclick="closeFilterSheet()" aria-hidden="true"></div>
-    <div id="filterSheet" class="filter-sheet">
-        <div class="fs-header"><div class="fs-title" data-i18n="filter_title">검색 조건 설정</div></div>
-        <div class="fs-body">
-            <div class="fs-section"><span class="fs-label" data-i18n="fs_keyword_label">🔎 키워드</span>
-                <input type="text" id="fsKeyword" style="width:100%;padding:10px 12px;border:1px solid #e0e0e0;border-radius:12px;font-size:14px;box-sizing:border-box;" placeholder="팀명, 지역으로 검색..." data-i18n-placeholder="search_ph">
-            </div>
-            <!-- 급구·회원 모집 깃발. 앱 필터 시트의 같은 두 칩(ug_filter · rc_filter) -->
-            <div class="fs-section">
-                <div class="chip-group" id="flagChips">
-                    <div class="chip" onclick="toggleFilter('flag', 'urgent', this)" data-i18n="ug_filter">🔥 게스트 급구만</div>
-                    <div class="chip" onclick="toggleFilter('flag', 'recruiting', this)" data-i18n="rc_filter">식구 모집</div>
-                </div>
-            </div>
-            <div class="fs-section"><span class="fs-label" data-i18n="region_label">📍 지역 (중복 선택 가능)</span>
-                <div class="chip-group" id="regionChips">
-                    <div class="chip" onclick="toggleFilter('region', '서울', this)" data-i18n="r_seoul">서울</div>
-                    <div class="chip" onclick="toggleFilter('region', '경기', this)" data-i18n="r_gyeonggi">경기</div>
-                    <div class="chip" onclick="toggleFilter('region', '인천', this)" data-i18n="r_incheon">인천</div>
-                    <div class="chip" onclick="toggleFilter('region', '강원', this)" data-i18n="r_gangwon">강원</div>
-                    <div class="chip" onclick="toggleFilter('region', '충청', this)" data-i18n="r_chungcheong">충청</div>
-                    <div class="chip" onclick="toggleFilter('region', '전라', this)" data-i18n="r_jeolla">전라</div>
-                    <div class="chip" onclick="toggleFilter('region', '경상', this)" data-i18n="r_gyeongsang">경상</div>
-                    <div class="chip" onclick="toggleFilter('region', '제주', this)" data-i18n="r_jeju">제주</div>
-                </div>
-            </div>
-            <div class="fs-section"><span class="fs-label" data-i18n="day_label">📅 요일</span>
-                <div class="chip-group" id="dayChips">
-                    <div class="chip" onclick="toggleFilter('day', '월', this)" data-i18n="d_mon">월</div>
-                    <div class="chip" onclick="toggleFilter('day', '화', this)" data-i18n="d_tue">화</div>
-                    <div class="chip" onclick="toggleFilter('day', '수', this)" data-i18n="d_wed">수</div>
-                    <div class="chip" onclick="toggleFilter('day', '목', this)" data-i18n="d_thu">목</div>
-                    <div class="chip" onclick="toggleFilter('day', '금', this)" data-i18n="d_fri">금</div>
-                    <div class="chip" onclick="toggleFilter('day', '토', this)" data-i18n="d_sat">토</div>
-                    <div class="chip" onclick="toggleFilter('day', '일', this)" data-i18n="d_sun">일</div>
-                </div>
-            </div>
-            <div class="fs-section"><span class="fs-label" data-i18n="target_label">🏐 대상 및 특징</span>
-                <div class="chip-group" id="targetChips">
-                    <div class="chip" onclick="toggleFilter('target', '성인', this)" data-i18n="t_adult">성인</div>
-                    <div class="chip" onclick="toggleFilter('target', '대학생', this)" data-i18n="t_college">대학생</div>
-                    <div class="chip" onclick="toggleFilter('target', '청소년', this)" data-i18n="t_youth">청소년</div>
-                    <div class="chip" onclick="toggleFilter('target', '여성전용', this)" data-i18n="t_women">여성전용</div>
-                    <div class="chip" onclick="toggleFilter('target', '남성전용', this)" data-i18n="t_men">남성전용</div>
-                    <div class="chip" onclick="toggleFilter('target', '선출가능', this)" data-i18n="t_expro">선출가능</div>
-                    <div class="chip chip-6s" onclick="toggleFilter('target', '6인제', this)" data-i18n="t_6s">6인제</div>
-                </div>
-                <div class="fs-en-hint">🏐 New to Korea? Most international players look for <strong>6s (6-a-side)</strong> — tap it above.</div>
-            </div>
-        </div>
-        <div class="fs-footer">
-            <div class="btn btn-reset" onclick="resetFilters()" data-i18n="reset">초기화</div>
-            <div class="btn btn-apply" onclick="applyFilters()" data-i18n="apply">적용하기</div>
-        </div>
-        <div class="fs-handle-area" id="filterHandle"><div class="fs-handle"></div></div>
     </div>
 
     <!-- 바텀시트 (클럽 상세) -->
@@ -641,37 +632,38 @@
     <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js"></script>
 
     <!-- App modules (순서 중요) -->
-    <script src="js/i18n.js?v=71"></script>
-    <script src="js/data.js?v=71"></script>
-    <script src="js/pickup-filter.js?v=71"></script>
-    <script src="js/pickup-data.js?v=71"></script>
-    <script src="js/profile.js?v=71"></script>
-    <script src="js/friends.js?v=71"></script>
-    <script src="js/friends-share.js?v=71"></script>
-    <script src="js/inbox-card.js?v=71"></script>
-    <script src="js/auth.js?v=71"></script>
-    <script src="js/social-auth.js?v=71"></script>
-    <script src="js/lunchbox.js?v=71"></script>
-    <script src="js/share.js?v=71"></script>
-    <script src="js/my-card.js?v=71"></script>
-    <script src="js/insta-embed.js?v=71"></script>
-    <script src="js/map-core.js?v=71"></script>
-    <script src="js/support-receipts.js?v=71"></script>
-    <script src="js/support-push.js?v=71"></script>
-    <script src="js/data-trust.js?v=71"></script>
-    <script src="js/club-detail.js?v=71"></script>
-    <script src="js/filters.js?v=71"></script>
-    <script src="js/registration.js?v=71"></script>
-    <script src="js/verification.js?v=71"></script>
-    <script src="js/pickup-ui.js?v=71"></script>
-    <script src="js/tabs.js?v=71"></script>
-    <script src="js/pickup-host.js?v=71"></script>
-    <script src="js/pickup-detail.js?v=71"></script>
-    <script src="js/droplet.js?v=71"></script>
-    <script src="js/top-bar.js?v=71"></script>
-    <script src="js/top-panels.js?v=71"></script>
-    <script src="js/this-week-ui.js?v=71"></script>
-    <script src="js/app.js?v=71"></script>
-    <script src="js/app-banner.js?v=71"></script>
+    <script src="js/i18n.js?v=72"></script>
+    <script src="js/data.js?v=72"></script>
+    <script src="js/pickup-filter.js?v=72"></script>
+    <script src="js/pickup-data.js?v=72"></script>
+    <script src="js/profile.js?v=72"></script>
+    <script src="js/friends.js?v=72"></script>
+    <script src="js/friends-share.js?v=72"></script>
+    <script src="js/inbox-card.js?v=72"></script>
+    <script src="js/auth.js?v=72"></script>
+    <script src="js/social-auth.js?v=72"></script>
+    <script src="js/lunchbox.js?v=72"></script>
+    <script src="js/share.js?v=72"></script>
+    <script src="js/my-card.js?v=72"></script>
+    <script src="js/insta-embed.js?v=72"></script>
+    <script src="js/map-core.js?v=72"></script>
+    <script src="js/support-receipts.js?v=72"></script>
+    <script src="js/support-push.js?v=72"></script>
+    <script src="js/data-trust.js?v=72"></script>
+    <script src="js/club-detail.js?v=72"></script>
+    <script src="js/filters.js?v=72"></script>
+    <script src="js/registration.js?v=72"></script>
+    <script src="js/verification.js?v=72"></script>
+    <script src="js/pickup-ui.js?v=72"></script>
+    <script src="js/tabs.js?v=72"></script>
+    <script src="js/pickup-host.js?v=72"></script>
+    <script src="js/pickup-detail.js?v=72"></script>
+    <script src="js/popup-motion.js?v=72"></script>
+    <script src="js/droplet.js?v=72"></script>
+    <script src="js/top-bar.js?v=72"></script>
+    <script src="js/top-panels.js?v=72"></script>
+    <script src="js/this-week-ui.js?v=72"></script>
+    <script src="js/app.js?v=72"></script>
+    <script src="js/app-banner.js?v=72"></script>
 </body>
 </html>

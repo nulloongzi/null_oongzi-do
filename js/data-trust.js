@@ -98,7 +98,7 @@
 
     // 일반 문의 — 신고와 같은 창·같은 reports 컬렉션을 쓴다(운영자는 처리함 하나만 보면 된다).
     window.openInquiry = function () {
-        if (window.closeFilterSheet) window.closeFilterSheet();
+        if (window.topBar) window.topBar.close();
         window.openReportModal('inquiry', 'inquiry', '');
     };
 

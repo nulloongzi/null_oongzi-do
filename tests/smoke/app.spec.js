@@ -3,7 +3,7 @@
 // 검증 정책:
 //  · 페이지 에러(uncaught) 0 — 단, 외부 SDK(kakao/firebase CDN) 가용성에 좌우되는
 //    에러는 허용목록으로 제외해 결정성 확보. 우리 코드의 오타/미정의 참조 회귀는 잡힘.
-//  · 패리티 DOM: 검색(#fsKeyword)·필터시트·탭·언어토글 등 핵심 UI 존재.
+//  · 패리티 DOM: 검색·조건 칸(#filterFields)·탭·언어토글 등 핵심 UI 존재.
 //  · 인터랙션: 필터시트 열기, KO↔EN 토글이 실제 DOM 텍스트를 바꾸는지.
 'use strict';
 /* global window, document, Image -- addInitScript·page.evaluate 콜백은 브라우저 컨텍스트에서 실행됨 */
@@ -49,8 +49,8 @@ test('계측: 로컬·자동화 브라우저에서는 애널리틱스를 켜지 
 test('패리티 DOM: 핵심 UI 요소 존재', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('#map')).toBeAttached();
-    await expect(page.locator('#fsKeyword')).toBeAttached(); // 필터시트 검색 인풋(패리티 항목)
-    await expect(page.locator('#filterSheet')).toBeAttached();
+    await expect(page.locator('#topSearchInput')).toBeAttached();
+    await expect(page.locator('#filterFields')).toBeAttached();
     await expect(page.locator('#tabClubs')).toBeVisible();
     await expect(page.locator('#tabPickup')).toBeVisible();
     await expect(page.locator('#langToggle')).toBeHidden(); // 돋보기 안
@@ -155,17 +155,39 @@ test('검색 창: 검색어를 남기고 닫으면 돋보기에 점이 찍힌다
     await expect(page.locator('#searchDot')).toBeHidden();
 });
 
-test('인터랙션: 필터 시트 열기', async ({ page }) => {
+test('인터랙션: 조건은 검색 창 안에서 펼치고, 고르는 즉시 결과 수가 바뀐다', async ({ page }) => {
     await page.goto('/');
     await page.locator('#tbSearch').click();
+    await expect(page.locator('#filterFields')).toBeHidden();
     await page.locator('#filterBtnIcon').click();
-    // openFilterSheet()가 시트를 표시 상태로 전환해야 함
-    await expect(page.locator('#filterSheet')).toHaveClass(/open|show|active/, { timeout: 3000 })
-        .catch(async () => {
-            // 클래스 컨벤션이 다르면 가시성으로 폴백 판정
-            await expect(page.locator('#filterSheet')).toBeVisible();
-        });
-    await expect(page.locator('#fsKeyword')).toBeVisible();
+    await expect(page.locator('#filterFields')).toBeVisible();
+    const chip = page.locator('#regionChips .chip').first();
+    await chip.click();
+    await expect(chip).toHaveAttribute('aria-pressed', 'true');
+    expect(await page.evaluate(() => window.activeFilters.region)).toEqual(['서울']);
+    await page.locator('#filterFoot .btn-reset').click();
+    await expect(chip).toHaveAttribute('aria-pressed', 'false');
+    await page.locator('#filterShow').click();
+    await expect(page.locator('#searchPanel')).toBeHidden();
+});
+
+test('인터랙션: 도시락에서 빼면 묻지 않고, 되돌릴 수 있다', async ({ page }) => {
+    await page.goto('/');
+    await page.evaluate(() => {
+        window.setLocalCustomTeams({ custom_1: { id: 'custom_1', name: '우리 동네 모임', isCustom: true, schedule: [] } });
+        window.setLocalBookmarks(['custom_1', null, null, null, null]);
+    });
+    await page.locator('#fabLunchbox').click();
+    await page.locator('#lbEditBtn').click();
+    await page.locator('#lunchboxGrid .lb-del-btn').first().click();
+    await expect(page.locator('.nz-dialog-overlay')).toHaveCount(0);
+    await expect(page.locator('#lunchboxGrid .lb-del-btn')).toHaveCount(0);
+    await page.locator('#lbEditBtn').click(); // 편집을 끝낸 뒤에 되돌려도 저장까지 돌아온다
+    await page.locator('.nz-toast-action').click();
+    await expect(page.locator('#lunchboxGrid')).toContainText('우리 동네 모임');
+    expect(await page.evaluate(() => window.getLocalBookmarks()[0])).toBe('custom_1');
+    await page.evaluate(() => { window.closeLunchbox(); });
+    await expect(page.locator('#lunchboxOverlay')).toBeHidden(); // 버튼으로 들어간 뒤 사라진다
 });
 
 // 카카오/네이버는 리다이렉트 로그인 → 복귀 후 토큰 교환 구간이 비어 보이면 안 된다.

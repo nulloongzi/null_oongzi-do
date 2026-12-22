@@ -6,7 +6,7 @@
 //   window.topBar.open(name) / close() / isOpen(name)   name: help · guide · room · search
 //   window.topBar.setStrip(n)                            갈 곳 수(0 이면 띠·배지 없음)
 // 모양과 움직임은 droplet.js 가 계산한다. 몸은 언제나 하나라 창을 바꿔도 닫혔다 열리지 않고 이어진다.
-// Depends on: droplet.js, i18n.js, back-nav.js. 창 내용은 각자(this-week-ui · filters · top-panels).
+// Depends on: spring.js(calmMotion), droplet.js, i18n.js, back-nav.js. 창 내용은 각자(this-week-ui · filters · top-panels).
 (function () {
     var R = 20, TOP = 48, EDGE = 12, STRIP_H = 44; // 아이콘 반지름 · 창 윗변(#topBar 기준) · 옆 여백 · 띠 높이
     var root = document.getElementById('topBar');
@@ -37,7 +37,6 @@
     var places = 0;
     var raf = 0, last = 0;
 
-    function calm() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
     function find(name) { return tabs.filter(function (s) { return s.name === name; })[0]; }
     function centers() { return tabs.map(function (s) { return s.btn.offsetLeft + R; }); }
     var drop = new window.Droplet(centers(), root.clientWidth);
@@ -84,7 +83,7 @@
         raf = moving ? requestAnimationFrame(tick) : 0;
     }
     function run() {
-        if (calm()) {
+        if (window.calmMotion()) {
             drop.settle();
             faces.forEach(function (f) { f.o = f === shownFace ? 1 : 0; });
             paint();
@@ -120,10 +119,12 @@
             Math.round(root.getBoundingClientRect().top + (shown ? TOP + shown.h : 2 * R)) + 'px');
         run();
     }
+    function left(s) { s.pan.dispatchEvent(new CustomEvent('topbar:close')); }
     function hide() {
         if (!current) return;
         var s = current;
         current = null;
+        left(s);
         if (s.pan.contains(document.activeElement)) {
             document.activeElement.blur();
             s.btn.focus({ preventScroll: true });
@@ -133,6 +134,7 @@
     function open(name) {
         var s = find(name);
         if (!s || s === current) return;
+        if (current) left(current);
         current = s;
         s.pan.style.visibility = 'visible';
         s.pan.scrollTop = 0;
