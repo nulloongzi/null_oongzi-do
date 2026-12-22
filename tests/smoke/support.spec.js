@@ -121,7 +121,8 @@ test('지도: 로그인하지 않았으면 답을 기다리는 접수증이 있�
     await page.clock.runFor(4000);
     await expect(page.locator('.nz-dialog')).toContainText('보낸 글에 답이 왔어요');
     await expect(page.locator('#helpPanel a[href="support.html"]')).toHaveCount(1);
-    await expect(page.locator('#profileContent a[href="support.html"]')).toHaveCount(1);
+    // 입구는 지도 맨 위 하나 — 네임카드에는 두지 않는다
+    await expect(page.locator('#profileContent a[href="support.html"]')).toHaveCount(0);
 });
 
 test('문의 처리: 메일이 없는데 답했다고만 하면 답글을 먼저 받는다', async ({ page }) => {
