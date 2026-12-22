@@ -44,6 +44,7 @@
   .mail{display:block;text-align:center;text-decoration:none;color:inherit;background:var(--accent);border-radius:12px;
     font-weight:800;padding:12px 14px;margin:12px 0 0;overflow-wrap:anywhere}
   .meta a{color:inherit}
+  #sender{margin-top:10px}
   label{display:block;font-size:13px;font-weight:700;margin:0 0 4px}
   textarea{font:inherit;color:inherit;width:100%;border:1px solid #D7CCC8;border-radius:12px;padding:10px 12px;background:#fff;resize:vertical}
   #replyBox{margin:0 0 12px}
@@ -67,6 +68,8 @@
       <p class="team" id="team"></p>
       <p class="sub" id="info"></p>
       <p class="detail" id="detail" hidden></p>
+      <p class="sub" id="sender" hidden></p>
+      <p class="sub" id="targetGone" hidden>신고한 대상은 이미 지워졌어요.</p>
       <a class="photo" id="photoLink" target="_blank" rel="noopener noreferrer" hidden><img id="photo" alt="증빙 사진"></a>
       <p class="nophoto" id="noPhoto" hidden>증빙 사진이 없어요.</p>
     </div>
@@ -196,6 +199,8 @@
         if (d.email_masked) bits.push('신청자 ' + d.email_masked);
         if (d.reason) bits.push(d.reason);
         bits.push(STATUS[d.status] || d.status);
+        if (d.sender) { $('sender').textContent = '보낸 사람: ' + d.sender; show('sender', true); }
+        show('targetGone', !!d.target_gone);
         if (d.detail) { $('detail').textContent = d.detail; show('detail', true); }
         $('info').textContent = bits.join(' · ');
 

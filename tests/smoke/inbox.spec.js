@@ -108,11 +108,13 @@ async function openReview(page, kind, info) {
 
 test('문의 처리: 답장 버튼이 있고, 결과를 골라야 닫힌다', async ({ page }) => {
     const calls = await openReview(page, 'report', {
-        label: '문의', detail: '관리자를 바꾸고 싶어요', contact: 'me@example.com', can_reply: true,
+        label: '문의', detail: '관리자를 바꾸고 싶어요', contact: 'me@example.com', can_reply: true, sender: '팀 관리자 · 가나배구',
         reasons: [{ code: 'fixed', label: '고쳤어요' }, { code: 'answered', label: '답장했어요' }]
     });
     await expect(page.locator('#title')).toHaveText('문의');
     await expect(page.locator('#detail')).toHaveText('관리자를 바꾸고 싶어요');
+    await expect(page.locator('#sender')).toHaveText('보낸 사람: 팀 관리자 · 가나배구');
+    await expect(page.locator('#targetGone')).toBeHidden();
     await expect(page.locator('#mailLink')).toHaveAttribute('href', /^mailto:me@example\.com\?subject=/);
     await expect(page.locator('#approveCard')).toBeHidden();
     await expect(page.locator('#hideReelsBtn')).toBeHidden();

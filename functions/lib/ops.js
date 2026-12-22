@@ -103,6 +103,20 @@ function digestText(stale, nowMs) {
     return lines.join("\n");
 }
 
+// 신고·문의를 보낸 사람 — 처리 화면에 한 줄로 보인다.
+// account: "missing"(계정이 없음) | Auth 사용자 { providerData, email }
+// 카카오·네이버 로그인은 커스텀 토큰이라 providerData 가 비어 익명과 모양이 같다 → uid 앞머리로 가른다.
+function senderLabel(uid, account, nickname, ownsTarget, teams) {
+    if (!uid) return "";
+    if (account === "missing") return "지워진 계정";
+    var social = /^(kakao|naver):/.test(uid);
+    if (!social && !account.email && !(account.providerData || []).length) return "로그인하지 않고 보냄";
+    var who = nickname ? " (" + nickname + ")" : "";
+    if (ownsTarget) return "올린 사람·관리자" + who;
+    if (teams.length) return "팀 관리자" + who + " · " + teams.slice(0, 3).join(", ");
+    return "가입한 사용자" + who;
+}
+
 // ── 고객센터(support.html) ──
 // 보낸 사람에게 돌려주는 모양. 답장 메일 · 신고자 uid · 처리한 운영자는 싣지 않는다.
 function toTicket(id, d) {
@@ -171,6 +185,7 @@ module.exports = {
     reportReasonLabel: reportReasonLabel,
     REPLY_MAX: REPLY_MAX,
     cleanReply: cleanReply,
+    senderLabel: senderLabel,
     toTicket: toTicket,
     cleanReceipts: cleanReceipts,
     kindLabel: kindLabel,
