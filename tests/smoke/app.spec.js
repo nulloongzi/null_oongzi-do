@@ -53,62 +53,111 @@ test('패리티 DOM: 핵심 UI 요소 존재', async ({ page }) => {
     await expect(page.locator('#filterSheet')).toBeAttached();
     await expect(page.locator('#tabClubs')).toBeVisible();
     await expect(page.locator('#tabPickup')).toBeVisible();
+    await expect(page.locator('#langToggle')).toBeHidden(); // 돋보기 안
+    await page.locator('#tbSearch').click();
     await expect(page.locator('#langToggle')).toBeVisible();
     await expect(page.locator('#filterBtnIcon')).toBeVisible();
 });
 
-test('첫 화면: 누룽지도 인스타그램 링크 (새 탭, 이름 있음, 탭 줄과 안 겹침)', async ({ page }) => {
-    await page.goto('/');
-    const insta = page.locator('#instaLink');
-    await expect(insta).toBeVisible();
-    await expect(insta).toHaveAttribute('href', 'https://www.instagram.com/null_oongzi_do/');
-    await expect(insta).toHaveAttribute('target', '_blank');
-    await expect(insta).toHaveAttribute('rel', /noopener/);
-    await expect(insta).toHaveAttribute('aria-label', /Instagram|인스타그램/);
-    const [tab, link] = await Promise.all([page.locator('.tab-bar').boundingBox(), insta.boundingBox()]);
-    expect(link.x).toBeGreaterThanOrEqual(tab.x + tab.width);
-});
-
-test('첫 화면: 고객센터 링크 (탭 줄 왼쪽 끝, 탭 줄과 안 겹침)', async ({ page }) => {
+// 위쪽 한 줄(top-bar.js): 고객센터 · 사용설명서 · 탭 · 자리 · 검색
+test('위쪽 한 줄: 순서대로 안 겹치고, 창은 하나씩 펴지고 닫힌다', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 640 });
     await page.goto('/');
-    const help = page.locator('#supportLink');
-    await expect(help).toBeVisible();
-    await expect(help).toHaveAttribute('aria-label', /고객센터|Help center/);
-    const [tab, link] = await Promise.all([page.locator('.tab-bar').boundingBox(), help.boundingBox()]);
-    expect(link.x + link.width).toBeLessThanOrEqual(tab.x);
-    await help.click();
-    await expect(page).toHaveURL(/support\.html/);
-});
-
-// 띠는 위에 쌓지 않고 아래 FAB 사이에 — 두 탭, 앱 배너가 떠도 안 겹쳐야 한다
-test('자리 있어요 띠: 아래 버튼·픽업 목록과 안 겹침', async ({ page }) => {
-    await page.setViewportSize({ width: 360, height: 664 });
-    await page.goto('/');
-    await page.evaluate(() => { document.getElementById('thisWeekStrip').hidden = false; });
-    const hits = () => page.evaluate(() => {
-        const box = (s) => document.querySelector(s).getBoundingClientRect();
-        const a = box('#thisWeekStrip');
-        const others = ['.fab-group', '#fabProfile', '#fabLunchbox', '#fabAnchigi', '.pickup-list-panel', '.tab-bar'];
-        return others.filter((s) => {
-            const b = box(s);
-            return b.width > 0 && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-        });
+    const boxes = await page.evaluate(() => ['#tbHelp', '#tbGuide', '.tab-bar', '#tbRoom', '#tbSearch'].map((s) => {
+        const r = document.querySelector(s).getBoundingClientRect();
+        return [r.left, r.right, r.bottom];
+    }));
+    boxes.forEach((b, i) => {
+        expect(b[2]).toBeLessThanOrEqual(52);
+        if (i) expect(b[0]).toBeGreaterThanOrEqual(boxes[i - 1][1]);
     });
-    for (const tab of ['clubs', 'pickup']) {
-        for (const banner of [false, true]) {
-            await page.evaluate(([t, b]) => {
-                window.switchTab(t);
-                document.body.classList.toggle('app-banner-on', b);
-            }, [tab, banner]);
-            await expect(page.locator('#thisWeekStrip')).toBeVisible();
-            await expect.poll(hits, `${tab} 배너 ${banner}`).toEqual([]);
+    for (const id of ['tbHelp', 'tbGuide', 'tbRoom', 'tbSearch']) {
+        await expect(page.locator('#' + id)).toHaveAttribute('aria-label', /\S/);
+    }
+
+    const panels = { tbHelp: '#helpPanel', tbGuide: '#guidePanel', tbSearch: '#searchPanel' };
+    for (const id of Object.keys(panels)) {
+        await page.locator('#' + id).click();
+        await expect(page.locator(panels[id])).toBeVisible();
+        await expect(page.locator('#' + id)).toHaveAttribute('aria-expanded', 'true');
+        await expect(page.locator('.tb-icon[aria-expanded="true"]')).toHaveCount(1);
+        for (const other of Object.values(panels)) {
+            if (other !== panels[id]) await expect(page.locator(other)).toBeHidden();
         }
     }
+    // 폰 뒤로가기 · Esc · 바깥 누르기 · 같은 아이콘
+    await page.goBack();
+    await expect(page.locator('#searchPanel')).toBeHidden();
+    await page.locator('#tbHelp').click();
+    await expect(page.locator('#helpPanel')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#helpPanel')).toBeHidden();
+    await page.locator('#tbGuide').click();
+    await expect(page.locator('#guidePanel')).toBeVisible();
+    await page.mouse.click(160, 620);
+    await expect(page.locator('#guidePanel')).toBeHidden();
+    await page.locator('#tbSearch').click();
+    await expect(page.locator('#searchPanel')).toBeVisible();
+    await page.locator('#tbSearch').click();
+    await expect(page.locator('#searchPanel')).toBeHidden();
+});
+
+test('사용설명서: 사용법 16편 표지가 있고 릴스로 간다', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('#tbGuide').click();
+    const books = page.locator('.gd-book');
+    await expect(books).toHaveCount(16);
+    const list = await books.evaluateAll((as) => as.map((a) => ({ href: a.href, target: a.target, rel: a.rel, name: a.textContent.trim() })));
+    list.forEach((b) => {
+        expect(b.href).toMatch(/^https:\/\/www\.instagram\.com\/reel\/[\w-]{11}\/$/);
+        expect([b.target, b.rel]).toEqual(['_blank', 'noopener']);
+        expect(b.name).not.toBe('');
+    });
+    expect(new Set(list.map((b) => b.href)).size).toBe(16);
+    await expect.poll(() => books.locator('img').evaluateAll((im) => im.every((i) => i.complete && i.naturalWidth > 0))).toBe(true);
+    await expect(page.locator('#instaLink')).toHaveAttribute('href', 'https://www.instagram.com/null_oongzi_do/');
+});
+
+test('고객센터 창: 보낸 글이 없으면 서버를 안 부르고, 있으면 답글을 보여 준다', async ({ page }) => {
+    await page.goto('/');
+    await page.evaluate(() => {
+        window.__calls = 0;
+        window.supportReceipts.mayHave = () => false;
+        window.supportReceipts.fetchMine = () => {
+            window.__calls++;
+            return Promise.resolve([{ id: 'a', status: 'resolved', kind: 'report', target_name: '스모크팀', reply: '<b>고쳤어요</b>' }, { id: 'b', status: 'open', kind: 'inquiry', detail: '등록이 안 돼요' }]);
+        };
+    });
+    await page.locator('#tbHelp').click();
+    await expect(page.locator('#helpMsg')).toBeVisible();
+    expect(await page.evaluate(() => window.__calls)).toBe(0);
+    await page.locator('#tbHelp').click();
+    await expect(page.locator('#helpPanel')).toBeHidden();
+    await page.evaluate(() => { window.supportReceipts.mayHave = () => true; });
+    await page.locator('#tbHelp').click();
+    await expect(page.locator('#helpList li')).toHaveCount(2);
+    await expect(page.locator('.hp-reply')).toHaveText('<b>고쳤어요</b>');
+    await page.locator('#helpInquiry').click();
+    await expect(page.locator('#helpPanel')).toBeHidden();
+    await expect(page.locator('#reportModalOverlay')).toBeVisible();
+});
+
+test('검색 창: 검색어를 남기고 닫으면 돋보기에 점이 찍힌다', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('#tbSearch').click();
+    await expect(page.locator('#topSearchInput')).toBeFocused();
+    await page.locator('#topSearchInput').fill('성남');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#searchPanel')).toBeHidden();
+    await expect(page.locator('#searchDot')).toBeVisible();
+    await page.locator('#tbSearch').click();
+    await page.locator('#topSearchInput').fill('');
+    await expect(page.locator('#searchDot')).toBeHidden();
 });
 
 test('인터랙션: 필터 시트 열기', async ({ page }) => {
     await page.goto('/');
+    await page.locator('#tbSearch').click();
     await page.locator('#filterBtnIcon').click();
     // openFilterSheet()가 시트를 표시 상태로 전환해야 함
     await expect(page.locator('#filterSheet')).toHaveClass(/open|show|active/, { timeout: 3000 })
@@ -158,6 +207,7 @@ test('인터랙션: KO↔EN 언어 토글이 DOM 텍스트를 바꿈', async ({ 
     await page.goto('/');
     const tab = page.locator('#tabClubs');
     const before = (await tab.textContent()).trim();
+    await page.locator('#tbSearch').click();
     await page.locator('#langToggle').click();
     await expect(tab).not.toHaveText(before, { timeout: 3000 });
     // 원복 (localStorage 저장 동작 확인 겸)
@@ -256,6 +306,7 @@ test('데이터 신뢰도: 상세에 최종 확인일 + 신고 버튼', async ({
     await page.goto('/');
 
     // 정책 4종이 필터 시트에서 도달 가능한지 (그전엔 직접 URL로만 열렸다)
+    await page.locator('#tbSearch').click();
     await page.locator('#filterBtnIcon').click();
     const policy = page.locator('.fs-policy');
     await expect(policy).toBeVisible();
@@ -788,11 +839,19 @@ test('여기 자리 있어요?: 띠 · 시트 칩 · 줄 → 상세 · 연락 �
     });
     const strip = page.locator('#thisWeekStrip');
     await expect(strip).toBeVisible();
-    // 맨 앞 🍚 는 로고 아이콘(img.nz-bowl-ic)으로 그려진다 — 글자는 그 뒤만
-    expect(await strip.locator('#twStripTitle').textContent())
-        .toBe(noBowl(await page.evaluate(() => window.tf('tw_entry', { n: 3 }))));
-    await expect(strip.locator('#twStripTitle img.nz-bowl-ic')).toHaveCount(1);
+    await expect(strip).toHaveAttribute('aria-label', await page.evaluate(() => window.tf('tw_entry', { n: 3 })));
     await expect(page.locator('#twStripRoll')).not.toBeEmpty();
+    // 확성기: 띠를 접으면 곳 수 배지, 다시 누르면 띠. 다른 창을 닫으면 띠가 돌아온다
+    await expect(page.locator('#twBadge')).toBeHidden();
+    await page.locator('#tbRoom').click();
+    await expect(strip).toBeHidden();
+    await expect(page.locator('#twBadge')).toHaveText('3');
+    await page.locator('#tbRoom').click();
+    await expect(strip).toBeVisible();
+    await page.locator('#tbGuide').click();
+    await expect(strip).toBeHidden();
+    await page.locator('#tbGuide').click();
+    await expect(strip).toBeVisible();
 
     await strip.click();
     const sheet = page.locator('#thisWeekOverlay');

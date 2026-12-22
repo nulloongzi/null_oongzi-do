@@ -17,6 +17,8 @@ js/                 ← 기능별 JS 모듈
   friends.js        ← 밥친구 (🍚 팝업 둘째 장: 초대코드·신청·수락·끊기)
   friends-share.js  ← 밥친구 식단표 공유 (보일 팀 사본·눈 스위치·겹쳐 보기·합석/익힘)
   inbox-card.js     ← 🍚 팝업 셋째 장: 처리함 요약(운영자에게만)
+  top-bar.js        ← 지도 위쪽 한 줄과 아이콘에서 펴지는 창(window.topBar)
+  top-panels.js     ← 그 창의 내용: 고객센터·사용설명서(표지는 assets/guide)·검색
   lunchbox.js       ← 도시락 (localStorage 폴백 포함)
   map-core.js       ← 카카오맵 마커/클러스터
   club-detail.js    ← 클럽 상세 바텀시트

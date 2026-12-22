@@ -1,11 +1,11 @@
 // this-week-ui.js
-// 🍚 여기 자리 있어요?(키 tw_*) — 지도 위 띠(예전 급구 티커 자리) + 누르면 올라오는 시트.
-// 띠: "🍚 여기 자리 있어요? · {n}곳 ›" + 다가오는 3개를 4초마다 한 줄씩. 동호회·픽업 탭 모두, n=0 이면 숨김.
-// 시트: 종류 칩(🔥 게스트 급구 · 🥄 맛보기 · 픽업, 여럿 고름) + 날짜 칩(7일 전체 또는 하루) + 날짜별 줄.
+// 🍚 여기 자리 있어요?(키 tw_*) — 위쪽 한 줄의 확성기에서 펴지는 띠 + 전체 목록 창.
+// 띠: 다가오는 3개를 4초마다 한 줄씩. 동호회·픽업 탭 모두, 갈 곳이 0이면 없음(여닫기는 top-bar.js).
+// 창: 종류 칩(🔥 게스트 급구 · 🥄 맛보기 · 픽업, 여럿 고름) + 날짜 칩(7일 전체 또는 하루) + 날짜별 줄.
 //   줄을 누르면 그 팀/크루 상세, '연락하기'는 상세의 첫 연락(인스타 → 링크)과 같은 곳으로 —
 //   contact_click 에 via:'this_week' 와 그때 팀 상태(flag)를 붙인다.
 // 항목 계산은 this-week.js(순수). 여기는 그리기만.
-// Depends on: this-week.js, i18n.js, dom-utils.js (sanitizeUrl · sanitizeInstaHandle), back-nav.js,
+// Depends on: top-bar.js, this-week.js, i18n.js, dom-utils.js (sanitizeUrl · sanitizeInstaHandle), back-nav.js,
 //             club-detail.js (parseScheduleText · openClubDetail), pickup-data.js, pickup-detail.js, tabs.js
 
 (function () {
@@ -47,35 +47,36 @@
         if (it.start == null) return window.tf('tw_until', { time: end });
         return window.twHhmm(it.start) + (window.currentLang === 'en' ? '–' : '~') + end;
     }
-    // 띠의 한 줄: "수 19:00 · 이름 · 🔥 문구"
-    function rollLine(it) {
+    // 띠의 한 줄: "수 19:00 · 이름 · 🔥 문구" (시각은 굵게)
+    function drawRoll(it) {
         var when = window.i18nDay(window.twWeekdayKo(window.twItemTime(it))) + ' ' +
             (it.start != null ? window.twHhmm(it.start) : window.tf('tw_until', { time: window.twHhmm(it.end) }));
-        var line = when + ' · ' + it.title;
+        var line = ' · ' + it.title;
         if (it.msg) line += ' · ' + KIND_EMOJI[it.kind] + it.msg;
         else if (it.kind !== 'pickup') line += ' · ' + window.t(KIND_KEY[it.kind]);
-        return line;
+        var roll = $('twStripRoll');
+        roll.textContent = '';
+        roll.appendChild(el('b', '', when));
+        roll.appendChild(document.createTextNode(line));
     }
 
     // ── 띠 ──
     function renderStrip() {
-        var strip = $('thisWeekStrip');
-        if (!strip) return;
         if (rollTimer) { clearInterval(rollTimer); rollTimer = null; }
         var n = window.twPlaceCount(items);
-        if (!n) { strip.hidden = true; return; }
-        strip.hidden = false;
-        window.setBowlText($('twStripTitle'), window.tf('tw_entry', { n: n }));
+        window.topBar.setStrip(n);
+        if (!n) return;
+        $('thisWeekStrip').setAttribute('aria-label', window.tf('tw_entry', { n: n }));
         var roll = $('twStripRoll');
         var next = items.slice(0, 3);
         rollIndex = 0;
-        roll.textContent = rollLine(next[0]);
+        drawRoll(next[0]);
         if (next.length > 1) {
             rollTimer = setInterval(function () {
                 rollIndex = (rollIndex + 1) % next.length;
                 roll.classList.remove('tw-roll-in');
                 void roll.offsetWidth; // 애니메이션 다시 걸기
-                roll.textContent = rollLine(next[rollIndex]);
+                drawRoll(next[rollIndex]);
                 roll.classList.add('tw-roll-in');
             }, ROLL_MS);
         }
@@ -151,43 +152,17 @@
         }
     }
 
-    // ── 시트 ──
-    function isSheetOpen() { var o = $('thisWeekOverlay'); return !!(o && !o.hidden); }
+    // ── 전체 목록 창 ──
+    function isSheetOpen() { return window.topBar.isOpen('room'); }
 
-    // 내려가는 모션(css .tw-overlay.closing, --motion-modal-exit) 뒤에 숨긴다
-    var closingTimer = null;
-    function hideSheet() {
-        var o = $('thisWeekOverlay');
-        if (!o || o.hidden) return;
-        var ms = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--motion-modal-exit')) || 0;
-        var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        if (!ms || reduce) { o.hidden = true; return; }
-        o.classList.add('closing');
-        clearTimeout(closingTimer);
-        closingTimer = setTimeout(function () { o.hidden = true; o.classList.remove('closing'); }, ms);
-    }
-    window.closeThisWeek = function () {
-        hideSheet();
-        if (window.backNav) window.backNav.closed('thisWeek');
-    };
-
-    window.openThisWeek = function () {
-        var o = $('thisWeekOverlay');
-        if (!o) return;
+    $('thisWeekOverlay').addEventListener('topbar:open', function () {
         sheetKinds = { guest: true, drop_in: true, pickup: true };
         sheetDay = null;
         items = computeItems(); // 띠를 그린 뒤 시간이 흘렀을 수 있다
         renderStrip();
-        clearTimeout(closingTimer);
-        o.classList.remove('closing');
-        o.hidden = false;
         renderSheet();
-        var body = $('twBody');
-        if (body) body.scrollTop = 0;
-        if (window.backNav) window.backNav.open('thisWeek', hideSheet);
-        var close = o.querySelector('.tw-close');
-        if (close) setTimeout(function () { close.focus(); }, 0);
-    };
+        $('twBody').scrollTop = 0;
+    });
 
     function chipBtn(label, on, onClick) {
         var b = el('button', 'chip tw-chip' + (on ? ' selected' : ''), label);
@@ -217,7 +192,7 @@
     }
 
     function openRef(it) {
-        window.closeThisWeek();
+        window.topBar.close();
         if (it.refType === 'club') {
             if (window.currentTab !== 'clubs' && window.switchTab) window.switchTab('clubs');
             if (window.openClubDetail) window.openClubDetail(it.refId);
@@ -279,13 +254,6 @@
             g.items.forEach(function (it) { sec.appendChild(buildRow(it)); });
             body.appendChild(sec);
         });
-    }
-
-    // 바깥(딤) 누르기 · Esc 로 닫기
-    var overlay = $('thisWeekOverlay');
-    if (overlay) {
-        overlay.addEventListener('click', function (e) { if (e.target === overlay) window.closeThisWeek(); });
-        overlay.addEventListener('keydown', function (e) { if (e.key === 'Escape') window.closeThisWeek(); });
     }
 
     document.addEventListener('nurungji:langchange', function () {

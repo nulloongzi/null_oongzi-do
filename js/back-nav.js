@@ -12,6 +12,7 @@
 //     baseUrl — 넣기 전에 지금 칸 주소를 이걸로 바꾼다(닫혔을 때 돌아갈 주소, 예: ?club= 를 뺀 주소)
 //   window.backNav.closed(key)  창이 뒤로가기 말고 다른 방법으로 닫혔을 때. 처리했으면 true
 //   window.backNav.isOpen(key)
+//   window.backNav.leave(url)   창을 닫으면서 다른 페이지로 갈 때(location.href 대신)
 (function () {
     var stack = []; // [{ key, seq, close }] — 아래에서 위로 열린 순서
     var seq = 0;
@@ -67,7 +68,19 @@
             }
             return true;
         },
-        isOpen: function (key) { return indexOf(key) >= 0; }
+        isOpen: function (key) { return indexOf(key) >= 0; },
+        // 창을 닫자마자 다른 페이지로 갈 때. 예약된 되감기(history.go)가 이동을 취소하므로 끝난 뒤에 떠난다
+        leave: function (url) {
+            var left = false;
+            function go() {
+                if (left) return;
+                left = true;
+                location.href = url;
+            }
+            if (pendingBack === null) { go(); return; }
+            window.addEventListener('popstate', function () { setTimeout(go, 0); }, { once: true });
+            setTimeout(go, 500);
+        }
     };
 
     window.addEventListener('popstate', function (e) {
