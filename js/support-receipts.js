@@ -3,12 +3,11 @@
 // 로그인 없이 보낸 글은 익명 uid 에 묶이는데, 나중에 로그인하면 그 uid 를 잃는다. 그래서 보낼 때
 // {id, uid} 를 남겨 두고 서버(mySupport)가 둘이 맞는지 본다. 로그인하고 보낸 글은 계정으로 찾으므로
 // uid 를 남기지 않는다 — 같이 쓰는 기기에서 다음 사람에게 보이지 않게.
-// Depends on: firebase-init.js(window.firebaseAuth, window.firebaseCallable), i18n.js, toast.js
+// 답을 봤는지는 서버가 기억한다 — 다른 기기에서 로그인해도 못 본 답을 알리고, 한 번 보면 다시 알리지 않는다.
+// Depends on: firebase-init.js(window.firebaseAuth, window.firebaseCallable), i18n.js, dialog.js
 (function () {
     var KEY = 'nz_support_receipts';
-    var CHECK_KEY = 'nz_support_checked';
     var MAX = 30;                         // 서버(ops.js RECEIPT_MAX)와 같은 값
-    var CHECK_MS = 6 * 60 * 60 * 1000;
 
     function read() {
         try {
@@ -27,36 +26,48 @@
         write(read().concat([r]));
     }
 
-    // 내가 보낸 글 목록을 받아 온다. 처리된 글은 접수증에 적어 두어 다시 알리지 않는다.
-    // 돌려주는 값: { items, fresh } — fresh 는 이번에 처음 처리된 것으로 본 글의 수
-    function fetchMine() {
+    // 내가 보낸 글 목록을 받아 온다. seen 이면 답을 본 것으로 서버에 남긴다.
+    function fetchMine(seen) {
         var fn = window.firebaseCallable && window.firebaseCallable('mySupport');
         if (!fn) return Promise.reject(new Error('no-functions'));
         var receipts = read().filter(function (r) { return r.uid; })
             .map(function (r) { return { id: r.id, uid: r.uid }; });
-        return fn({ receipts: receipts }).then(function (res) {
+        return fn({ receipts: receipts, seen: seen === true }).then(function (res) {
             var items = (res && res.data && res.data.items) || [];
-            var closed = {};
-            items.forEach(function (it) { if (it.status !== 'open') closed[it.id] = true; });
-            var fresh = 0;
-            write(read().map(function (r) {
-                if (closed[r.id] && !r.done) { r.done = true; fresh += 1; }
-                return r;
-            }));
-            return { items: items, fresh: fresh };
+            var done = {};
+            items.forEach(function (it) { if (it.status !== 'open' && (seen || !it.unseen)) done[it.id] = true; });
+            write(read().map(function (r) { if (done[r.id]) r.done = true; return r; }));
+            return items;
         });
     }
 
-    // 지도를 열 때: 답을 기다리는 글이 있을 때만, 6시간에 한 번 조용히 확인한다.
-    function check() {
-        if (!read().some(function (r) { return !r.done; })) return;
-        try {
-            if (Date.now() - Number(localStorage.getItem(CHECK_KEY) || 0) < CHECK_MS) return;
-            localStorage.setItem(CHECK_KEY, String(Date.now()));
-        } catch (e) { return; }
-        fetchMine().then(function (r) {
-            if (r.fresh && window.showToast) window.showToast(window.t('sp_new_reply'), { ms: 6000 });
+    // 지도를 열거나 계정을 바꿔 로그인할 때마다 못 본 답이 있는지 확인한다.
+    // 로그인하지 않았으면 답을 기다리는 접수증이 있을 때만 서버를 부른다.
+    var turn = 0;      // 확인하는 사이 계정이 바뀌면 앞 계정의 답은 버린다
+    function check(user) {
+        var mine = ++turn;
+        var member = !!user && !user.isAnonymous;
+        if (!member && !read().some(function (r) { return r.uid && !r.done; })) return;
+        fetchMine().then(function (items) {
+            var fresh = items.filter(function (it) { return it.unseen; });
+            if (fresh.length) notice(fresh, mine);
         }).catch(function (e) { console.warn('답글 확인 실패:', e && e.message); });
+    }
+
+    function notice(fresh, mine) {
+        if (mine !== turn) return;
+        // 글을 쓰는 중이면 끼어들지 않고 기다린다.
+        if (/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '')) {
+            setTimeout(function () { notice(fresh, mine); }, 3000);
+            return;
+        }
+        window.nzConfirm({
+            title: window.t('sp_new_reply'), message: window.t('sp_new_reply_body'),
+            confirm: window.t('sp_new_reply_open'), cancel: window.t('sp_new_reply_close')
+        }).then(function (open) {
+            if (open) location.href = 'support.html' + (fresh.length === 1 ? '#t-' + fresh[0].id : '');
+            else fetchMine(true).catch(function (e) { console.warn('답글 확인 표시 실패:', e && e.message); });
+        });
     }
 
     function find(id) { return read().filter(function (r) { return r.id === id; })[0]; }
@@ -68,11 +79,16 @@
         write(read().map(function (r) { if (r.id === id) r.push = true; return r; }));
     }
 
-    window.supportReceipts = { add: add, fetchMine: fetchMine, check: check, uidOf: uidOf, hasPush: hasPush, markPush: markPush };
+    window.supportReceipts = { add: add, fetchMine: fetchMine, uidOf: uidOf, hasPush: hasPush, markPush: markPush };
 
     // 고객센터에서는 목록을 바로 부르므로 여기서 확인하지 않는다.
     if (document.getElementById('supportList') || !window.firebaseAuth) return;
-    var off = window.firebaseAuth.onAuthStateChanged(function () {
-        setTimeout(function () { off(); check(); }, 3000);   // 지도가 먼저 뜨게
+    var last;
+    window.firebaseAuth.onAuthStateChanged(function (user) {
+        var uid = user ? user.uid : '';
+        if (uid === last) return;
+        last = uid;
+        turn++;
+        setTimeout(function () { if (uid === last) check(user); }, 3000);   // 지도가 먼저 뜨게
     });
 })();

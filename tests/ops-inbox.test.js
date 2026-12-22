@@ -272,6 +272,19 @@ describe('고객센터 — 내가 보낸 글과 답글', () => {
         assert.strictEqual((await review('report', 'mine', { op: 'resolve', reason: 'fixed', reply: '바꿈' })).body.outcome, 'done');
         assert.strictEqual(docs['reports/mine'].reply, '이렇게 하시면 돼요');
     });
+    test('못 본 답은 본 뒤로 알리지 않는다. 오래전에 처리한 글과 기다리는 글은 새 답이 아니다', async () => {
+        const unseen = async (data) => (await fns.mySupport({ auth: { uid: 'u1' }, data })).items.filter((i) => i.unseen).map((i) => i.id);
+        assert.deepStrictEqual(await unseen({}), []);
+        docs['reports/mine'].status = 'resolved';
+        docs['reports/mine'].resolved_at = at(31);
+        assert.deepStrictEqual(await unseen({}), []);
+        docs['reports/mine'].resolved_at = at(1);
+        assert.deepStrictEqual(await unseen({}), ['mine']);
+        assert.deepStrictEqual(await unseen({}), ['mine'], '보기만 해서는 본 것이 되지 않는다');
+        await unseen({ seen: true });
+        assert.deepStrictEqual(await unseen({}), []);
+        assert.strictEqual(docs['reports/other'].reply_seen_at, undefined);
+    });
     test('릴스 숨김에도 답글이 남는다. 답글은 1000자까지, 카톡 제보엔 답글 칸이 없다', async () => {
         docs['reports/anon'].target_id = 'c1';
         docs['clubs/c1'] = { name: '가나배구' };

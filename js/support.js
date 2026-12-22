@@ -99,9 +99,9 @@
         items = null;
         state = 'sp_loading';
         render();
-        window.supportReceipts.fetchMine().then(function (r) {
+        window.supportReceipts.fetchMine(true).then(function (list) {
             if (mine !== turn) return;
-            items = r.items;
+            items = list;
             render();
             showLinked();
         }).catch(function (e) {

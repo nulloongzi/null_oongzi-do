@@ -131,8 +131,16 @@ function toTicket(id, d) {
         status: d.status === "open" ? "open" : "resolved",
         resolution: d.status === "open" ? "" : String(d.resolution || ""),
         reply: d.status === "open" ? "" : String(d.reply || ""),
-        resolved_at: d.status === "open" ? 0 : millis(d.resolved_at)
+        resolved_at: d.status === "open" ? 0 : millis(d.resolved_at),
+        unseen: replyUnseen(d)
     };
+}
+
+// 처리됐는데 보낸 사람이 아직 못 본 글. 봤는지는 reply_seen_at(ops-inbox.js mySupportHandler)에 남아
+// 기기를 바꿔도 이어진다. 오래전에 처리한 글을 새 답처럼 알리지 않게 30일까지만 본다.
+var UNSEEN_MS = 30 * 24 * 60 * 60 * 1000;
+function replyUnseen(d) {
+    return d.status !== "open" && !d.reply_seen_at && millis(d.resolved_at) > Date.now() - UNSEEN_MS;
 }
 
 // 로그인 없이 보낸 사람의 접수증 [{id, uid}]. 문서 id 와 그때의 익명 uid 를 둘 다 알아야

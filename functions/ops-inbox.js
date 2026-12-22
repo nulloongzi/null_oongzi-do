@@ -96,6 +96,7 @@ module.exports = function (ctx) {
 
     // 고객센터(support.html): 내가 보낸 신고·문의와 답글. 로그인 없이 보낸 글도 봐야 하므로
     // 로그인을 요구하지 않는다 — uid 로 찾은 글과, 접수증이 맞는 글만 돌려준다.
+    // seen: 보낸 사람이 답을 봤다(고객센터를 열었거나 안내를 닫았다). 다음부터 새 답으로 알리지 않는다.
     async function mySupportHandler(request) {
         var uid = request.auth && request.auth.uid;
         var found = {};
@@ -113,7 +114,17 @@ module.exports = function (ctx) {
         });
         var items = Object.keys(found).map(function (id) { return found[id]; });
         items.sort(function (a, b) { return b.at - a.at; });
+        if (request.data && request.data.seen === true) await markSeen(items);
         return { items: items };
+    }
+
+    // 못 적어도 글은 보여 준다 — 안내가 한 번 더 뜰 뿐이다.
+    async function markSeen(items) {
+        try {
+            await Promise.all(items.filter(function (it) { return it.unseen; }).map(function (it) {
+                return db.collection("reports").doc(it.id).update({ reply_seen_at: admin.firestore.FieldValue.serverTimestamp() });
+            }));
+        } catch (e) { console.error("답글 확인 표시 실패:", e && e.message); }
     }
 
     // op: connect(토큰 확인·저장) → 운영자가 link_url 에서 '시작' → link(대화 찾기) → test
