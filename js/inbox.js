@@ -61,6 +61,38 @@
         });
     }
 
+    // 최근 등록된 팀 10개 — 이상한 팀이 올라왔는지 훑어보고 지도에서 고치거나 지운다.
+    // 팀 문서는 누구나 읽을 수 있다. 못 불러와도 처리함은 그대로 쓴다.
+    function loadRecent() {
+        if (!window.firebaseDB) return;
+        window.firebaseDB.collection('clubs').orderBy('metadata.created_at', 'desc').limit(10).get()
+            .then(function (snap) {
+                var teams = [];
+                snap.forEach(function (doc) { teams.push({ id: doc.id, d: doc.data() || {} }); });
+                renderRecent(teams);
+            }).catch(function (e) { console.warn('최근 팀 조회 실패:', e && e.message); });
+    }
+
+    function renderRecent(teams) {
+        var list = $('recentList');
+        list.textContent = '';
+        teams.forEach(function (t) {
+            var at = t.d.metadata && t.d.metadata.created_at;
+            var a = el('a');
+            a.href = './?club=' + encodeURIComponent(t.id);
+            a.appendChild(el('div', 't', t.d.name || '이름 없음'));
+            a.appendChild(el('p', 'sub', [
+                at && at.toDate ? at.toDate().toLocaleDateString('ko-KR') : '',
+                t.d.is_verified ? '인증됨' : '미인증',
+                t.d.address || '주소 없음'
+            ].filter(Boolean).join(' · ')));
+            var li = el('li');
+            li.appendChild(a);
+            list.appendChild(li);
+        });
+        show('recent', !!teams.length);
+    }
+
     function renderTelegram(t) {
         $('tgState').textContent = t.connected ? '@' + t.bot + '로 알림을 보내고 있어요.'
             : t.waiting ? '@' + t.bot + '에서 시작을 누르면 연결돼요.'
@@ -94,6 +126,7 @@
             show('refresh', true);
             renderList();
             renderTelegram(d.telegram || {});
+            loadRecent();
         }).catch(function (e) {
             show('main', false);
             say(e && e.code === 'functions/permission-denied'

@@ -8,7 +8,7 @@
 var webpush = require("web-push");
 var ops = require("./lib/ops");
 
-var SEND_TIMEOUT_MS = 3000; // 챗봇 '신고관리'에서도 부르므로 짧게(카카오 스킬 제한 5초)
+var SEND_TIMEOUT_MS = 3000; // 처리 화면이 기다리므로 짧게
 var TTL_S = 7 * 24 * 60 * 60;
 
 module.exports = function (ctx) {

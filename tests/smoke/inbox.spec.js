@@ -57,6 +57,26 @@ test('지도: 운영자에게만 팝업 셋째 장에 처리함이 뜬다', asyn
     await expect(card.locator('.fr-row')).toHaveCount(0);
 });
 
+test('처리함: 최근 등록된 팀에서 지도의 그 팀으로 간다', async ({ page }) => {
+    await page.addInitScript(() => {
+        const at = { toDate: () => new Date('2026-11-30T12:00:00Z') };
+        const docs = [
+            { id: 'a/b', data: () => ({ name: '<img src=x>새 팀', address: '서울 성북구', metadata: { created_at: at } }) },
+            { id: 'c2', data: () => ({ name: '둘째 팀', is_verified: true }) }
+        ];
+        const q = { orderBy: () => q, limit: () => q, get: () => Promise.resolve(docs) };
+        window.firebaseDB = { collection: () => q };
+    });
+    await openInbox(page, { uid: 'boss' }, { adminInbox: { items: [], telegram: {} } });
+    const rows = page.locator('#recentList a');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.first()).toHaveAttribute('href', './?club=a%2Fb');
+    await expect(rows.first()).toContainText('미인증 · 서울 성북구');
+    await expect(rows.nth(1)).toContainText('인증됨 · 주소 없음');
+    await expect(page.locator('#recentList img')).toHaveCount(0);
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, fullPage: true });
+});
+
 test('처리함: 로그인 전에는 목록 대신 로그인 안내', async ({ page }) => {
     await openInbox(page, null);
     await expect(page.locator('#login')).toBeVisible();

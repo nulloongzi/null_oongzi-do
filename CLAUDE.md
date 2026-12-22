@@ -31,7 +31,7 @@ js/                 ← 기능별 JS 모듈
   support-push.js   ← 답글 푸시 받기(권한·구독). 받는 쪽은 루트 sw.js(캐시 안 함)
   support.js        ← 고객센터(support.html): 내가 보낸 신고·문의와 답글
   app.js            ← 초기화 오케스트레이션
-functions/          ← Cloud Functions (인증 알림, 카카오 챗봇, 관리 스크립트)
+functions/          ← Cloud Functions (운영자 알림·처리함, 관리 스크립트)
 assets/             ← 이미지 에셋
 tokens/             ← 디자인 토큰 원본(design-tokens.json) → npm run tokens 로 css :root·앱 Dart 생성
 docs/               ← 기능별 문서 (화면 정의는 docs/ui-ux-spec.md, 모션은 docs/motion-spec.md, 디자인 규칙은 docs/design-system.md)

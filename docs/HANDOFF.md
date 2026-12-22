@@ -90,7 +90,7 @@ Firestore 스키마, Firestore 보안 규칙, Cloud Functions, 애널리틱스 �
 ### 그 외 외부 관찰로는 안 보이는 구현물
 
 - **소셜 로그인 4종** — Google · 카카오 · 네이버 · 이메일. 카카오/네이버는 Cloud Function 커스텀 토큰
-- **인증(✓) 배지 심사 흐름** — 사진 제출 → 카카오 챗봇으로 관리자 승인/거절 → 배지 부여
+- **인증(✓) 배지 심사 흐름** — 사진 제출 → 처리함(`docs/ops-inbox.md`)에서 승인/거절 → 배지 부여
 - **도시락(북마크)** — 벤토 그리드, 식단표, 네임카드 공유 카드
 - **안치기** — 배구 배치 도구(CSP 솔버). 웹·앱 양쪽 구현
 - **마케팅 자산 캡처 파이프라인** — 딥링크로 앱을 조종해 스토어 스샷·릴스·소개영상 자동 생성 (앱 레포 `scripts/capture/`)
@@ -100,14 +100,12 @@ Firestore 스키마, Firestore 보안 규칙, Cloud Functions, 애널리틱스 �
 
 | 기능 | 어디 | 메모 |
 |---|---|---|
-| 제3자 신고 (구 5-1) | `reports` 컬렉션 · 인앱 모달 · 앱 · 챗봇 '신고관리' | mailto 가 아니라 실제 접수·처리 흐름 |
+| 제3자 신고 (구 5-1) | `reports` 컬렉션 · 인앱 모달 · 앱 · 처리함 | mailto 가 아니라 실제 접수·처리 흐름 |
 | 데이터 신뢰도 (구 5-2) | `clubs` 스키마 + 표시 | |
 | 픽업 길찾기 (구 5-6) | 앱 | NSM 분모가 넓어졌다 |
-| **팀 관리자 권한** | `admins` 배열, 최대 3명 | 사진 증빙 → 챗봇 승인. `admins` 는 Functions 만 쓴다 |
+| **팀 관리자 권한** | `admins` 배열, 최대 3명 | 사진 증빙 → 처리 화면에서 승인. `admins` 는 Functions 만 쓴다 |
 | **위치 공개 수준** | `location_precision: exact \| area` | area 는 좌표를 0.005° 격자로 **반올림해 저장**하고 주소를 시·군·구까지만 남긴다. 화면에서만 흐리면 `clubs` 가 `allow read: if true` 라 그대로 새어나간다 — 규칙이 격자 정렬을 검사한다 |
-| **소유권 클레임** | `club_claims` → `claimMyClubs` → `club_claim_requests` → 챗봇 '클레임관리' | 시트 시절 담당자 메일로 주인을 이어준다. 문서 id 가 `{clubId}__{uid}` 로 고정돼 중복이 안 생긴다. `docs/claims.md` |
-| **챗봇 2단 권한** | 스킬 키(채널 확인) + `admin_kakao_ids`(사람 확인) | `system/chatbot_skill_key`, **enforce 켜짐**. `docs/chatbot-blocks.md` |
-| **챗봇 공개 발화** | `chatbotHelp` · `chatbotPublicReport` | 지도를 흉내내지 않는다 — 길잡이와 로그인 없는 제보 둘만 |
+| **소유권 클레임** | `club_claims` → `claimMyClubs` → `club_claim_requests` → 처리 화면 | 시트 시절 담당자 메일로 주인을 이어준다. 문서 id 가 `{clubId}__{uid}` 로 고정돼 중복이 안 생긴다. `docs/claims.md` |
 | App Links | `.well-known/assetlinks.json` + `.nojekyll` | 앱 레포 `docs/play-store-listing.md` §5 |
 | **급구 = 운동 한 번** | `postUrgent`(callable) · `sweepClubFlags`(매시간) · `urgent_until` · `urgent_log` | 켜기는 서버만, 고른 운동이 끝나면 자동으로 내려간다. 7일 안. `docs/map.md` '급구' |
 | **🍚 식구 모집**(예전 '회원 모집 중') | `is_recruiting` · `recruit_msg` · `recruit_at` | 관리자 직접 토글(미인증 팀도). 60일 손대지 않으면 정리가 끈다. 폼으로 켜고 고친다 |
@@ -165,7 +163,7 @@ Play Store, 개발사 Hadan. 다운로드 100+ / 활발히 개발 중.
 
 ### 5-1. ~~제3자 신고 경로가 UI에 없다~~ ✅ 해결 (2026-09)
 
-> `reports` 컬렉션 + 인앱 모달 + 앱 + 챗봇 '신고관리' 로 끝났다. mailto 가 아니라 실제 접수·처리 흐름이다.
+> `reports` 컬렉션 + 인앱 모달 + 앱 + 처리함으로 끝났다. mailto 가 아니라 실제 접수·처리 흐름이다.
 > 아래는 당시 기록.
 
 - **현재**: 시딩된 픽업 크루에는 상세 화면에 takedown mailto 링크가 있다. 하지만 **동호회에는
@@ -232,9 +230,6 @@ NSM이 "주당 길찾기 클릭 수"인데 픽업 상세에는 주소 복사만 
 8. **웹↔앱 패리티 정기 감사** — 2026-09 감사에서 등록 폼에만 15건이 나왔다. 반기 1회.
    시각 쪽은 `docs/visual-parity.md` — 1·7월 1일에 `parity-audit.yml` 이 체크리스트 이슈를 연다.
    기능 쪽은 앱 레포 `docs/feature-parity.md` 를 같은 이슈에서 함께 본다.
-9. **챗봇 스킬 17개를 라우터 함수 하나로** — 지금은 각각 별개 Cloud Run 서비스라 '팀관리' 로
-   하나를 덥혀도 이어 누르는 '승인' 은 또 콜드다. 합치면 인스턴스 하나가 전 발화를 덮는다.
-   대가는 카카오 콘솔에서 URL 17개 재설정. 측정값은 `docs/chatbot-blocks.md`.
 
 ### P2 — 성장 (2027~2028)
 
@@ -271,9 +266,6 @@ NSM이 "주당 길찾기 클릭 수"인데 픽업 상세에는 주소 복사만 
   HTTP 500 이었는데 아무도 몰랐다. 원인은 코드가 아니라 IAM 이었다 — Functions v2 는 Compute
   기본 SA 로 도는데 이쪽은 Auth 조회 권한을 자동으로 못 받는다. **`admin.auth()` 를 쓰는 함수를
   추가하면 런타임 SA 에 `roles/firebaseauth.viewer` 가 있는지 먼저 확인할 것.** (`docs/claims.md`)
-- **카카오 스킬은 5초 안에 끝나야 한다.** 관리 스킬은 며칠에 한 번 쓰여 항상 콜드이고, 실제로
-  5.16초로 타임아웃이 났다. 왕복 횟수를 줄이고 `cpu`·`memory` 를 올려 대응했다. 기본값으로
-  되돌리면 그 실패가 그대로 돌아온다 — 테스트가 `CHATBOT_OPTS` 를 지킨다.
 - **`merge: true` 는 없는 문서를 만든다.** 인증 승인이 삭제된 팀에 유령 문서를 만들던 원인이다.
   존재를 전제하는 쓰기는 트랜잭션 안에서 `snap.exists` 를 보고 `update` 할 것.
 - **브랜치를 살려둔 채 스쿼시 머지를 반복하면 매번 충돌한다.** 머지 직후 `main` 에서 브랜치를

@@ -22,120 +22,7 @@ var APP_SECRET = defineSecret("WEBHOOK_SECRET");
 var NAVER_MAP_CLIENT_ID = defineSecret("NAVER_MAP_CLIENT_ID");
 var NAVER_MAP_CLIENT_SECRET = defineSecret("NAVER_MAP_CLIENT_SECRET");
 
-// ══════════════════════════════════════════════════════════
-// 챗봇 스킬 공통 옵션. 모든 스킬 엔드포인트가 같은 시크릿을 읽어야 한다.
-// cpu·memory 를 올린 이유는 요금이 아니라 **5초**다.
-//
-// 카카오 스킬 타임아웃은 5초인데, 운영자가 며칠에 한 번 쓰는 스킬이라 인스턴스가
-// 늘 0으로 내려가 있고 매번 콜드로 뜬다. 게다가 스킬 17개가 각각 별개의 Cloud
-// Run 서비스라 '팀관리' 로 하나를 덥혀도 이어 누르는 '승인' 은 또 콜드다.
-// 실측(2026-09-16): 아무 일도 안 하는 chatbotHelp 조차 콜드 2.5초 / 웜 0.005초,
-// chatbotTeamList 는 5.16초를 찍어 실제로 카카오가 먼저 끊었다.
-//
-// 콜드 시간의 대부분은 컨테이너 기동 + firebase-admin 로드라 CPU 를 탄다.
-// 256MiB/1vCPU 는 그걸 감당하기엔 얇다.
-//
-// 상시 인스턴스(minInstances)와 달리 이건 **호출이 도는 동안만** 과금된다.
-// 하루 몇 번 부르는 스킬이라 단가가 올라도 총액은 그대로 0 에 가깝다.
-// 같은 이유로 minInstances 는 넣지 않았다 — 그쪽은 17개 서비스가 24시간 켜진다.
-var CHATBOT_OPTS = { cors: true, invoker: "public", memory: "512MiB", cpu: 2 };
-
-// 이 요청이 정말 카카오에서 온 것인가. 누가 보냈는지(권한)와는 별개 층이다.
-//   ① skillCallAllowed  — 채널이 맞나         (주소를 아는 아무나 차단)
-//   ② isAllowedKakaoUser — 이 사람이 운영자인가 (관리자 전용 발화만)
-// 공개 발화는 ①만 지나고 ②는 타지 않는다.
-// 스킬 키는 Secret Manager 가 아니라 system/chatbot_skill_key 에 둔다.
-// defineSecret 을 쓰면 (1) 시크릿이 없으면 배포 자체가 거부되고
-// (2) 값을 바꿀 때마다 재배포해야 한다. 카카오 토큰 회전 때 같은 이유로
-// system 문서를 택했던 것과 같은 판단이다. 이 컬렉션은 규칙상 read·write 모두
-// false 라 Functions 말고는 아무도 못 본다.
-var skillKeyCache = { keys: null, enforce: true, at: 0 };
-var SKILL_KEY_TTL_MS = 60 * 1000;
-
-async function currentSkillConfig() {
-    // 값이 있을 때만 캐시한다. 미설정 상태를 캐시하면 방금 넣은 키가 1분 동안
-    // 안 먹어서 "설정했는데 왜 안 되지"가 된다.
-    if (skillKeyCache.keys && Date.now() - skillKeyCache.at < SKILL_KEY_TTL_MS) {
-        return skillKeyCache;
-    }
-    try {
-        var snap = await db.collection("system").doc("chatbot_skill_key").get();
-        var d = (snap.exists && snap.data()) || {};
-        var keys = Array.isArray(d.keys) ? d.keys : [];
-        var enforce = d.mode !== "audit";
-        if (keys.length) skillKeyCache = { keys: keys, enforce: enforce, at: Date.now() };
-        return { keys: keys, enforce: enforce, at: Date.now() };
-    } catch (e) {
-        console.error("스킬 키 조회 실패:", e && e.message);
-        // 조회가 죽었을 때 문을 닫으면 Firestore 잠깐 흔들릴 때 챗봇이 통째로
-        // 멈춘다. 열어두되, 관리 발화는 바로 뒤 isAllowedKakaoUser 가 같은
-        // Firestore 를 읽고 **실패 시 거부**하므로 실제로 열리는 건 공개 발화뿐이다.
-        return skillKeyCache.keys ? skillKeyCache : { keys: [], enforce: true, at: 0 };
-    }
-}
-
-async function skillCallAllowed(req) {
-    var conf = await currentSkillConfig();
-    // req.get 은 Express 가 주지만, 없다고 여기서 터지면 챗봇이 통째로 멈춘다.
-    var header = "";
-    try {
-        header = (typeof req.get === "function" && req.get("X-Nurungji-Skill-Key"))
-            || (req.headers && (req.headers["x-nurungji-skill-key"] || req.headers["X-Nurungji-Skill-Key"]))
-            || "";
-    } catch (e) { header = ""; }
-    var provided = header || (req.query && req.query.k) || "";
-
-    var verdict = pure.skillKeyMatches(provided, conf.keys);
-    if (!verdict.configured) {
-        console.warn("⚠️ 스킬 키 미설정 — 호출을 검증 없이 통과시키는 중 "
-            + "(adminSetChatbotSkillKey 로 설정하세요)");
-        return true;
-    }
-    if (verdict.ok) return true;
-
-    // 어느 스킬이 헤더를 안 달고 왔는지 이름으로 남긴다. 콘솔 스킬이 17개라
-    // 하나 빠뜨리기 쉽고, 이름이 없으면 로그를 봐도 어딜 고쳐야 할지 모른다.
-    var who = process.env.K_SERVICE || "(함수명 불명)";
-    if (!conf.enforce) {
-        // audit: 막지 않고 기록만. 대기 건이 0이라 실제로 눌러볼 수 없는 스킬이
-        // 많아서, 켜자마자 막으면 '쓰려는 순간에야' 죽은 걸 알게 된다.
-        console.warn("📋 [audit] 스킬 키 없음/불일치 — 통과시킴: " + who);
-        return true;
-    }
-    console.warn("⛔ 스킬 키 불일치 — 카카오 밖에서 온 호출로 본다: " + who);
-    return false;
-}
-
-// 카카오가 아닌 곳에서 온 호출이다. 챗봇 말풍선이 아니라 평범한 401 로 끊는다 —
-// "권한이 없습니다" 카드를 돌려줘 엔드포인트가 살아 있음을 알릴 이유가 없다.
-function rejectSkillCall(res) {
-    res.status(401).json({ error: "unauthorized" });
-}
-
-// 챗봇 관리자 인증: /admin_kakao_ids/{kakao_user_id} 문서 존재 여부
-// ══════════════════════════════════════════════════════════
-async function isAllowedKakaoUser(req) {
-    var user = req.body && req.body.userRequest && req.body.userRequest.user;
-    var userId = user && user.id;
-    if (!userId) {
-        console.warn("챗봇 권한 체크 실패: user.id 누락");
-        return { allowed: false, userId: null };
-    }
-    try {
-        var snap = await db.collection("admin_kakao_ids").doc(userId).get();
-        if (!snap.exists) {
-            console.warn("⛔ 비관리자 챗봇 접근 시도 - kakao user.id:", userId);
-            return { allowed: false, userId: userId };
-        }
-        return { allowed: true, userId: userId };
-    } catch (e) {
-        console.error("admin_kakao_ids 조회 오류:", e && e.message);
-        return { allowed: false, userId: userId };
-    }
-}
-
 // 순수 로직(토큰/파싱/템플릿)은 functions/lib/pure.js — 루트 node --test로 검증됨.
-var unauthorizedResponse = pure.unauthorizedResponse;
 var generateToken = pure.generateToken;
 
 // 카카오 refresh token 회전분을 Firestore에 보관한다.
@@ -345,8 +232,8 @@ exports.onVerificationCreated = onDocumentCreated(
                 object_type: "text",
                 text: "[인증 신청] " + data.club_name + "\n\n새 팀 인증 신청이 왔어요.\n\n"
                     + (reviewBtns
-                        ? "아래 버튼으로 사진을 보고 바로 승인하거나 거절할 수 있어요. 챗봇 '인증관리'에서도 돼요."
-                        : "카카오톡 챗봇에서 '인증관리'를 입력해 사진을 보고 승인하거나 거절해 주세요."),
+                        ? "아래 버튼으로 사진을 보고 바로 승인하거나 거절할 수 있어요."
+                        : "처리함에서 사진을 보고 승인하거나 거절해 주세요.\n" + opsInbox.inboxUrl),
                 link: pure.kakaoLink("club", data.club_id)
             };
             if (reviewBtns) templateObject.buttons = reviewBtns;
@@ -443,77 +330,7 @@ exports.verificationAction = onRequest({ invoker: "public", secrets: [APP_SECRET
 // 이스케이프하여 삽입 (기존엔 미이스케이프 → 관리자 브라우저 XSS 가능성).
 var renderResultPage = pure.renderResultPage;
 
-// ══════════════════════════════════════════════════════════
-// 카카오 i 오픈빌더 챗봇 스킬 엔드포인트
-// ══════════════════════════════════════════════════════════
-
-// ── 스킬 1: 대기 중인 인증 요청 목록 ──
-exports.chatbotPending = onRequest(CHATBOT_OPTS, async function (req, res) {
-    try {
-        if (!(await skillCallAllowed(req))) { rejectSkillCall(res); return; }
-        var auth = await isAllowedKakaoUser(req);
-        if (!auth.allowed) { res.json(unauthorizedResponse()); return; }
-
-        var pendingSnap = await db.collection("verification_requests")
-            .where("status", "==", "pending")
-            .orderBy("requested_at", "desc")
-            .limit(10)
-            .get();
-
-        if (pendingSnap.empty) {
-            res.json({
-                version: "2.0",
-                template: {
-                    outputs: [{ simpleText: { text: "기다리는 인증 요청이 없어요 ✅" } }]
-                }
-            });
-            return;
-        }
-
-        var items = [];
-        pendingSnap.forEach(function (doc) {
-            var d = doc.data();
-            var dateStr = d.requested_at ? d.requested_at.toDate().toLocaleDateString("ko-KR") : "알 수 없음";
-            items.push({
-                title: d.club_name,
-                description: "신청일: " + dateStr,
-                // fixedRatio: 카카오 썸네일은 기본이 '잘라서 채우기'다. 단톡방 캡처처럼
-                // 세로로 긴 사진은 위아래가 날아가 정작 봐야 할 부분이 안 보인다.
-                // link: 썸네일을 눌러도 사진으로 가게 한다(전엔 이미지만 박혀 있었다).
-                thumbnail: { imageUrl: d.photo_url, fixedRatio: true, link: { web: d.photo_url } },
-                buttons: [
-                    // 보고 나서 판단하는 순서라 원본 보기를 맨 앞에 둔다.
-                    // basicCard 버튼은 최대 3개 — 여기가 상한이다.
-                    { label: "🔍 사진 크게 보기", action: "webLink", webLinkUrl: d.photo_url },
-                    { label: "✅ 승인", action: "block", blockId: "69dceb1b8b61cd58b1783efd", extra: { request_id: doc.id, club_name: d.club_name } },
-                    { label: "❌ 거절", action: "block", blockId: "69dcebea3ef175f7be5c15e2", extra: { request_id: doc.id, club_name: d.club_name } }
-                ]
-            });
-        });
-
-        res.json({
-            version: "2.0",
-            template: {
-                outputs: [{
-                    carousel: {
-                        type: "basicCard",
-                        items: items
-                    }
-                }]
-            }
-        });
-    } catch (error) {
-        console.error("chatbotPending 오류:", error);
-        res.json({
-            version: "2.0",
-            template: {
-                outputs: [{ simpleText: { text: "잠깐 문제가 생겼어요. 잠시 후 다시 해 주세요." } }]
-            }
-        });
-    }
-});
-
-// 팀 인증 신청 승인 — 챗봇 '인증관리'와 알림 링크(reviewRequest) 공통.
+// 팀 인증 신청 승인 — 처리 화면(reviewRequest)이 부른다.
 // 팀부터 확인한다. 예전에는 요청을 approved 로 바꾼 **뒤에** 팀을 썼다 —
 // 팀이 없으면 요청만 승인된 채 남거나(이메일 경로) 유령 문서가 생겼다.
 // 결과: missing | done | club_missing(팀이 없어 거절로 닫음) | error | approved
@@ -562,437 +379,16 @@ async function rejectVerification(requestId, reason) {
     return { outcome: "rejected", d: d };
 }
 
-// ── 스킬 2: 승인 처리 ──
-exports.chatbotApprove = onRequest(CHATBOT_OPTS, async function (req, res) {
-    try {
-        if (!(await skillCallAllowed(req))) { rejectSkillCall(res); return; }
-        var auth = await isAllowedKakaoUser(req);
-        if (!auth.allowed) { res.json(unauthorizedResponse()); return; }
-
-        // Button action="block"의 extra로 전달된 request_id를 우선 사용, 없으면 utterance 파싱 (폴백)
-        var parsed = pure.extractRequestId(req.body);
-        var requestId = parsed.requestId;
-        console.log("chatbotApprove - requestId:", JSON.stringify(requestId), "source:", parsed.source);
-
-        var r = await approveVerification(requestId);
-        var requestData = r.d || {};
-
-        if (r.outcome === "missing") {
-            res.json({
-                version: "2.0",
-                template: { outputs: [{ simpleText: { text: "이 인증 요청을 찾지 못했어요. (id: " + requestId + ")" } }] }
-            });
-            return;
-        }
-        if (r.outcome === "done") {
-            res.json({
-                version: "2.0",
-                template: { outputs: [{ simpleText: { text: "이미 " + requestData.status + " 처리된 요청이에요." } }] }
-            });
-            return;
-        }
-        if (r.outcome === "club_missing") {
-            res.json({
-                version: "2.0",
-                template: {
-                    outputs: [{ simpleText: { text: "❌ " + (requestData.club_name || "") + " 팀이 이미 없어졌어요.\n요청을 거절했어요." } }],
-                    quickReplies: [{ label: "📋 인증 목록", action: "message", messageText: "인증관리" }]
-                }
-            });
-            return;
-        }
-        if (r.outcome !== "approved") {
-            res.json({
-                version: "2.0",
-                template: { outputs: [{ simpleText: { text: "승인하지 못했어요. 잠시 후 다시 해 주세요." } }] }
-            });
-            return;
-        }
-
-        res.json({
-            version: "2.0",
-            template: {
-                outputs: [{ simpleText: { text: "✅ " + requestData.club_name + " 팀 인증을 승인했어요!" } }],
-                quickReplies: [
-                    { label: "📋 인증 목록", action: "message", messageText: "인증관리" }
-                ]
-            }
-        });
-    } catch (error) {
-        console.error("chatbotApprove 오류:", error);
-        res.json({
-            version: "2.0",
-            template: { outputs: [{ simpleText: { text: "승인하지 못했어요. 잠시 후 다시 해 주세요." } }] }
-        });
-    }
-});
-
-// ── 스킬 3: 거절 - 사유 선택 QuickReply 표시 ──
-exports.chatbotRejectAsk = onRequest(CHATBOT_OPTS, async function (req, res) {
-    try {
-        if (!(await skillCallAllowed(req))) { rejectSkillCall(res); return; }
-        var auth = await isAllowedKakaoUser(req);
-        if (!auth.allowed) { res.json(unauthorizedResponse()); return; }
-
-        // Button action="block"의 extra로 전달된 request_id를 우선 사용, 없으면 utterance 파싱 (폴백)
-        var requestId = pure.extractRequestId(req.body).requestId;
-
-        var requestSnap = await db.collection("verification_requests").doc(requestId).get();
-
-        if (!requestSnap.exists) {
-            res.json({
-                version: "2.0",
-                template: { outputs: [{ simpleText: { text: "이 인증 요청을 찾지 못했어요." } }] }
-            });
-            return;
-        }
-
-        var requestData = requestSnap.data();
-
-        if (requestData.status !== "pending") {
-            res.json({
-                version: "2.0",
-                template: { outputs: [{ simpleText: { text: "이미 " + requestData.status + " 처리된 요청이에요." } }] }
-            });
-            return;
-        }
-
-        // QuickReply로 preset 거절 사유 제공 (action=block으로 거절확정 블록 직접 호출)
-        var REJECT_CONFIRM_BLOCK_ID = "69dcf06a192d2e03bfe549e2"; // 거절확정 블록 ID
-        var reasons = pure.VERIFY_REJECT_REASONS;
-        var quickReplies = reasons.map(function (reason) {
-            return {
-                label: reason,
-                action: "block",
-                blockId: REJECT_CONFIRM_BLOCK_ID,
-                extra: { request_id: requestId, club_name: requestData.club_name, reason: reason }
-            };
-        });
-
-        res.json({
-            version: "2.0",
-            template: {
-                outputs: [{
-                    simpleText: {
-                        text: "'" + requestData.club_name + "' 팀의 거절 사유를 골라 주세요."
-                    }
-                }],
-                quickReplies: quickReplies
-            }
-        });
-    } catch (error) {
-        console.error("chatbotRejectAsk 오류:", error);
-        res.json({
-            version: "2.0",
-            template: { outputs: [{ simpleText: { text: "잠깐 문제가 생겼어요. 잠시 후 다시 해 주세요." } }] }
-        });
-    }
-});
-
-// ── 스킬 4: 거절 확정 + 사유 저장 ──
-exports.chatbotRejectConfirm = onRequest({ cors: true, invoker: "public", secrets: [KAKAO_TOKEN, KAKAO_REFRESH_TOKEN, KAKAO_REST_API_KEY, KAKAO_CLIENT_SECRET] }, async function (req, res) {
-    try {
-        if (!(await skillCallAllowed(req))) { rejectSkillCall(res); return; }
-        var auth = await isAllowedKakaoUser(req);
-        if (!auth.allowed) { res.json(unauthorizedResponse()); return; }
-
-        // QuickReply extra 우선(reason 포함) → action.params → contexts 3중 폴백 (pure.extractRejectInfo)
-        var info = pure.extractRejectInfo(req.body);
-        var requestId = info.requestId;
-        var clubName = info.clubName;
-        var reason = info.reason;
-        console.log("chatbotRejectConfirm - requestId:", requestId, "reason:", reason, "source:", info.source);
-
-        if (!requestId) {
-            res.json({
-                version: "2.0",
-                template: { outputs: [{ simpleText: { text: "거절할 요청을 찾지 못했어요.\n'인증관리'를 입력해 다시 시작해 주세요." } }] }
-            });
-            return;
-        }
-
-        // Firestore에 거절 사유 저장
-        var rejected = await rejectVerification(requestId, reason);
-        if (rejected.outcome !== "rejected") {
-            res.json({
-                version: "2.0",
-                template: { outputs: [{ simpleText: { text: "요청이 없거나 이미 처리됐어요." } }] }
-            });
-            return;
-        }
-
-        // 카카오톡 알림 (나에게 보내기로 거절 사유 기록)
-        var kakaoToken = null;
-        try {
-            kakaoToken = await getKakaoAccessToken();
-        } catch (tokenErr) {
-            console.error("카카오 토큰 획득 실패:", tokenErr);
-        }
-        if (kakaoToken) {
-            try {
-                var templateObject = {
-                    object_type: "text",
-                    text: "[인증 거절 완료]\n\n팀: " + clubName + "\n사유: " + reason,
-                    link: pure.kakaoLink("club", rejected.d.club_id)
-                };
-                await providerHttp.postForm(providerHttp.KAPI_HOST, "/v2/api/talk/memo/default/send",
-                    "template_object=" + encodeURIComponent(JSON.stringify(templateObject)),
-                    kakaoToken);
-            } catch (kakaoErr) {
-                console.error("거절 알림 전송 실패:", kakaoErr);
-            }
-        }
-
-        res.json({
-            version: "2.0",
-            template: {
-                outputs: [{
-                    simpleText: {
-                        text: "❌ " + clubName + " 팀 인증을 거절했어요.\n\n사유: " + reason
-                    }
-                }],
-                quickReplies: [
-                    { label: "📋 인증 목록", action: "message", messageText: "인증관리" }
-                ]
-            }
-        });
-    } catch (error) {
-        console.error("chatbotRejectConfirm 오류:", error);
-        res.json({
-            version: "2.0",
-            template: { outputs: [{ simpleText: { text: "거절하지 못했어요. 잠시 후 다시 해 주세요." } }] }
-        });
-    }
-});
-
-// ══════════════════════════════════════════════════════════
-// 팀 관리 스킬 (Phase B1) - 관리자 전용: 목록 + 삭제
-// ══════════════════════════════════════════════════════════
-
-// 오픈빌더 블록 ID: 배포 후 실제 ID로 교체 필요
-var TEAM_LIST_SIZE = 10;                                   // 카카오 carousel 상한은 10
-var TEAM_LIST_BLOCK_ID = "69e62f64d2b391b64c603714";       // 팀관리 블록 (발화: 팀관리)
-var TEAM_DELETE_ASK_BLOCK_ID = "69e62f884cb5cb85009b4b19";  // 팀삭제확인 블록 (action=block 전용)
-var TEAM_DELETE_BLOCK_ID = "69e62fa62ba171220dde09da";     // 팀삭제완료 블록 (action=block 전용)
-
-
-// ── 스킬 5: 팀 목록 (최신 10개) ──
-exports.chatbotTeamList = onRequest(CHATBOT_OPTS, async function (req, res) {
-    try {
-        if (!(await skillCallAllowed(req))) { rejectSkillCall(res); return; }
-
-        // 권한 확인과 목록 조회를 **같이** 띄운다. 콜드 인스턴스에서 Firestore
-        // 왕복은 한 번에 수백 ms 라, 순서대로 기다리면 그만큼 5초 타임아웃에
-        // 가까워진다. 실제로 이 스킬은 늘 콜드이고(운영자가 며칠에 한 번 쓴다)
-        // 3.0~4.3초를 찍어 왔다.
-        //
-        // 스킬 키를 이미 통과했으니 카카오에서 온 호출이다. 권한이 없으면 아래에서
-        // 목록을 그대로 버린다 — 밖으로 나가지 않는다.
-        //
-        // 정렬은 Firestore 에 맡기고 10개만 받는다. 예전에는 62개를 통째로 받아
-        // 메모리에서 정렬했는데, created_at 이 없는 문서는 0 으로 밀려 어차피
-        // 상위 10개에 못 들었다(현재 그런 문서는 테스트 잔해 2개뿐이다).
-        // 즉 보이는 목록은 그대로다.
-        var authP = isAllowedKakaoUser(req);
-        var snapP = db.collection("clubs")
-            .orderBy("metadata.created_at", "desc")
-            .limit(TEAM_LIST_SIZE)
-            .get();
-
-        var auth = await authP;
-        if (!auth.allowed) {
-            snapP.catch(function () {});   // 버릴 거라도 rejection 은 받아준다
-            res.json(unauthorizedResponse());
-            return;
-        }
-
-        var snap = await snapP;
-        if (snap.empty) {
-            res.json({
-                version: "2.0",
-                template: { outputs: [{ simpleText: { text: "등록된 팀이 없어요." } }] }
-            });
-            return;
-        }
-
-        var top = [];
-        snap.forEach(function (doc) {
-            var d = doc.data();
-            d._id = doc.id;
-            top.push(d);
-        });
-
-        var DEFAULT_THUMB = "https://do.nulloongzi.com/app_ui/nulloongzido%20logo_512px.png";
-        var items = top.map(function (c) {
-            var verifyText = c.is_verified ? "✅ 인증됨" : "⏳ 미인증";
-            var ownerText = c.registered_by ? "" : " · 레거시";
-            var desc = (c.address || "주소 없음") + "\n" + verifyText + ownerText;
-            return {
-                title: c.name || "이름 없음",
-                description: desc,
-                thumbnail: { imageUrl: DEFAULT_THUMB },
-                buttons: [
-                    {
-                        label: "🗑 삭제",
-                        action: "block",
-                        blockId: TEAM_DELETE_ASK_BLOCK_ID,
-                        extra: { club_id: c._id, club_name: c.name || "" }
-                    }
-                ]
-            };
-        });
-
-        res.json({
-            version: "2.0",
-            template: {
-                outputs: [{ carousel: { type: "basicCard", items: items } }]
-            }
-        });
-    } catch (error) {
-        console.error("chatbotTeamList 오류:", error);
-        res.json({
-            version: "2.0",
-            template: { outputs: [{ simpleText: { text: "팀 목록을 불러오지 못했어요. 잠시 후 다시 해 주세요." } }] }
-        });
-    }
-});
-
-// ── 스킬 6: 팀 삭제 확인 ──
-exports.chatbotTeamDeleteAsk = onRequest(CHATBOT_OPTS, async function (req, res) {
-    try {
-        if (!(await skillCallAllowed(req))) { rejectSkillCall(res); return; }
-        var auth = await isAllowedKakaoUser(req);
-        if (!auth.allowed) { res.json(unauthorizedResponse()); return; }
-
-        var clientExtra = (req.body.action && req.body.action.clientExtra) || {};
-        var clubId = clientExtra.club_id;
-        var clubName = clientExtra.club_name || "이 팀";
-
-        if (!clubId) {
-            res.json({
-                version: "2.0",
-                template: { outputs: [{ simpleText: { text: "지울 팀 정보가 없어요. '팀관리'로 다시 해 주세요." } }] }
-            });
-            return;
-        }
-
-        // 존재 재확인 (이미 삭제되었을 수 있음)
-        var doc = await db.collection("clubs").doc(clubId).get();
-        if (!doc.exists) {
-            res.json({
-                version: "2.0",
-                template: {
-                    outputs: [{ simpleText: { text: "이미 지워졌거나 없는 팀이에요." } }],
-                    quickReplies: [{ label: "📋 팀관리", action: "block", blockId: TEAM_LIST_BLOCK_ID }]
-                }
-            });
-            return;
-        }
-
-        res.json({
-            version: "2.0",
-            template: {
-                outputs: [{
-                    simpleText: {
-                        text: "'" + clubName + "' 팀을 지울까요?\n\n⚠️ 관련 인증 요청도 함께 지워져요.\n지우면 되돌릴 수 없어요."
-                    }
-                }],
-                quickReplies: [
-                    { label: "🗑 팀 지우기", action: "block", blockId: TEAM_DELETE_BLOCK_ID, extra: { club_id: clubId, club_name: clubName } },
-                    { label: "❌ 취소", action: "block", blockId: TEAM_LIST_BLOCK_ID }
-                ]
-            }
-        });
-    } catch (error) {
-        console.error("chatbotTeamDeleteAsk 오류:", error);
-        res.json({
-            version: "2.0",
-            template: { outputs: [{ simpleText: { text: "삭제를 확인하지 못했어요. 잠시 후 다시 해 주세요." } }] }
-        });
-    }
-});
-
-// ── 스킬 7: 팀 삭제 + verification_requests cleanup ──
-exports.chatbotTeamDelete = onRequest(CHATBOT_OPTS, async function (req, res) {
-    try {
-        if (!(await skillCallAllowed(req))) { rejectSkillCall(res); return; }
-        var auth = await isAllowedKakaoUser(req);
-        if (!auth.allowed) { res.json(unauthorizedResponse()); return; }
-
-        var clientExtra = (req.body.action && req.body.action.clientExtra) || {};
-        var clubId = clientExtra.club_id;
-        var clubName = clientExtra.club_name || "해당 팀";
-
-        if (!clubId) {
-            res.json({
-                version: "2.0",
-                template: { outputs: [{ simpleText: { text: "지울 팀 정보가 없어요." } }] }
-            });
-            return;
-        }
-
-        // 관련 verification_requests 조회
-        var verifySnap = await db.collection("verification_requests")
-            .where("club_id", "==", clubId)
-            .get();
-
-        // Batch: club 삭제 + 관련 인증 요청 일괄 삭제
-        var batch = db.batch();
-        batch.delete(db.collection("clubs").doc(clubId));
-        verifySnap.forEach(function (d) { batch.delete(d.ref); });
-        await batch.commit();
-
-        console.log("팀 삭제 완료 - club_id:", clubId, "verification_requests cleaned:", verifySnap.size);
-
-        res.json({
-            version: "2.0",
-            template: {
-                outputs: [{
-                    simpleText: {
-                        text: "✅ " + clubName + " 팀을 지웠어요.\n관련 인증 요청 " + verifySnap.size + "건도 함께 정리했어요."
-                    }
-                }],
-                quickReplies: [{ label: "📋 팀관리", action: "block", blockId: TEAM_LIST_BLOCK_ID }]
-            }
-        });
-    } catch (error) {
-        console.error("chatbotTeamDelete 오류:", error);
-        res.json({
-            version: "2.0",
-            template: { outputs: [{ simpleText: { text: "지우지 못했어요. 잠시 후 다시 해 주세요." } }] }
-        });
-    }
-});
-
 // ══════════════════════════════════════════════════════════
 // 잘못된 정보 신고 (guidelines.html 3-1)
 //
 // 인증 배지 심사와 같은 파이프를 그대로 탄다: Firestore 문서 생성 → 운영자 카톡
-// 알림 → 챗봇에서 확인·처리. mailto와 달리 신고 이력이 데이터로 남아서 "정정 요청이
+// 알림 → 처리 화면에서 확인·처리. mailto와 달리 신고 이력이 데이터로 남아서 "정정 요청이
 // 몇 건 들어왔고 며칠 만에 처리됐나"를 나중에 셀 수 있다.
 //
 // 신고자는 익명 인증(무로그인)일 수 있다 — 제3자는 신고하려고 로그인하지 않는다.
 // 스팸 방어는 firestore.rules 의 reportFieldsValid()가 맡는다.
 // ══════════════════════════════════════════════════════════
-
-// 챗봇 블록 ID는 카카오 챗봇 콘솔에서 스킬을 만들 때 정해진다. 아직 안 만들었으면
-// 빈 값 → 버튼 없이 텍스트 목록만 내려서 배포 즉시 동작한다(설정은 나중에 추가).
-//
-// defineString 이 아니라 process.env 로 읽는다. 선언된 파라미터는 값이 없으면
-// 비대화형 배포(CI)에서 "have no value for ... REPORT_DONE_BLOCK_ID" 로 멈춘다 —
-// 빈 기본값도 미설정으로 취급된다(KAKAO_APP_ID 는 .env 에 실제 값이 있어 통과했던 것).
-// 이 값은 없어도 되는 선택 설정이라 배포를 막으면 안 된다.
-// 나중에 functions/.env.nulloongzi-do 에 REPORT_DONE_BLOCK_ID=<블록ID> 를 넣으면
-// 코드 변경 없이 버튼 모드로 바뀐다.
-function reportDoneBlockId() {
-    return (process.env.REPORT_DONE_BLOCK_ID || "").trim();
-}
-
-// '릴스 숨김' 버튼 블록 (스킬: chatbotReportHideReels). 같은 방식의 선택 설정 —
-// 비어 있으면 카드에 버튼이 안 붙을 뿐 나머지는 그대로 동작한다.
-function reportHideReelsBlockId() {
-    return (process.env.REPORT_HIDE_REELS_BLOCK_ID || "").trim();
-}
 
 var reportReasonLabel = opsPure.reportReasonLabel;
 
@@ -1032,8 +428,8 @@ exports.onReportCreated = onDocumentCreated(
         try {
             kakaoToken = await getKakaoAccessToken();
         } catch (tokenErr) {
-            // 알림이 실패해도 신고 문서는 남는다 — 챗봇 '신고관리'로 따라잡을 수 있다.
-            // 다만 실패했다는 사실을 문서에 남겨야 '신고관리'에서 눈에 띈다.
+            // 알림이 실패해도 신고 문서는 남는다 — 처리함(inbox.html)에서 따라잡을 수 있다.
+            // 다만 실패했다는 사실을 문서에 남겨야 처리함에서 눈에 띈다.
             console.error("카카오 토큰 획득 실패(신고 알림):", tokenErr);
             await markNotifyResult(snap.ref, false, "토큰 획득 실패: " + (tokenErr && tokenErr.message));
             return;
@@ -1044,7 +440,7 @@ exports.onReportCreated = onDocumentCreated(
             return;
         }
 
-        lines.push("", "카카오톡 챗봇에서 '신고관리'를 입력해 확인·처리해 주세요.");
+        lines.push("", "처리함에서 확인하고 처리해 주세요.", opsInbox.inboxUrl);
 
         try {
             var templateObject = {
@@ -1065,168 +461,7 @@ exports.onReportCreated = onDocumentCreated(
     }
 );
 
-// ── 스킬 8: 미처리 신고 목록 (발화: 신고관리) ──
-exports.chatbotReports = onRequest(CHATBOT_OPTS, async function (req, res) {
-    try {
-        if (!(await skillCallAllowed(req))) { rejectSkillCall(res); return; }
-        var auth = await isAllowedKakaoUser(req);
-        if (!auth.allowed) { res.json(unauthorizedResponse()); return; }
-
-        // orderBy + where 조합은 복합 인덱스를 요구하므로 status만 걸고 메모리에서 정렬한다.
-        // (신고는 미처리분만 보므로 건수가 작다)
-        var snap = await db.collection("reports").where("status", "==", "open").limit(30).get();
-
-        if (snap.empty) {
-            res.json({
-                version: "2.0",
-                template: { outputs: [{ simpleText: { text: "처리할 신고가 없어요 ✅" } }] }
-            });
-            return;
-        }
-
-        var items = [];
-        snap.forEach(function (doc) {
-            var d = doc.data();
-            d._id = doc.id;
-            d._ms = d.created_at && d.created_at.toMillis ? d.created_at.toMillis() : 0;
-            items.push(d);
-        });
-        items.sort(function (a, b) { return b._ms - a._ms; });
-        var top = items.slice(0, 10);
-
-        // 알림이 안 나간 신고는 "운영자가 카톡을 못 받았다"는 뜻이다.
-        // 목록에서 먼저 눈에 띄지 않으면 조용한 실패가 그대로 방치된다.
-        var failedCount = items.filter(function (d) { return d.notify_failed === true; }).length;
-        var failedNotice = failedCount
-            ? "\n⚠️ 알림 미발송 " + failedCount + "건 — 카카오 토큰 상태를 확인해 주세요.\n"
-            : "";
-
-        var doneBlockId = reportDoneBlockId();
-        var hideReelsBlockId = reportHideReelsBlockId();
-
-        // 블록 ID가 아직 없으면 버튼 대신 텍스트로 — 콘솔 설정 전에도 목록은 보여야 한다.
-        if (!doneBlockId) {
-            var text = top.map(function (d, i) {
-                var kindLabel = pure.reportKindLabel(d.kind);
-                var dateStr = d._ms ? new Date(d._ms).toLocaleDateString("ko-KR") : "날짜 없음";
-                return (i + 1) + ". " + (d.notify_failed ? "⚠️ " : "") + "[" + kindLabel + "] " + (d.target_name || d.target_id)
-                    + "\n   " + reportReasonLabel(d.reason) + " · " + dateStr
-                    + (d.detail ? "\n   \"" + String(d.detail).slice(0, 60) + "\"" : "")
-                    + "\n   id: " + d._id;
-            }).join("\n\n");
-            res.json({
-                version: "2.0",
-                template: {
-                    outputs: [{
-                        simpleText: {
-                            text: "미처리 신고 " + snap.size + "건\n" + failedNotice + "\n" + text
-                                + "\n\n※ '처리완료' 버튼을 쓰려면 챗봇 콘솔에서 신고처리 블록을 만들고"
-                                + " REPORT_DONE_BLOCK_ID 파라미터에 넣어 주세요."
-                        }
-                    }]
-                }
-            });
-            return;
-        }
-
-        var DEFAULT_THUMB = "https://do.nulloongzi.com/app_ui/nulloongzido%20logo_512px.png";
-        var cards = top.map(function (d) {
-            var kindLabel = pure.reportKindLabel(d.kind);
-            var dateStr = d._ms ? new Date(d._ms).toLocaleDateString("ko-KR") : "날짜 없음";
-            var desc = kindLabel + " · " + reportReasonLabel(d.reason) + "\n" + dateStr;
-            if (d.detail) desc += "\n" + String(d.detail).slice(0, 60);
-            if (d.notify_failed) desc += "\n⚠️ 알림 미발송";
-            var buttons = [{
-                label: "✅ 처리완료",
-                action: "block",
-                blockId: doneBlockId,
-                extra: { report_id: d._id, target_name: d.target_name || "" }
-            }];
-            // 엉뚱한·부적절한 릴스를 건 팀/스팟: 콘솔을 열지 않고 카톡에서 바로 내린다.
-            if (hideReelsBlockId && pure.reportTargetCollection(d.kind)) {
-                buttons.push({
-                    label: "🙈 릴스 숨김",
-                    action: "block",
-                    blockId: hideReelsBlockId,
-                    extra: { report_id: d._id, target_name: d.target_name || "" }
-                });
-            }
-            return {
-                title: (d.notify_failed ? "⚠️ " : "") + (d.target_name || d.target_id || "대상 없음"),
-                description: desc,
-                thumbnail: { imageUrl: DEFAULT_THUMB },
-                buttons: buttons
-            };
-        });
-
-        var outputs = [];
-        if (failedCount) {
-            outputs.push({ simpleText: { text: "⚠️ 알림 미발송 " + failedCount + "건 — 카카오 토큰 상태를 확인해 주세요." } });
-        }
-        outputs.push({ carousel: { type: "basicCard", items: cards } });
-
-        res.json({ version: "2.0", template: { outputs: outputs } });
-    } catch (error) {
-        console.error("chatbotReports 오류:", error);
-        res.json({
-            version: "2.0",
-            template: { outputs: [{ simpleText: { text: "신고 목록을 불러오지 못했어요. 잠시 후 다시 해 주세요." } }] }
-        });
-    }
-});
-
-// ── 스킬 9: 신고 처리 완료 ──
-// 신고 문서는 지우지 않고 status만 바꾼다 — 처리 이력이 남아야 "며칠 만에 확인했나"를
-// 나중에 셀 수 있다(guidelines.html 3-2 의 7일 약속을 검증하는 유일한 근거).
-exports.chatbotReportDone = onRequest(CHATBOT_OPTS, async function (req, res) {
-    try {
-        if (!(await skillCallAllowed(req))) { rejectSkillCall(res); return; }
-        var auth = await isAllowedKakaoUser(req);
-        if (!auth.allowed) { res.json(unauthorizedResponse()); return; }
-
-        var clientExtra = (req.body.action && req.body.action.clientExtra) || {};
-        var params = (req.body.action && req.body.action.params) || {};
-        // 버튼(clientExtra)이 없으면 발화 파라미터로도 받는다 — 블록 미설정 상태의 폴백.
-        var reportId = clientExtra.report_id || params.report_id;
-
-        if (!reportId) {
-            res.json({
-                version: "2.0",
-                template: { outputs: [{ simpleText: { text: "처리할 신고 id가 없어요. '신고관리'로 다시 해 주세요." } }] }
-            });
-            return;
-        }
-
-        var r = await closeReport(reportId, null, auth.userId || "unknown");
-        if (r.outcome !== "resolved") {
-            res.json({
-                version: "2.0",
-                template: { outputs: [{ simpleText: { text: r.outcome === "missing" ? "이 신고를 찾지 못했어요." : "이미 처리된 신고예요." } }] }
-            });
-            return;
-        }
-        var d = r.d;
-
-        res.json({
-            version: "2.0",
-            template: {
-                outputs: [{
-                    simpleText: {
-                        text: "✅ 처리 완료로 표시했어요.\n대상: " + (d.target_name || d.target_id || "")
-                    }
-                }]
-            }
-        });
-    } catch (error) {
-        console.error("chatbotReportDone 오류:", error);
-        res.json({
-            version: "2.0",
-            template: { outputs: [{ simpleText: { text: "신고를 처리하지 못했어요. 잠시 후 다시 해 주세요." } }] }
-        });
-    }
-});
-
-// 신고·문의 닫기 — 챗봇 '신고관리'와 처리 화면(reviewRequest) 공통.
+// 신고·문의 닫기 — 처리 화면(reviewRequest)이 부른다.
 // 답장용 메일이 있으면 90일 뒤 지울 날짜를 적어 둔다(ops-inbox.js purgeContacts).
 // 답글(reply)은 보낸 사람이 고객센터(support.html)에서 본다.
 function reportClosePatch(d, resolution, by, reply) {
@@ -1288,32 +523,6 @@ function hideReelsText(r) {
         + "\n되돌리려면 콘솔에서 " + r.path + " 의 reels_hidden 을 false 로 바꿔 주세요.";
 }
 
-// ── 스킬 9-1: 신고 대상의 릴스 숨김 ──
-// 팀 관리자·픽업 소유자가 팀과 상관없는 릴스를 걸었을 때, 팀 자체는 두고 릴스만 내린다.
-// reels_hidden 은 firestore.rules 가 관리자·소유자의 변경을 막으므로 본인이 다시 켤 수 없다.
-// 릴스 URL 은 지우지 않는다 — 오판이면 콘솔에서 reels_hidden 만 false 로 되돌리면 된다.
-// 신고는 처리 완료로 닫는다(무엇으로 처리했는지 resolution 에 남긴다).
-exports.chatbotReportHideReels = onRequest(CHATBOT_OPTS, async function (req, res) {
-    function reply(text) {
-        res.json({ version: "2.0", template: { outputs: [{ simpleText: { text: text } }] } });
-    }
-    try {
-        if (!(await skillCallAllowed(req))) { rejectSkillCall(res); return; }
-        var auth = await isAllowedKakaoUser(req);
-        if (!auth.allowed) { res.json(unauthorizedResponse()); return; }
-
-        var clientExtra = (req.body.action && req.body.action.clientExtra) || {};
-        var params = (req.body.action && req.body.action.params) || {};
-        var reportId = clientExtra.report_id || params.report_id;
-        if (!reportId) { reply("처리할 신고 id가 없어요. '신고관리'로 다시 해 주세요."); return; }
-
-        reply(hideReelsText(await hideReportReels(reportId, auth.userId || "unknown")));
-    } catch (error) {
-        console.error("chatbotReportHideReels 오류:", error);
-        reply("릴스를 숨기지 못했어요. 잠시 후 다시 해 주세요.");
-    }
-});
-
 // ══════════════════════════════════════════════════════════
 // 관리자 전용: 팀 소유자 재할당 (이메일 → uid)
 // users.email이 비공개 서브컬렉션으로 옮겨져 클라이언트에서 직접
@@ -1329,13 +538,11 @@ exports.chatbotReportHideReels = onRequest(CHATBOT_OPTS, async function (req, re
 //   1) 메일이 **검증된** 사람만 (Firebase 의 emailVerified). 이메일/비번 가입은
 //      기본이 미검증이라, 이게 없으면 남의 팀 담당자 메일을 아는 사람이 그
 //      주소로 가입해 팀을 가져갈 수 있다.
-//   2) 그래도 자동 부여는 안 한다 — 운영자가 챗봇 '클레임관리'에서 승인한다.
+//   2) 그래도 자동 부여는 안 한다 — 운영자가 처리 화면에서 승인한다.
 //      시트의 메일이 낡았거나 담당자가 바뀌었을 수 있고, 한 번 넘어간 소유권은
 //      되돌리기가 번거롭다.
 // ══════════════════════════════════════════════════════════
 
-var CLAIM_APPROVE_BLOCK_ID = (process.env.CLAIM_APPROVE_BLOCK_ID || "").trim();
-var CLAIM_REJECT_BLOCK_ID = (process.env.CLAIM_REJECT_BLOCK_ID || "").trim();
 
 // 운영자 전용: 시트의 (팀, 메일) 목록을 club_claims 에 넣는다.
 // clubId 를 모르면 clubName 으로도 지정할 수 있다 — 시트엔 보통 팀 이름만 있다.
@@ -1459,14 +666,12 @@ exports.claimMyClubs = onCall(
 // 배울 게 없다. 다만 **증명하려는 것이 다르다**: 인증 사진은 "이 팀이 실제로
 // 활동한다"를, 관리자 신청 사진은 "내가 이 팀 사람이다"를 보여야 한다.
 // 공개된 인스타 사진은 앞의 것만 증명하므로 뒤의 용도로는 못 쓴다.
-var ADMIN_APPROVE_BLOCK_ID = (process.env.ADMIN_APPROVE_BLOCK_ID || "").trim();
-var ADMIN_REJECT_BLOCK_ID = (process.env.ADMIN_REJECT_BLOCK_ID || "").trim();
 
 // 팀 문서를 다시 읽어 정원을 확인하고 명단에 넣는다.
 // 읽고-쓰는 사이에 다른 승인이 끼어들면 정원이 넘을 수 있어 트랜잭션으로 묶는다.
 // 인증 승인은 팀 문서가 **있을 때만** 배지를 단다.
 //
-// 예전 챗봇 경로는 set({ is_verified: true }, { merge: true }) 를 썼다. merge 는
+// 예전 승인 경로는 set({ is_verified: true }, { merge: true }) 를 썼다. merge 는
 // 문서가 없으면 만든다 — 그래서 삭제된 팀의 인증 요청을 승인하면 is_verified
 // 하나만 든 유령 문서가 생겼다. 이름도 좌표도 없으니 지도에 안 뜨고, 목록에만
 // 남아 운영자가 "이게 뭐지"를 반복하게 된다. 실제로 clubs 62건 중 2건이
@@ -1618,8 +823,8 @@ exports.onClubAdminRequestCreated = onDocumentCreated(
             "[관리자 권한 신청] " + (d.club_name || d.club_id || ""),
             "",
             reviewBtns
-                ? "아래 버튼으로 사진을 보고 바로 승인하거나 거절할 수 있어요. 챗봇 '관리자관리'에서도 돼요."
-                : "카카오톡 챗봇에서 '관리자관리'를 입력해 사진을 확인하고 승인하거나 거절해 주세요."
+                ? "아래 버튼으로 사진을 보고 바로 승인하거나 거절할 수 있어요."
+                : "처리함에서 사진을 확인하고 승인하거나 거절해 주세요.\n" + opsInbox.inboxUrl
         ];
         try {
             var templateObject = {
@@ -1639,101 +844,6 @@ exports.onClubAdminRequestCreated = onDocumentCreated(
         }
     }
 );
-
-// ── 스킬: 관리자 권한 신청 목록 (발화: 관리자관리) ──
-exports.chatbotAdminRequests = onRequest(CHATBOT_OPTS, async function (req, res) {
-    try {
-        if (!(await skillCallAllowed(req))) { rejectSkillCall(res); return; }
-        var auth = await isAllowedKakaoUser(req);
-        if (!auth.allowed) { res.json(unauthorizedResponse()); return; }
-
-        var snap = await db.collection("club_admin_requests")
-            .where("status", "==", "pending").limit(30).get();
-
-        if (snap.empty) {
-            res.json({
-                version: "2.0",
-                template: { outputs: [{ simpleText: { text: "기다리는 관리자 신청이 없어요 ✅" } }] }
-            });
-            return;
-        }
-
-        var items = [];
-        snap.forEach(function (doc) {
-            var d = doc.data();
-            d._id = doc.id;
-            d._ms = d.requested_at && d.requested_at.toMillis ? d.requested_at.toMillis() : 0;
-            items.push(d);
-        });
-        items.sort(function (a, b) { return b._ms - a._ms; });
-        var top = items.slice(0, 10);
-
-        // 블록 ID 가 아직 없으면 텍스트로 — 콘솔 설정 전에도 목록은 보여야 한다.
-        // (신고·클레임과 같은 규칙. docs/chatbot-blocks.md 참고)
-        if (!ADMIN_APPROVE_BLOCK_ID) {
-            var text = top.map(function (d, i) {
-                var dateStr = d._ms ? new Date(d._ms).toLocaleDateString("ko-KR") : "날짜 없음";
-                return (i + 1) + ". " + (d.club_name || d.club_id) + " · " + dateStr
-                    + "\n   사진: " + ((d.photo_url && !d.photo_deleted_at) ? d.photo_url : "없음")
-                    + "\n   id: " + d._id;
-            }).join("\n\n");
-            res.json({
-                version: "2.0",
-                template: {
-                    outputs: [{
-                        simpleText: {
-                            text: "관리자 권한 신청 " + snap.size + "건\n\n" + text
-                                + "\n\n※ 승인 버튼을 쓰려면 챗봇 콘솔에서 관리자승인/관리자거절 블록을 만들고"
-                                + " ADMIN_APPROVE_BLOCK_ID · ADMIN_REJECT_BLOCK_ID 에 넣어 주세요."
-                        }
-                    }]
-                }
-            });
-            return;
-        }
-
-        var NO_PHOTO_THUMB = "https://do.nulloongzi.com/app_ui/nulloongzido%20logo_512px.png";
-        var cards = top.map(function (d) {
-            var dateStr = d._ms ? new Date(d._ms).toLocaleDateString("ko-KR") : "날짜 없음";
-            // 사진은 심사가 끝나면 지운다(deleteAdminRequestPhoto). 대기 중인데 사진이
-            // 없거나 이미 지워진 건이 섞여도 카드가 깨진 이미지·죽은 링크를 띄우지 않게.
-            var photo = (d.photo_url && !d.photo_deleted_at) ? d.photo_url : "";
-            var buttons = [];
-            // 증빙을 보고 판단하는 순서라 원본 보기가 먼저다. basicCard 상한 3개.
-            if (photo) buttons.push({ label: "🔍 사진 크게 보기", action: "webLink", webLinkUrl: photo });
-            buttons.push({
-                label: "✅ 승인", action: "block", blockId: ADMIN_APPROVE_BLOCK_ID,
-                extra: { request_id: d._id, club_name: d.club_name || "" }
-            });
-            if (ADMIN_REJECT_BLOCK_ID) {
-                buttons.push({
-                    label: "❌ 거절", action: "block", blockId: ADMIN_REJECT_BLOCK_ID,
-                    extra: { request_id: d._id, club_name: d.club_name || "" }
-                });
-            }
-            return {
-                title: d.club_name || d.club_id || "대상 없음",
-                description: "신청일: " + dateStr + (photo ? "" : "\n(증빙 사진 없음)"),
-                // 단톡방 캡처처럼 세로로 긴 사진이 잘리면 정작 볼 부분이 사라진다.
-                thumbnail: photo
-                    ? { imageUrl: photo, fixedRatio: true, link: { web: photo } }
-                    : { imageUrl: NO_PHOTO_THUMB },
-                buttons: buttons
-            };
-        });
-
-        res.json({
-            version: "2.0",
-            template: { outputs: [{ carousel: { type: "basicCard", items: cards } }] }
-        });
-    } catch (error) {
-        console.error("chatbotAdminRequests 오류:", error);
-        res.json({
-            version: "2.0",
-            template: { outputs: [{ simpleText: { text: "관리자 신청 목록을 불러오지 못했어요. 잠시 후 다시 해 주세요." } }] }
-        });
-    }
-});
 
 // 신청 하나를 승인/거절한다. 신청 읽기·상태 확인, 팀 명단 수정, 신청 상태
 // 기록을 **한 트랜잭션**에 묶는다. 따로 하면 승인 버튼 두 번 누르기나 승인·거절이
@@ -1780,7 +890,7 @@ async function settleAdminRequest(requestId, approve, rejectReason) {
     });
 }
 
-// 결정 + 증빙 사진 정리. 챗봇과 알림 링크(reviewRequest) 공통.
+// 결정 + 증빙 사진 정리.
 async function decideAdminRequest(requestId, approve, reason) {
     var r = await settleAdminRequest(requestId, approve, reason);
     // 결정이 났으니 증빙 사진을 지운다. 실패해도 결정은 그대로다.
@@ -1790,7 +900,7 @@ async function decideAdminRequest(requestId, approve, reason) {
     return r;
 }
 
-// 결과를 운영자에게 보일 한 줄로. 챗봇과 알림 링크가 같은 말을 쓴다.
+// 결과를 운영자에게 보일 한 줄로.
 function adminDecisionText(r) {
     var d = r.d || {};
     var target = d.club_name || d.club_id || "";
@@ -1815,86 +925,13 @@ function adminDecisionText(r) {
         + "\n관리자 " + r.admins.length + "/" + pure.MAX_CLUB_ADMINS + "명";
 }
 
-// 승인/거절 공통. 거절은 사유를 먼저 고르게 한다 — 사유 없이 눌리면 사유 버튼을
-// 보여 주고, 사유를 실은 버튼이 같은 '관리자거절' 블록으로 다시 들어온다
-// (인증관리의 거절사유요청 → 거절확정과 같은 흐름이지만 블록을 새로 만들 필요가 없다).
-async function resolveAdminRequest(req, res, approve) {
-    if (!(await skillCallAllowed(req))) { rejectSkillCall(res); return; }
-    var auth = await isAllowedKakaoUser(req);
-    if (!auth.allowed) { res.json(unauthorizedResponse()); return; }
-
-    var parsed = pure.extractRequestId(req.body);
-    var requestId = parsed.requestId;
-    function say(text) {
-        res.json({
-            version: "2.0",
-            template: {
-                outputs: [{ simpleText: { text: text } }],
-                quickReplies: [{ label: "📋 관리자관리", action: "message", messageText: "관리자관리" }]
-            }
-        });
-    }
-    if (!requestId) { say("처리할 신청 id가 없어요. '관리자관리'로 다시 해 주세요."); return; }
-
-    var extra = (req.body && req.body.action && req.body.action.clientExtra) || {};
-    var reason = null;
-    if (!approve) {
-        reason = pure.adminManualRejectReason(extra.reason);
-        if (!reason) {
-            var snap = await db.collection("club_admin_requests").doc(String(requestId)).get();
-            if (!snap.exists) { say("이 신청을 찾지 못했어요."); return; }
-            var cur = snap.data() || {};
-            if (cur.status !== "pending") { say("이미 처리된 신청이에요."); return; }
-            res.json({
-                version: "2.0",
-                template: {
-                    outputs: [{ simpleText: { text: "'" + (cur.club_name || cur.club_id || "") + "' 관리자 신청의 거절 사유를 골라 주세요.\n신청한 사람에게 이 사유가 보여요." } }],
-                    quickReplies: pure.ADMIN_MANUAL_REJECT_REASONS.map(function (x) {
-                        return {
-                            label: x.label, action: "block", blockId: ADMIN_REJECT_BLOCK_ID,
-                            extra: { request_id: requestId, club_name: cur.club_name || "", reason: x.code }
-                        };
-                    })
-                }
-            });
-            return;
-        }
-    }
-
-    var r;
-    try {
-        r = await decideAdminRequest(requestId, approve, reason);
-    } catch (e) {
-        // 트랜잭션이 실패하면 아무것도 쓰이지 않았다 — 신청은 pending 그대로다.
-        console.error("관리자 신청 처리 실패 - id:", requestId, e && e.message);
-        say("처리하지 못했어요. 신청은 대기 중 그대로예요 — 잠시 후 다시 눌러 주세요.");
-        return;
-    }
-    say(adminDecisionText(r));
-}
-
-exports.chatbotAdminApprove = onRequest(CHATBOT_OPTS, async function (req, res) {
-    try { await resolveAdminRequest(req, res, true); } catch (error) {
-        console.error("chatbotAdminApprove 오류:", error);
-        res.json({ version: "2.0", template: { outputs: [{ simpleText: { text: "승인하지 못했어요. 잠시 후 다시 해 주세요." } }] } });
-    }
-});
-
-exports.chatbotAdminReject = onRequest(CHATBOT_OPTS, async function (req, res) {
-    try { await resolveAdminRequest(req, res, false); } catch (error) {
-        console.error("chatbotAdminReject 오류:", error);
-        res.json({ version: "2.0", template: { outputs: [{ simpleText: { text: "거절하지 못했어요. 잠시 후 다시 해 주세요." } }] } });
-    }
-});
-
 // 스스로 관리자에서 빠진다. 팀을 그만둔 사람이 수정 권한을 쥔 채 남지 않도록.
 // 남을 빼는 건 못 한다 — 그건 운영자가 한다.
 // ══════════════════════════════════════════════════════════
 // 알림에서 바로 심사 — do.nulloongzi.com/review.html 이 부른다
 // ══════════════════════════════════════════════════════════
 // 인증 신청 · 관리자 신청 알림(카카오 나에게 보내기)의 ✅승인 / ❌거절 버튼이 확인
-// 페이지를 열고, 페이지가 여기를 부른다. 챗봇 '인증관리' · '관리자관리'와 같은 함수로
-// 처리한다(approveVerification · rejectVerification · decideAdminRequest).
+// 페이지를 열고, 페이지가 여기를 부른다.
 // 권한은 링크에 실린 서명(pure.reviewToken — WEBHOOK_SECRET 로 (종류, id) 를 서명)
 // 하나다. 그 링크는 운영자 본인에게 보낸 메시지에만 있다.
 function reviewSecret() {
@@ -2364,7 +1401,7 @@ exports.sweepClubFlags = onSchedule({ schedule: "every 60 minutes", timeZone: "A
     console.log("sweepClubFlags:", JSON.stringify(counts), "적용", done + "/" + groups.length);
 });
 
-// 운영자에게 알린다. 실패해도 요청 문서는 남고 '클레임관리'로 따라잡을 수 있다.
+// 운영자에게 알린다. 실패해도 요청 문서는 남고 처리함에서 따라잡을 수 있다.
 // 팀마다 처리 화면이 달라 텔레그램은 한 건씩, 카카오는 예전처럼 한 번에 묶어 보낸다.
 // 결과는 요청 문서마다 남긴다 — 안 남기면 못 보낸 클레임을 아무도 모른다.
 async function notifyClaimRequests(created, emailMasked) {
@@ -2388,92 +1425,11 @@ async function notifyClaimRequests(created, emailMasked) {
         "대상: " + names,
         "신청자 메일: " + emailMasked,
         "",
-        "카카오톡 챗봇에서 '클레임관리'를 입력해 확인·승인해 주세요."
+        "처리함에서 확인하고 처리해 주세요.",
+        opsInbox.inboxUrl
     ].join("\n"), pure.deepLinkUrl("club", rest.length === 1 ? rest[0].clubId : null));
     for (var j = 0; j < rest.length; j++) await markNotifyResult(refOf(rest[j]), sent.ok, sent.message);
 }
-
-// ── 스킬 10: 대기 중인 소유권 클레임 (발화: 클레임관리) ──
-exports.chatbotClaims = onRequest(CHATBOT_OPTS, async function (req, res) {
-    try {
-        if (!(await skillCallAllowed(req))) { rejectSkillCall(res); return; }
-        var auth = await isAllowedKakaoUser(req);
-        if (!auth.allowed) { res.json(unauthorizedResponse()); return; }
-
-        var snap = await db.collection("club_claim_requests")
-            .where("status", "==", "pending").limit(30).get();
-        if (snap.empty) {
-            res.json({
-                version: "2.0",
-                template: { outputs: [{ simpleText: { text: "기다리는 소유권 클레임이 없어요 ✅" } }] }
-            });
-            return;
-        }
-
-        var items = [];
-        snap.forEach(function (doc) {
-            var d = doc.data(); d._id = doc.id;
-            d._ms = d.created_at && d.created_at.toMillis ? d.created_at.toMillis() : 0;
-            items.push(d);
-        });
-        items.sort(function (a, b) { return b._ms - a._ms; });
-        var top = items.slice(0, 10);
-
-        // 승인/거절 블록이 아직 없으면 목록만 — 콘솔 설정 전에도 확인은 돼야 한다.
-        if (!CLAIM_APPROVE_BLOCK_ID) {
-            var text = top.map(function (d, i) {
-                var dateStr = d._ms ? new Date(d._ms).toLocaleDateString("ko-KR") : "날짜 없음";
-                return (i + 1) + ". " + (d.club_name || d.club_id)
-                    + "\n   신청자: " + (d.email_masked || "") + " · " + dateStr
-                    + "\n   id: " + d._id;
-            }).join("\n\n");
-            res.json({
-                version: "2.0",
-                template: {
-                    outputs: [{
-                        simpleText: {
-                            text: "대기 중인 클레임 " + snap.size + "건\n\n" + text
-                                + "\n\n※ 승인 버튼을 쓰려면 챗봇 콘솔에 클레임승인/클레임거절 블록을 만들고"
-                                + " CLAIM_APPROVE_BLOCK_ID · CLAIM_REJECT_BLOCK_ID 에 넣어 주세요."
-                        }
-                    }]
-                }
-            });
-            return;
-        }
-
-        var DEFAULT_THUMB = "https://do.nulloongzi.com/app_ui/nulloongzido%20logo_512px.png";
-        var cards = top.map(function (d) {
-            var dateStr = d._ms ? new Date(d._ms).toLocaleDateString("ko-KR") : "날짜 없음";
-            var buttons = [{
-                label: "✅ 승인", action: "block", blockId: CLAIM_APPROVE_BLOCK_ID,
-                extra: { claim_id: d._id, club_name: d.club_name || "" }
-            }];
-            if (CLAIM_REJECT_BLOCK_ID) {
-                buttons.push({
-                    label: "❌ 거절", action: "block", blockId: CLAIM_REJECT_BLOCK_ID,
-                    extra: { claim_id: d._id, club_name: d.club_name || "" }
-                });
-            }
-            return {
-                title: d.club_name || d.club_id || "팀 없음",
-                description: "신청자: " + (d.email_masked || "") + "\n" + dateStr,
-                thumbnail: { imageUrl: DEFAULT_THUMB },
-                buttons: buttons
-            };
-        });
-        res.json({
-            version: "2.0",
-            template: { outputs: [{ carousel: { type: "basicCard", items: cards } }] }
-        });
-    } catch (error) {
-        console.error("chatbotClaims 오류:", error);
-        res.json({
-            version: "2.0",
-            template: { outputs: [{ simpleText: { text: "클레임 목록을 불러오지 못했어요. 잠시 후 다시 해 주세요." } }] }
-        });
-    }
-});
 
 // 승인/거절 공통. 승인일 때만 팀을 이 사람에게 넘긴다 — registered_by 와 함께
 // admins 도 [uid] 로 쓴다. registered_by 만 바꾸면 admins 배열이 있는 팀(빈 배열
@@ -2513,7 +1469,7 @@ async function settleClaim(claimId, approve, resolvedBy) {
     });
 }
 
-// 결과를 운영자에게 보일 말로. 챗봇과 처리 화면(reviewRequest)이 같은 말을 쓴다.
+// 결과를 운영자에게 보일 말로.
 function claimDecisionText(r) {
     var d = r.d || {};
     var target = d.club_name || d.club_id || "";
@@ -2533,207 +1489,6 @@ function claimDecisionText(r) {
     return "✅ 승인했어요.\n대상: " + target
         + "\n이제 이분이 이 팀의 관리자예요(1/" + pure.MAX_CLUB_ADMINS + "명) — 팀 정보를 고칠 수 있어요.";
 }
-
-async function resolveClaim(req, res, approve) {
-    if (!(await skillCallAllowed(req))) { rejectSkillCall(res); return; }
-    var auth = await isAllowedKakaoUser(req);
-    if (!auth.allowed) { res.json(unauthorizedResponse()); return; }
-
-    var clientExtra = (req.body.action && req.body.action.clientExtra) || {};
-    var params = (req.body.action && req.body.action.params) || {};
-    var claimId = clientExtra.claim_id || params.claim_id;
-    function say(text) {
-        res.json({
-            version: "2.0",
-            template: {
-                outputs: [{ simpleText: { text: text } }],
-                quickReplies: [{ label: "📋 클레임관리", action: "message", messageText: "클레임관리" }]
-            }
-        });
-    }
-    if (!claimId) { say("처리할 클레임 id가 없어요. '클레임관리'로 다시 해 주세요."); return; }
-    say(claimDecisionText(await settleClaim(claimId, approve, auth.userId || "unknown")));
-}
-
-// ── 스킬 11·12: 클레임 승인 / 거절 ──
-exports.chatbotClaimApprove = onRequest(CHATBOT_OPTS, async function (req, res) {
-    try { await resolveClaim(req, res, true); } catch (error) {
-        console.error("chatbotClaimApprove 오류:", error);
-        res.json({ version: "2.0", template: { outputs: [{ simpleText: { text: "승인하지 못했어요. 잠시 후 다시 해 주세요." } }] } });
-    }
-});
-
-exports.chatbotClaimReject = onRequest(CHATBOT_OPTS, async function (req, res) {
-    try { await resolveClaim(req, res, false); } catch (error) {
-        console.error("chatbotClaimReject 오류:", error);
-        res.json({ version: "2.0", template: { outputs: [{ simpleText: { text: "거절하지 못했어요. 잠시 후 다시 해 주세요." } }] } });
-    }
-});
-
-// 스킬 키를 넣고 빼는 유일한 경로. system/ 은 규칙상 클라이언트가 못 쓰므로
-// 운영자도 여기를 거쳐야 한다(adminSetClubClaimEmails 와 같은 모양).
-//
-// keys 가 목록인 이유는 회전 때문이다. 하나만 두면 콘솔과 서버 중 어느 쪽을
-// 먼저 고쳐도 그 사이 챗봇이 죽는다:
-//   1) add 로 새 키를 **더한다**  → 옛 키·새 키 둘 다 통한다
-//   2) 카카오 콘솔 헤더를 새 키로 교체
-//   3) remove 로 옛 키를 뺀다
-exports.adminSetChatbotSkillKey = onCall(async function (request) {
-    if (!request.auth) throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
-    var adminSnap = await db.collection("admins").doc(request.auth.uid).get();
-    if (!adminSnap.exists) throw new HttpsError("permission-denied", "관리자만 사용할 수 있습니다.");
-
-    var data = request.data || {};
-    var mode = String(data.mode || "add");
-    var key = String(data.key == null ? "" : data.key).trim();
-
-    var ref = db.collection("system").doc("chatbot_skill_key");
-    var snap = await ref.get();
-    var keys = ((snap.exists && snap.data()) || {}).keys;
-    keys = Array.isArray(keys) ? keys.slice() : [];
-
-    var cur = (snap.exists && snap.data()) || {};
-    var enforce = cur.mode !== "audit";
-
-    if (mode === "list") {
-        // 값은 돌려주지 않는다 — 있는지, 몇 개인지, 막고 있는지만.
-        return { ok: true, count: keys.length, configured: keys.length > 0, enforce: enforce };
-    }
-    // audit 은 '기록만 하고 통과'. 콘솔 스킬이 17개라 하나 빠뜨리기 쉽고, 대기 건이
-    // 0인 스킬은 눌러볼 수도 없다. 켜자마자 막으면 쓰려는 순간에야 죽은 걸 안다.
-    // 그래서 audit 으로 며칠 굴려 로그를 보고, 빠진 게 없으면 enforce 로 넘어간다.
-    if (mode === "audit" || mode === "enforce") {
-        await ref.set({
-            mode: mode === "audit" ? "audit" : "enforce",
-            updated_at: admin.firestore.FieldValue.serverTimestamp(),
-            updated_by: request.auth.uid
-        }, { merge: true });
-        skillKeyCache = { keys: null, enforce: true, at: 0 };
-        return { ok: true, count: keys.length, configured: keys.length > 0, enforce: mode === "enforce" };
-    }
-    if (!key) throw new HttpsError("invalid-argument", "key 가 필요합니다.");
-
-    if (mode === "add") {
-        if (key.length < 24) {
-            throw new HttpsError("invalid-argument", "키는 24자 이상으로 해주세요.");
-        }
-        if (keys.indexOf(key) === -1) keys.push(key);
-    } else if (mode === "remove") {
-        keys = keys.filter(function (k) { return k !== key; });
-    } else {
-        throw new HttpsError("invalid-argument", "mode 는 add · remove · list · audit · enforce 중 하나입니다.");
-    }
-
-    await ref.set({
-        keys: keys,
-        updated_at: admin.firestore.FieldValue.serverTimestamp(),
-        updated_by: request.auth.uid
-    }, { merge: true });
-
-    // 최대 1분은 옛 캐시가 남는다(다른 인스턴스는 각자 만료된다).
-    skillKeyCache = { keys: null, enforce: true, at: 0 };
-    return { ok: true, count: keys.length, configured: keys.length > 0, enforce: enforce };
-});
-
-// ── 공개 발화 ─────────────────────────────────────────────────────
-// 여기서부터는 **누구나** 쓸 수 있다. 스킬 키(①)는 지나지만 관리자 검사(②)는
-// 타지 않는다. 위의 관리 발화와 같은 파일에 있으니 옮길 때 섞이지 않게 주의.
-//
-// 챗봇이 지도를 흉내내지 않는다. 지도는 앱·웹이 훨씬 잘한다. 챗봇이 유일하게
-// 잘하는 건 **앱을 안 깐 사람을 지도까지 데려다주는 것**과 **앱 없이 제보를
-// 받는 것** 두 가지다(PHILOSOPHY.md 가치 필터 #4 — 지도가 wedge).
-
-var SITE = "https://do.nulloongzi.com";
-var LOGO = SITE + "/app_ui/nulloongzido%20logo_512px.png";
-
-// 길잡이. 도움말 발화와 폴백(무슨 말인지 모를 때)이 같이 쓴다.
-exports.chatbotHelp = onRequest(CHATBOT_OPTS, async function (req, res) {
-    try {
-        if (!(await skillCallAllowed(req))) { rejectSkillCall(res); return; }
-        res.json({
-            version: "2.0",
-            template: {
-                outputs: [{
-                    basicCard: {
-                        title: "누룽지도 🏐",
-                        description: "전국 배구 동호회를 지도 한 눈에.\n소개해줄 친구가 없어도, 집 근처에서 배구를 시작하게.\n\n· 우리 팀 등록: 지도에서 로그인 후 '+' 버튼\n· 정보가 틀렸을 때: 아래 '정보가 틀려요'",
-                        thumbnail: { imageUrl: LOGO, fixedRatio: true },
-                        buttons: [
-                            { label: "🗺 지도 보기", action: "webLink", webLinkUrl: SITE }
-                        ]
-                    }
-                }],
-                quickReplies: [
-                    { label: "✏️ 정보가 틀려요", action: "message", messageText: "제보 " },
-                    { label: "🗺 지도 보기", action: "message", messageText: "지도" }
-                ]
-            }
-        });
-    } catch (error) {
-        console.error("chatbotHelp 오류:", error);
-        res.json({ version: "2.0", template: { outputs: [{ simpleText: { text: "누룽지도 — " + SITE } }] } });
-    }
-});
-
-// 제보 접수. "제보 GVT 주소가 바뀌었어요" 한 줄이면 끝난다.
-// 앱 신고와 같은 reports 컬렉션에 넣는다 — 운영자가 '신고관리' 하나만 보면 되게.
-exports.chatbotPublicReport = onRequest(CHATBOT_OPTS, async function (req, res) {
-    try {
-        if (!(await skillCallAllowed(req))) { rejectSkillCall(res); return; }
-
-        var body = req.body || {};
-        var utterance = (body.userRequest && body.userRequest.utterance) || "";
-        var parsed = pure.parsePublicReport(utterance);
-
-        if (!parsed.ok) {
-            res.json({
-                version: "2.0",
-                template: {
-                    outputs: [{
-                        simpleText: {
-                            text: "어떤 정보가 틀렸는지 한 줄로 적어 주세요.\n\n예) 제보 GVT 운동 시간이 바뀌었어요\n예) 제보 파주 임팩트 이제 활동 안 해요"
-                        }
-                    }]
-                }
-            });
-            return;
-        }
-
-        // 제보자를 특정할 수 있는 건 카카오 user id 뿐이고, 그걸로 답장을 보낼
-        // 수단이 없다(채널 메시지는 별도 API·비용). 그래서 저장은 하되 답장은
-        // 약속하지 않는다 — 응답 문구가 그 사실을 먼저 말한다.
-        var reporter = (body.userRequest && body.userRequest.user && body.userRequest.user.id) || "";
-
-        await db.collection("reports").add({
-            kind: "chatbot",
-            target_id: "",
-            target_name: "카카오톡 채널 제보",
-            reason: "other",
-            detail: parsed.text,
-            status: "open",
-            reporter_kakao_id: reporter,
-            created_at: admin.firestore.FieldValue.serverTimestamp()
-        });
-
-        res.json({
-            version: "2.0",
-            template: {
-                outputs: [{
-                    simpleText: {
-                        text: "제보 고마워요 🙏\n영업일 7일 안에 확인할게요.\n\n확인 결과를 따로 답장드리진 못해요. 대신 지도에 반영되면 바로 보실 수 있어요."
-                    }
-                }],
-                quickReplies: [{ label: "🗺 지도 보기", action: "webLink", webLinkUrl: SITE }]
-            }
-        });
-    } catch (error) {
-        console.error("chatbotPublicReport 오류:", error);
-        res.json({
-            version: "2.0",
-            template: { outputs: [{ simpleText: { text: "제보를 받지 못했어요. 잠시 후 다시 해 주세요." } }] }
-        });
-    }
-});
 
 exports.adminReassignOwner = onCall(async function (request) {
     var auth = request.auth;
