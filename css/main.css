@@ -57,7 +57,7 @@
         /* </design-tokens> */
 
         /* ── 지도 위쪽 한 줄 + 아이콘에서 펴지는 창 (js/top-bar.js) ──
-           바탕(원·목·창)은 .tb-ink 의 SVG 가 그리고, 버튼과 창은 그 위에 내용만 얹는다 */
+           바탕(원·목·창)은 .tb-ink 의 SVG 가 그리고(js/droplet.js), 버튼과 창은 그 위에 내용만 얹는다 */
         .top-bar {
             position: absolute;
             top: calc(12px + env(safe-area-inset-top, 0px));
@@ -95,10 +95,8 @@
             place-items: center;
             cursor: pointer;
             -webkit-tap-highlight-color: transparent;
-            transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
         }
         .tb-icon::before { content: ''; position: absolute; inset: -2px; } /* 누르는 곳 44 */
-        .tb-icon:active { transform: scale(0.9); }
         .tb-icon:focus-visible, .this-week-strip:focus-visible, .tb-panel :focus-visible {
             outline: 3px solid var(--nurungji-dark);
             outline-offset: 2px;
