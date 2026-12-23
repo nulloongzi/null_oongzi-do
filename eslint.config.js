@@ -30,6 +30,7 @@ const browserGlobals = {
   URLSearchParams: 'readonly',
   Blob: 'readonly',
   FormData: 'readonly',
+  File: 'readonly',
   FileReader: 'readonly',
   Image: 'readonly',
   XMLHttpRequest: 'readonly',
