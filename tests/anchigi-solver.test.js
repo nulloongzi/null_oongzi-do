@@ -1073,3 +1073,135 @@ describe('뽑은 배치에서 사람 바꾸기', () => {
         assert.strictEqual(box.editSel, null);
     });
 });
+
+describe('도착 시각 · 하루치 한꺼번에 뽑기', () => {
+    /* 14:00 시작 · 15분 경기 · 라운드 휴식 없음 → 네 라운드 */
+    function setup(people, { mode = 'free', tags = false } = {}) {
+        const box = makeSandbox();
+        box.sport = 'v6'; box.POS = box.POS_BY_SPORT.v6; box.tactic = '5-1';
+        box.mode = mode; box.prio = 'custom'; box.nGames = 3; box.flexSlots = null; box.useTags = tags;
+        box.allowed = ['mb1li'];
+        box.schedule = { start: '13:00', warmup: '14:00', end: '17:00', perGame: 15, rest: 0 };
+        box.stat = {}; box.round = 1; box.pastRounds = [];
+        box.players = people.map((p) => box.normalizePlayer(p));
+        return box;
+    }
+    function plan(box) {
+        const pl = box.dayPlanner(box.here());
+        while (!pl.step()) { /* 끝까지 */ }
+        return pl.result;
+    }
+    const T = (main, ...sub) => Object.fromEntries([[main, 'main'], ...sub.map((x) => [x, 'sub'])]);
+    const PICKUP = [T('S'), T('S'), T('S', 'OH'), T('OH'), T('OH'), T('OH'), T('OH'), T('OH'),
+        T('OH', 'S', 'OP', 'MB', 'Li'), T('OH', 'OP'), T('OH', 'OP', 'MB'), T('OP'), T('OP'), T('OP'),
+        T('MB'), T('MB'), T('MB'), T('Li'), T('Li'), T('Li'), T('Li', 'OP')];
+    const pickup = () => PICKUP.map((tier, i) => ({ name: 'P' + i, tier, here: true, come: i === 10 ? '15:00' : null }));
+    const onCourt = (g) => [].concat(...g.teams).filter((x) => !x.empty);
+
+    test('아직 안 온 사람은 도착한 뒤 시작하는 경기부터 들어간다', () => {
+        const box = setup(pickup());
+        const late = box.players[10];
+        assert.ok(!box.availForGame(box.players, 2, 0).includes(late), '14:45 경기에는 없다');
+        assert.ok(box.availForGame(box.players, 2, 1).includes(late), '15:00 경기부터 있다');
+        const games = box.solveRound(box.here(), 3);
+        games.forEach((g) => {
+            assert.ok(!onCourt(g).concat(g.bench).some((x) => x.id === late.id));
+            assert.strictEqual(g.left.map((x) => x.id + x.late).join(), late.id + 'true');
+        });
+    });
+
+    test('도착 시각은 정한 사람만 저장하고, 새 날짜로 명단을 옮길 때는 비운다', () => {
+        const box = setup(pickup());
+        assert.ok(!('come' in box.players[0]));
+        assert.strictEqual(box.players[10].come, '15:00');
+        box.addDay('2026-12-27', '', true);
+        assert.ok(box.players.every((p) => !p.come));
+    });
+
+    test('26일 명단 21명: 연속 휴식 없음 · 같은 팀 최대 4번 · 출전 6~8경기', () => {
+        const box = setup(pickup());
+        const before = JSON.stringify([box.pastRounds, box.round]);
+        const rounds = plan(box);
+        assert.strictEqual(JSON.stringify([box.pastRounds, box.round]), before, '뽑기만으로 기록이 바뀌지 않는다');
+        assert.ok(Object.values(box.stat).every((s) => !s.play && !s.bench));
+        assert.strictEqual(rounds.map((R) => R.round).join(), '1,2,3,4');
+        const run = {}, play = {}, pair = {};
+        rounds.forEach((R) => R.games.forEach((g) => {
+            const on = onCourt(g);
+            const ids = on.concat(g.bench, g.left).map((x) => x.id);
+            assert.strictEqual(ids.length, 21); assert.strictEqual(new Set(ids).size, 21);
+            on.forEach((x) => {
+                play[x.id] = (play[x.id] || 0) + 1; run[x.id] = 0;
+                assert.ok(box.players.find((p) => p.id === x.id).pos.includes(x.p), '고른 자리에만 선다');
+            });
+            g.bench.forEach((x) => { run[x.id] = (run[x.id] || 0) + 1; assert.ok(run[x.id] < 2, '두 경기 연속 쉬지 않는다'); });
+            g.teams.forEach((t) => t.forEach((a) => t.forEach((b) => {
+                if (a.id < b.id) pair[a.id + b.id] = (pair[a.id + b.id] || 0) + 1;
+            })));
+        }));
+        assert.ok(Math.max(...Object.values(pair)) <= 4);
+        box.players.forEach((p, i) => {
+            const n = play[p.id];
+            if (i === 10) assert.ok(n >= 4 && n <= 6, '늦게 온 사람은 온 만큼만: ' + n);
+            else assert.ok(n >= 6 && n <= 8, p.name + ' ' + n + '경기');
+        });
+    });
+
+    test('확정하면 다음 라운드가 이어지고, 중간에 다시 뽑으면 남은 라운드만 나온다', () => {
+        const box = setup(pickup());
+        box.renderPlay = box.renderStat = () => { };   /* 화면은 여기서 보지 않는다 */
+        box.current = box.joinDay(plan(box));
+        const second = JSON.stringify(box.current.next[0].games);
+        box.commit();
+        assert.strictEqual(box.round, 2);
+        assert.strictEqual(JSON.stringify(box.current.games), second);
+        assert.strictEqual(box.current.next.length, 2);
+        assert.ok(!('next' in box.pastRounds[0]), '확정 기록에는 뒤 라운드를 매달지 않는다');
+        box.players[3].here = false;
+        const rest = plan(box);
+        assert.strictEqual(rest.map((R) => R.round).join(), '2,3,4');
+        rest.forEach((R) => R.games.forEach((g) => assert.ok(!onCourt(g).some((x) => x.id === box.players[3].id))));
+    });
+
+    test('고정한 자리와 팀을 하루 내내 지킨다', () => {
+        const people = pickup();
+        people[8].pin = { v6: 'OH' }; people[8].pinTeam = 1;
+        const box = setup(people);
+        const id = box.players[8].id;
+        let seen = 0;
+        plan(box).forEach((R) => {
+            assert.ok(!R.pinsRelaxed);
+            R.games.forEach((g) => g.teams.forEach((t, tm) => t.forEach((x) => {
+                if (x.id !== id) return;
+                seen++; assert.strictEqual(x.p, 'OH'); assert.strictEqual(tm, 1);
+            })));
+        });
+        assert.ok(seen >= 5);
+    });
+
+    test('A · B · C 고정은 코어를 섞지 않는다', () => {
+        const box = setup(roster(18, (i) => [T('S'), T('OP'), T('OH'), T('OH'), T('MB'), T('Li')][i % 6]), { mode: 'abc' });
+        plan(box).forEach((R) => {
+            assert.strictEqual(R.mode, 'abc');
+            R.games.forEach((g) => g.teams.forEach((t, tm) => {
+                const core = g.cores['ABC'.indexOf(g.names[tm].slice(-1))].map((x) => x.id);
+                assert.strictEqual(t.map((x) => x.id).sort().join(), core.slice().sort().join());
+            }));
+        });
+    });
+
+    test('남자겜의 성별 조건을 하루치에서도 지킨다', () => {
+        const people = pickup().map((p, i) => Object.assign(p, { g: i % 3 === 0 ? 'f' : 'm', come: null }));
+        const box = setup(people, { tags: true });
+        box.gameKinds = ['', 'f', ''];
+        const g = (x) => box.players.find((p) => p.id === x.id).g;
+        plan(box).forEach((R) => {
+            const G = R.games[1];
+            assert.strictEqual(G.kind, 'f');
+            if (G.relaxed) return;
+            const n = G.teams.map((t) => t.filter((x) => g(x) === 'f').length);
+            assert.strictEqual(n[0] + n[1], 7, '여자 일곱 명이 모두 뛴다');
+            assert.ok(Math.abs(n[0] - n[1]) <= 1, '양 팀에 고르게');
+        });
+    });
+});
