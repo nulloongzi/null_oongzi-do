@@ -3340,7 +3340,8 @@
        ------------------------------------------------------------
        라운드를 하나씩 뽑으면 뒤 라운드에서 앞 라운드의 치우침을 되돌릴 수 없다.
        그래서 남은 라운드를 끝까지 뽑아 본 뒤, 하루 전체를 놓고 점수를 매기며
-       같은 경기 안에서 사람을 맞바꿔 고르게 만든다. 이것을 몇 벌 해서 가장 고른 것을 고른다.
+       사람을 맞바꿔 고르게 만든다(한 경기 안에서, 또는 두 경기에 걸쳐서).
+       출전 수가 고르지 않으면 처음부터 다시 해서 가장 나은 것을 고른다.
          · 바꾸는 건 사람뿐이다 — 포메이션 · 자리 · 팀 이름은 뽑힌 그대로 둔다.
          · A · B · C 는 코어가 섞이면 안 되므로 맞바꾸지 않고, 여러 벌 중에서 고르기만 한다.
        결과는 첫 라운드(current)에 나머지를 next 로 매단 모양. 설정이나 명단을 건드려
@@ -3348,13 +3349,13 @@
        ============================================================ */
     var DAY = {
       restTwice: 300,    /* 두 경기 내리 쉬기 — 이어질수록 한 번씩 더 */
-      even: 60,          /* 있었던 시간만큼의 몫보다 더 · 덜 뛴 경기 수의 제곱 */
+      even: 250,         /* 있었던 시간만큼의 몫보다 더 · 덜 뛴 경기 수의 제곱 */
       mate: 1.2,         /* 같은 팀이 된 횟수의 제곱 */
       mateMany: 15,      /* 네 번째부터 더 */
       empty: 200,        /* 사람이 없어 빈자리 */
-      heat: 80, cool: 0.01   /* 처음에 나빠지는 교환을 봐주는 정도와, 끝날 때 그 비율 */
+      heat: 120, cool: 0.05   /* 처음에 나빠지는 교환을 봐주는 정도와, 끝날 때 그 비율 */
     };
-    var DAY_TRIES = 3, DAY_TRIES_ABC = 12, DAY_SWAPS = 120000, DAY_MS = 7000;
+    var DAY_TRIES = 3, DAY_TRIES_ABC = 12, DAY_SWAPS = 300000, DAY_CHAIN = 2, DAY_MS = 5000;
 
     /* 뽑을 라운드 수. 끝나는 시각을 모르면 이번 라운드만 */
     function roundsLeft() {
@@ -3488,33 +3489,56 @@
         for (k = 0; k < G.seats.length; k++) { x = G.seats[k]; if (offMain(x.who, x.pos)) n[x.t]++; }
         return n[0] <= G.lim[0] && n[1] <= G.lim[1];
       }
-      /* 한 경기에서 두세 사람의 자리를 돌려 본다. 받아들이지 않으면 되돌린다.
-         셋을 돌리는 건 '대기 → 리베로 → 아포짓 → 대기' 처럼 둘만 바꿔서는 못 가는 배치가 있어서다.
-         heat 가 클수록 나빠져도 봐준다 */
+      /* 사람을 돌려 본다. 나빠지는 정도(heat)를 넘으면 되돌린다.
+         한 경기 안에서 끝나지 않는 교환이 있다 — 8경기 뛴 세터를 쉬게 하면 대신 들어온 사람이 하나 더 뛰고,
+         그 사람을 다른 경기에서 빼야 6경기뿐인 리베로까지 차례가 간다. 그래서 첫 교환이 손해여도
+         새로 들어온 사람을 다른 경기에서 빼는 교환까지 이어서 해 보고, 합쳐서 판단한다 */
       function trySwap(heat) {
-        var k = (Math.random() * games.length) | 0, G = games[k], S = G.seats, nS = S.length;
-        if (!G.swap || nS < 2) return 0;
+        var links = [], sum = 0, k = (Math.random() * games.length) | 0, inn = -1, back = -1, m, z;
+        while (true) {
+          m = turn(k, inn, back);
+          if (!m) break;
+          links.push(m); sum += m.d;
+          if (sum <= 0 || Math.random() < Math.exp(-sum / heat)) return sum;
+          inn = m.inn;
+          if (inn < 0 || links.length >= DAY_CHAIN) break;
+          /* 방금 들어온 사람을 뺄 다른 경기. 반은 처음 빠진 사람이 거기로 들어가 둘의 경기 수가 그대로다 */
+          back = Math.random() < 0.5 ? links[0].out : -1;
+          z = games.filter(function (G, q) { return P[inn].on[q] === 2 && (back < 0 || P[back].on[q] === 1) && links.every(function (x) { return x.k !== q; }); });
+          if (!z.length) break;
+          k = games.indexOf(z[(Math.random() * z.length) | 0]);
+        }
+        while (links.length) links.pop().undo();
+        return 0;
+      }
+      /* 경기 k 에서 두세 사람의 자리를 돌린다. out 을 주면 그 사람을 대기로 빼고, into 를 주면 그 사람이 대기에서 들어온다.
+         셋을 돌리는 건 '대기 → 리베로 → 아포짓 → 대기' 처럼 둘만 바꿔서는 못 가는 배치가 있어서다.
+         규칙에 어긋나면 null, 되면 달라진 비용 d · 대기에서 들어온 사람 inn · 되돌리기 undo */
+      function turn(k, out, into) {
+        var G = games[k], S = G.seats, nS = S.length;
+        if (!G.swap || nS < 2 || (out >= 0 && !G.bench.length)) return null;
         /* at — 돌릴 자리 번호. nS 이상이면 대기석 */
         var at = [(Math.random() * nS) | 0], n = Math.random() < 0.5 ? 3 : 2, i, w, who = [], next = [];
+        if (out >= 0) for (i = 0; i < nS; i++) if (S[i].who === out) at[0] = i;
         if (n === 3) at.push((Math.random() * nS) | 0);
-        at.push((Math.random() * (nS + G.bench.length)) | 0);
+        at.push(into >= 0 ? nS + G.bench.indexOf(into) : out >= 0 ? nS + ((Math.random() * G.bench.length) | 0) : (Math.random() * (nS + G.bench.length)) | 0);
         for (i = 0; i < n; i++) {
-          if (at.indexOf(at[i]) !== i) return 0;
+          if (at.indexOf(at[i]) !== i) return null;
           who.push(at[i] < nS ? S[at[i]].who : G.bench[at[i] - nS]);
         }
+        /* 자리마다 다음 번호 사람이 앉는다 — 맨 앞(out)은 늘 맨 뒤 대기석으로 간다 */
         for (i = 0; i < n; i++) {
           w = who[(i + 1) % n];
           next.push(w);
           if (at[i] >= nS) continue;
-          if (!canSit(G, w, S[at[i]].pos, S[at[i]].t)) return 0;
+          if (!canSit(G, w, S[at[i]].pos, S[at[i]].t)) return null;
           /* 남자겜 · 여자겜은 인원 규칙이 걸려 있어 같은 성별끼리만 바꾼다 */
-          if (G.g.kind && present[w].g !== present[who[i]].g) return 0;
+          if (G.g.kind && present[w].g !== present[who[i]].g) return null;
         }
         var was = local(), d = put(next);
         d += local() - was;
-        if (offOk(G) && (d <= 0 || Math.random() < Math.exp(-d / heat))) return d;
-        put(who);
-        return 0;
+        if (!offOk(G)) { put(who); return null; }
+        return { k: k, d: d, inn: at[n - 1] >= nS ? who[n - 1] : -1, out: who[0], undo: function () { put(who); } };
         function local() { var c = gameCost(G), q; for (q = 0; q < n; q++) c += manCost(who[q]); return c; }
         function put(list) {
           var c = 0, q;
@@ -3527,6 +3551,14 @@
           }
           return c;
         }
+      }
+      /* 제 몫보다 가장 많이 뛴 사람과 가장 적게 뛴 사람이 두 경기 넘게 벌어졌는가.
+         자리 수가 나누어떨어지지 않으면 한 경기 차이는 어쩔 수 없다 */
+      function uneven(state) {
+        var n = P.map(function (a) { return a.play0 - a.share; });
+        state.forEach(function (x) { x[0].forEach(function (w) { n[w]++; }); });
+        var gap = n.filter(function (v, w) { return P[w].here; });
+        return Math.max.apply(null, gap) - Math.min.apply(null, gap) > 1.5;
       }
       function keep() { return games.map(function (G) { return [G.seats.map(function (x) { return x.who; }), G.bench.slice()]; }); }
       /* 고른 자리를 경기에 되쓴다 */
@@ -3545,7 +3577,7 @@
           g.fitGap = Math.abs(fit[0] / (cnt[0] || 1) - fit[1] / (cnt[1] || 1));
         });
       }
-      return { total: total, trySwap: trySwap, keep: keep, write: write,
+      return { total: total, trySwap: trySwap, uneven: uneven, keep: keep, write: write,
         canSwap: games.some(function (G) { return G.swap; }) };
     }
 
@@ -3592,16 +3624,20 @@
           swaps += 2000;
           return bump();
         }
-        if (low < bestCost) { board.write(lowAt); best = rounds; bestCost = low; }
+        board.write(lowAt);
+        var fair = board.canSwap && !board.uneven(lowAt);
+        if (low < bestCost) { best = rounds; bestCost = low; }
         self.result = best;
         self.cost = bestCost;
         k++; mem = null; rounds = [];
-        self.progress = k / tries;
-        return k >= tries || Date.now() - from > DAY_MS;
+        /* 출전 수가 고르게 나왔으면 거기서 끝. 아니면 처음부터 다시 */
+        return fair || k >= tries || Date.now() - from > DAY_MS;
       }
       function bump() {
-        var one = mode === 'abc' ? rounds.length / n : rounds.length / n * 0.6 + swaps / DAY_SWAPS * 0.4;
-        self.progress = Math.max(self.progress, Math.min(0.99, (k + one) / tries));
+        /* 맞바꾸는 쪽은 대개 한 벌로 끝난다 — 다시 할 때는 남은 1할을 나눠 쓴다 */
+        var abc = mode === 'abc', one = abc ? rounds.length / n : rounds.length / n * 0.3 + swaps / DAY_SWAPS * 0.7;
+        var at = abc ? (k + one) / tries : k ? 0.9 + 0.1 * (k - 1 + one) / (tries - 1) : one * 0.9;
+        self.progress = Math.max(self.progress, Math.min(0.99, at));
         return false;
       }
     }
