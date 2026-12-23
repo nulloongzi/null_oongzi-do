@@ -1,6 +1,6 @@
 // anchigi-image.js — 안치기 배치를 그림(PNG)으로 저장 · 보내기 (anchigi.html 전용).
 //
-// 확정한 라운드와 지금 뽑아 둔 배치로 두 종류를 그린다.
+// 확정한 라운드와 지금 뽑아 둔 배치(하루치를 뽑았으면 남은 라운드까지)로 두 종류를 그린다.
 //   · 누적표     — 누가 몇 번째 경기에 어느 자리로 뛰고 쉬는지 한 장
 //   · 라운드 배치 — 라운드마다 한 장. 폰에서 이름이 크게 보이게 경기를 세로로 쌓는다(폭 1080)
 //
@@ -91,7 +91,8 @@
     }
 
     function allRounds() {
-        return window.pastRounds.concat(window.current ? [window.current] : []);
+        var c = window.current;
+        return window.pastRounds.concat(c ? [c].concat(c.next || []) : []);
     }
 
     /* ===== 그리기 도구 ===== */
@@ -317,7 +318,7 @@
         });
         var names = function (a) { return a.map(function (x) { return x.n; }); }, max = W - M * 2 - 90;
         var notes = [[window.L('bench_label'), g.bench.length ? wrap(ctx, names(g.bench), max, 27, 500) : [window.L('bench_none')]]];
-        if (g.left && g.left.length) notes.push([window.L('leave_word'), wrap(ctx, names(g.left), max, 27, 500)]);
+        window.absentGroups(g).forEach(function (a) { notes.push([a[0], wrap(ctx, names(a[1]), max, 27, 500)]); });
         var lines = notes.reduce(function (n, x) { return n + x[1].length; }, 0);
         var courtH = PAD * 2 - CELL_GAP + sides[0].h + NET_H + sides[1].h;
         return { g: g, sides: sides, notes: notes, courtH: courtH, h: TITLE_H + courtH + 16 + lines * LINE_H + 36 };

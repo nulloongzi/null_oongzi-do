@@ -396,8 +396,7 @@
       display: flex;
       align-items: center;
       gap: 9px;
-      min-width: 108px;
-      flex: 0 0 auto;
+      flex: 1 0 100%;
     }
 
     .prow .nm {
@@ -1204,6 +1203,15 @@
       margin-left: auto;
     }
 
+    .stay {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--nurungji-brown);
+    }
+
     input[type=time].leave-input {
       border: 1px solid var(--line);
       border-radius: 9px;
@@ -1327,7 +1335,7 @@
   </div>
 
   <script src="js/back-nav.js?v=73"></script>
-  <script src="js/anchigi-image.js?v=1"></script>
+  <script src="js/anchigi-image.js?v=2"></script>
   <script>
     /* ============================================================
        상수
@@ -1428,6 +1436,10 @@
         tpl_title: '팀 구성', tpl_hint: '(여러 개 고르면 그중에서 골라 써요)',
         games_count: '경기 수', attend: '참석', bench_per: '경기당 대기',
         this_round: '이번 라운드', draw_btn: '배치 뽑기',
+        day_draw: '하루치 한꺼번에 뽑기', day_drawing: '하루치 뽑는 중… {p}%',
+        day_draw_hint: '남은 라운드를 끝까지 뽑아 보고 <b>출전 수 · 연속 휴식 · 같은 팀 횟수</b>가 가장 고른 것을 골라요. 몇 초 걸려요.',
+        day_done: '{a}R~{b}R을 한꺼번에 뽑았어요. 두 경기 연속 쉬는 사람 <b>{r}명</b> · 같은 팀이 된 횟수 최대 <b>{m}번</b> · 출전 <b>{lo}~{hi}경기</b>',
+        day_next_title: '다음 라운드', day_next_hint: '확정하면 바로 이어져요. 명단이나 설정을 바꾸면 하루치가 지워지니, 그때는 다시 뽑아 주세요. 확정한 라운드는 그대로 두고 남은 라운드만 새로 짜요.',
         draw_hint: '명단 탭에서 <b>온 사람만 체크</b>하고 뽑으세요. 마음에 안 들면 다시 뽑으면 돼요.',
         ok_abc: 'A · B · C 코어를 정하고 안 뛰는 팀에서 차출해 채웠어요. <b>차출</b> 표시가 붙은 사람은 원래 다른 팀이에요.',
         ok_free: '매 경기 두 팀을 새로 짰어요.',
@@ -1443,7 +1455,7 @@
         ok_done_pre: '✓ ', ok_done_mid: 'R 배치 완료 — ', ok_done_suf: ' 모든 자리가 가능 포지션 안이고, 팀마다 S 1명 · 대각 배치를 만족해요.',
         core_title: '이번 라운드 코어', core_none: '없음 (전원 차출)',
         no_c_core: '참석 인원이 팀 인원의 정확히 2배라 <b>C 코어가 없어요.</b> C는 안 뛰는 팀에서 전원 차출되므로 세 경기 모두 같은 두 팀이 붙어요. 경기마다 상대를 섞으려면 <b>자유 편성</b>으로 바꿔 주세요.',
-        timeline: '타임라인', warmup: '몸풀기', game_word: '경기', leave_word: '퇴장',
+        timeline: '타임라인', warmup: '몸풀기', game_word: '경기', leave_word: '퇴장', late_word: '도착 전',
         game_no_suf: '경기', now_word: '지금',
         bench_none: '없음 · 전원 출전', game_no: '경기',
         again: '다시 뽑기', confirm_next: '확정 · 다음 라운드',
@@ -1459,7 +1471,8 @@
         add_person: '사람 추가', name_ph: '이름', add_btn: '추가',
         add_hint: '자리를 고르고 추가하세요. 처음 고른 자리가 주가 돼요. 안 고르면 <b>어디든</b> 설 수 있는 사람으로 들어가요 — 나중에 칩을 눌러 정하면 돼요.',
         bulk: '일괄', all_on: '전원 참석', all_off: '전원 해제', to_default: '명단 비우기',
-        del_confirm_suf: ' 님을 명단에서 지울까요?', leave_title: '퇴장 시간',
+        del_confirm_suf: ' 님을 명단에서 지울까요?', leave_title: '퇴장 시간', come_title: '도착 시간', come_short: '옴', leave_short: '감',
+        come_hint: '늦게 오는 사람은 <b>옴</b>, 먼저 가는 사람은 <b>감</b>에 시각을 넣으세요. 그 시각에 맞는 경기에만 들어가요. 비워 두면 처음부터 끝까지 있는 사람이에요.',
         record_title: '누적 기록', th_name: '이름', th_play: '출전', th_bench: '대기',
         reset_title: '초기화', reset_btn: '기록 지우기',
         reset_hint: '다음 모임을 시작할 때 눌러 주세요. 명단은 남아요.',
@@ -1585,6 +1598,10 @@
         tpl_title: 'Team format', tpl_hint: '(pick several to choose among)',
         games_count: 'Games', attend: 'Present', bench_per: 'Bench/game',
         this_round: 'This round', draw_btn: 'Draw lineup',
+        day_draw: 'Draw the whole day', day_drawing: 'Drawing the day… {p}%',
+        day_draw_hint: 'Draws every remaining round and keeps the version with the most even <b>games played, rest and teammates</b>. Takes a few seconds.',
+        day_done: 'Drew R{a}–R{b} together. Resting twice in a row: <b>{r}</b> · same team at most <b>{m}×</b> · <b>{lo}–{hi} games</b> each',
+        day_next_title: 'Next rounds', day_next_hint: 'Confirming moves straight on to the next one. Changing the roster or settings clears the day, so draw it again — confirmed rounds stay and only the remaining ones are redrawn.',
         draw_hint: 'On the Roster tab, <b>check who came</b>, then draw. Not happy? Just redraw.',
         ok_abc: 'Set A · B · C cores and filled gaps by borrowing from the team sitting out. Players marked <b>borrowed</b> belong to another team.',
         ok_free: 'Drafted two fresh teams for each game.',
@@ -1600,7 +1617,7 @@
         ok_done_pre: '✓ Round ', ok_done_mid: ' set — ', ok_done_suf: ' Every slot is within a player\'s positions, and each team has one setter with a valid diagonal.',
         core_title: 'Cores this round', core_none: 'none (all borrowed)',
         no_c_core: 'Attendance is exactly twice a team size, so <b>there is no C core.</b> C is fully borrowed from the sitting-out team, so all three games pit the same two teams. To mix opponents, switch to <b>Free draft</b>.',
-        timeline: 'Timeline', warmup: 'Warm-up', game_word: 'Game', leave_word: 'leaves',
+        timeline: 'Timeline', warmup: 'Warm-up', game_word: 'Game', leave_word: 'leaves', late_word: 'not here yet',
         game_no_suf: '', now_word: 'now',
         bench_none: 'none · everyone plays', game_no: 'Game',
         again: 'Redraw', confirm_next: 'Confirm · next round',
@@ -1616,7 +1633,8 @@
         add_person: 'Add player', name_ph: 'Name', add_btn: 'Add',
         add_hint: 'Pick seats and add. Your first pick is the main. Pick none and they join as <b>able to play anywhere</b> — set it later by tapping the chips.',
         bulk: 'Bulk', all_on: 'All present', all_off: 'All out', to_default: 'Clear roster',
-        del_confirm_suf: ' — remove from roster?', leave_title: 'Leave time',
+        del_confirm_suf: ' — remove from roster?', leave_title: 'Leave time', come_title: 'Arrival time', come_short: 'in', leave_short: 'out',
+        come_hint: 'Set <b>in</b> for late arrivals and <b>out</b> for early leavers. They only play games inside those times. Leave blank for the whole session.',
         record_title: 'Cumulative record', th_name: 'Name', th_play: 'Played', th_bench: 'Bench',
         reset_title: 'Reset', reset_btn: 'Clear record',
         reset_hint: 'Hit this when starting the next meetup. The roster stays.',
@@ -1721,7 +1739,7 @@
         return '<div class="card"><h3>How lineups are decided</h3>' +
           '<ol class="muted" style="margin:0;padding-left:18px">' +
           '<li>Pick the <b>format</b> first. 6-a-side rotates through zones 1–6: <b>5-1</b> runs one setter through all six rotations, <b>6-2</b> alternates two setters from the back row while the front-row setter attacks from the right. 9-a-side does not rotate, and the <b>number of quicks</b> decides the receive rows: one quick → <b>2-4-3</b>, two → <b>3-4-2</b>, three → <b>4-3-2</b>. The roster only asks for six roles (setter · quick · left · right · mid · back); the exact seats show up on the court.</li>' +
-          '<li>Among <b>attendees</b>, anyone leaving before a game starts is removed from it.</li>' +
+          '<li>Among <b>attendees</b>, anyone who has not arrived yet or leaves before a game ends sits that game out (the <b>in</b> / <b>out</b> times on the roster).</li>' +
           '<li>Teams are formed by mode.<ul style="padding-left:16px;margin:4px 0">' +
           '<li><b>A · B · C fixed</b> — three team cores are set at round start. Games run A vs B → B vs C → C vs A, and cores always play their own team\'s game. Missing spots are <b>borrowed</b> from the team sitting out. Needs attendance of 2×–3× a team size; below that it falls back to a free draft.</li>' +
           '<li><b>Free draft</b> — two fresh teams are drafted from all attendees each game.</li></ul></li>' +
@@ -1751,6 +1769,7 @@
           '<p class="muted" style="margin:0 0 8px"><b>Not enough people — what happens?</b><br>It still draws. Empty seats show as <b>(needed)</b> with the seat name, so you know whether you need a setter or a middle before texting the group chat.</p>' +
           '<p class="muted" style="margin:0 0 8px"><b>If there\'s a setter-only player, should I turn off S for others?</b><br>No. A setter-only player takes the setter slot first anyway. Keep S on so someone can cover when that setter is benched or has left.</p>' +
           '<p class="muted" style="margin:0 0 8px"><b>It says there\'s no C core.</b><br>That\'s when attendance is exactly 2× a team size. C is fully borrowed, so all three games pit the same two teams. Use Free draft to mix opponents.</p>' +
+          '<p class="muted" style="margin:0 0 8px"><b>What does Draw the whole day do?</b><br>Round by round, an early imbalance is hard to undo later. This lays out every remaining round and swaps players around to cut <b>back-to-back rests, gaps in games played and repeated teammates</b> together. If the roster or settings change, draw again — confirmed rounds stay and only the rest is redrawn. A · B · C keeps its cores, so there it only picks the most even of several draws.</p>' +
           '<p class="muted" style="margin:0 0 8px"><b>When do I hit Confirm?</b><br>After actually playing that round. Confirming logs it and feeds next round\'s fairness. Not happy? Redraw before confirming, or use <b>Swap players</b> to change just a few. The record follows the edited lineup.</p>' +
           '<p class="muted" style="margin:0"><b>Next meetup?</b><br>Tap <b>＋</b> next to the date at the top to start a new date. Each date keeps its own roster, attendance and record, so you can collect sign-ups for upcoming pickups ahead of time (tick <b>copy the current roster</b> to bring positions and pins along). A lineup you drew but have not confirmed is saved too. Export a backup before changing devices — everything lives in this browser.</p>' +
           '</div>';
@@ -1760,7 +1779,7 @@
         '<li>먼저 <b>종목</b>을 골라요.<ul style="padding-left:16px;margin:4px 0">' +
         '<li><b>6인제</b> — 로테이션이 있어 존(1~6)으로 서요. <b>5-1</b>은 S 한 명이 여섯 자리를 다 돌고, <b>6-2</b>는 S 둘이 후위에서 번갈아 토스하며 전위 S는 OP 자리에서 공격해요. 자리 이름은 공식 약어 <b>S</b>(세터) · <b>OP</b>(아포짓) · <b>OH</b>(아웃사이드 히터) · <b>MB</b>(미들 블로커) · <b>Lib</b>(리베로)로 써요.</li>' +
         '<li><b>9인제</b> — 로테이션이 없고 <b>속공 수</b>로 리시브 줄이 갈려요. 속공 1명이면 <b>2-4-3</b>(속공 · 세터 / 레프트 · 앞차 · 빽차 · 라이트 / 레프트백 · 백센터 · 라이트백), 2명이면 <b>3-4-2</b>, 3명이면 <b>4-3-2</b>예요. 명단에서는 자리 이름 대신 <b>역할 6종</b>(세터 · 속공 · 레프트 · 라이트 · 차 · 백)만 고르면 되고, 구체적인 자리는 코트에 표시돼요.</li></ul></li>' +
-        '<li><b>참석자</b> 중 경기 시작 전에 퇴장하는 사람을 빼요.</li>' +
+        '<li><b>참석자</b> 중 그 경기 때 아직 안 온 사람과 끝나기 전에 가는 사람을 빼요(명단의 <b>옴</b> · <b>감</b> 시각).</li>' +
         '<li>모드에 따라 팀을 짜요.<ul style="padding-left:16px;margin:4px 0">' +
         '<li><b>A · B · C 고정</b> — 라운드 시작에 세 팀 코어를 정하고 A vs B → B vs C → C vs A 로 붙어요. 코어는 자기 팀 경기에 반드시 출전하고, 모자란 자리는 안 뛰는 팀에서 <b>차출</b>해요. 참석이 팀 인원의 2~3배여야 하고, 그보다 적으면 자유 편성으로 내려가요.</li>' +
         '<li><b>자유 편성</b> — 경기마다 참석자 전원 중에서 두 팀을 새로 짜요.</li></ul></li>' +
@@ -1790,6 +1809,7 @@
         '<p class="muted" style="margin:0 0 8px"><b>인원이 모자라면 어떻게 돼요?</b><br>그래도 뽑아요. 못 채운 자리가 <b>(필요)</b> 로 자리 이름과 함께 뜨니, S가 필요한지 MB가 필요한지 보고 단톡방에 올리면 돼요.</p>' +
         '<p class="muted" style="margin:0 0 8px"><b>S 전용이 있으면 다른 사람 S를 꺼야 해요?</b><br>아니요. S 전용이 있으면 어차피 그 사람이 S 자리를 먼저 가져가요. S를 켜둬야 S 전용이 대기 중이거나 일찍 갔을 때 대신 들어갈 수 있어요.</p>' +
         '<p class="muted" style="margin:0 0 8px"><b>C 코어가 없다고 나와요.</b><br>참석이 팀 인원의 정확히 2배일 때예요. C는 전원 차출이라 세 경기 모두 같은 두 팀이 붙어요. 상대를 섞으려면 자유 편성을 쓰세요.</p>' +
+        '<p class="muted" style="margin:0 0 8px"><b>하루치 한꺼번에 뽑기는 뭐가 달라요?</b><br>한 라운드씩 뽑으면 앞에서 치우친 출전 수를 뒤에서 되돌리기 어려워요. 하루치는 남은 라운드를 통째로 놓고 사람을 바꿔 가며 <b>두 경기 연속 쉬는 사람 · 출전 수 차이 · 같은 팀이 된 횟수</b>를 함께 줄여요. 명단이나 설정이 바뀌면 다시 뽑아 주세요. 확정한 라운드는 그대로 두고 남은 라운드만 새로 짜요. A · B · C 고정은 코어를 지켜야 해서, 여러 번 뽑아 가장 고른 것을 고르기만 해요.</p>' +
         '<p class="muted" style="margin:0 0 8px"><b>확정은 언제 눌러요?</b><br>그 라운드를 실제로 뛰고 나서요. 확정해야 기록에 쌓이고 다음 라운드 공정성에 반영돼요. 마음에 안 들면 확정 전에 다시 뽑거나, <b>사람 바꾸기</b>로 몇 명만 바꾸면 돼요. 바꾼 배치가 그대로 기록에 쌓여요.</p>' +
         '<p class="muted" style="margin:0"><b>다음 모임은?</b><br>맨 위 날짜 칸 옆 <b>＋</b>로 새 날짜를 만들어요. 날짜마다 명단 · 참석 · 기록이 따로 저장돼서, 다가오는 픽업 명단을 미리 받아 둘 수 있어요(<b>지금 명단 그대로 가져오기</b>를 켜면 자리 · 고정까지 옮겨 와요). 뽑아 두고 아직 확정 안 한 배치도 저장돼요. 기기를 바꾸기 전에는 <b>백업 내보내기</b>를 하세요 — 모든 자료가 이 브라우저에만 있어요.</p>' +
         '</div>';
@@ -2105,6 +2125,7 @@
     }
     /* 아직 확정하지 않은 뽑기 결과. 설정을 건드리면 버리고, 뽑자마자 그 날짜에 저장한다 */
     var current = null;
+    var drawRun = null;   /* 하루치를 뽑는 중이면 그 표식 */
     var days = load(K('days'), null);
     var dayId = load(K('day'), null);
     if (!Array.isArray(days)) days = [];
@@ -2165,6 +2186,7 @@
       return stat[n];
     }
     function persist() {
+      drawRun = null;   /* 하루치를 뽑는 중이었다면 옛 조건이다 */
       save(KEY_P, players); save(KEY_H, stat); save(K('round'), round);
       save(K('ngames'), nGames); save(K('mode'), mode); save(K('tpl'), allowed);
       save(K('prio'), prio); save(K('flex'), flexSlots); save(K('tactic'), tactic);
@@ -2242,6 +2264,20 @@
         if (p.come && parseTime(p.come) > gs) x.late = true;
         return x;
       });
+    }
+
+    /* 그 경기에 없는 사람들을 '도착 전' · '퇴장'으로 나눈다 — [[이름표, 사람들], …]. 그림도 같이 쓴다 */
+    function absentGroups(g) {
+      var a = g.left || [];
+      return [[L('late_word'), a.filter(function (x) { return x.late; })],
+        [L('leave_word'), a.filter(function (x) { return !x.late; })]].filter(function (x) { return x[1].length; });
+    }
+    function absentTag(g) {
+      var a = absentGroups(g);
+      if (!a.length) return '';
+      return '<span class="tl-leave"> ⚠ ' + a.map(function (x) {
+        return x[1].map(function (p) { return p.n; }).join(' · ') + ' ' + x[0];
+      }).join(', ') + '</span>';
     }
 
     /* ============================================================
@@ -3216,13 +3252,12 @@
       if (editable) bench += '<span class="chip" data-seat="' + idx + ':b:-1" style="border-style:dashed">' + L('edit_out') + '</span>';
       /* 손으로 바꾼 뒤 명단에서 고르지 않은 자리에 선 사람 — 막지 않고 알려만 준다 */
       var offs = g.edited && sp === sport ? offSeats(g) : [];
-      var leftHtml = '';
-      if (g.left && g.left.length) {
-        leftHtml = '<div class="bench"><span style="color:var(--urgent-color)">' + L('leave_word') + '</span>' +
-          g.left.map(function (x) {
+      var leftHtml = absentGroups(g).map(function (a) {
+        return '<div class="bench"><span style="color:var(--urgent-color)">' + a[0] + '</span>' +
+          a[1].map(function (x) {
             return '<span class="chip" data-p="' + x.id + '" style="background:rgba(255,112,67,.1);border-color:rgba(255,112,67,.3);color:var(--urgent-color)">' + x.n + '</span>';
           }).join('') + '</div>';
-      }
+      }).join('');
       var cores = null;
       if (g.cores) cores = [g.cores[TEAM_NAME.indexOf(g.names[0])], g.cores[TEAM_NAME.indexOf(g.names[1])]];
 
@@ -3312,14 +3347,14 @@
        current 를 버리면 하루치도 같이 버려지고, 확정한 기록은 그대로 남는다.
        ============================================================ */
     var DAY = {
-      restTwice: 90,     /* 두 경기 내리 쉬기 — 이어질수록 한 번씩 더 */
-      even: 14,          /* 있었던 시간만큼의 몫보다 더 · 덜 뛴 경기 수의 제곱 */
+      restTwice: 300,    /* 두 경기 내리 쉬기 — 이어질수록 한 번씩 더 */
+      even: 60,          /* 있었던 시간만큼의 몫보다 더 · 덜 뛴 경기 수의 제곱 */
       mate: 1.2,         /* 같은 팀이 된 횟수의 제곱 */
-      mateMany: 8,       /* 네 번째부터 더 */
-      heat: 30, cool: 0.02,
-      empty: 200         /* 사람이 없어 빈자리 */
+      mateMany: 15,      /* 네 번째부터 더 */
+      empty: 200,        /* 사람이 없어 빈자리 */
+      heat: 80, cool: 0.01   /* 처음에 나빠지는 교환을 봐주는 정도와, 끝날 때 그 비율 */
     };
-    var DAY_TRIES = 4, DAY_TRIES_ABC = 12, DAY_SWAPS = 60000, DAY_MS = 7000;
+    var DAY_TRIES = 3, DAY_TRIES_ABC = 12, DAY_SWAPS = 120000, DAY_MS = 7000;
 
     /* 뽑을 라운드 수. 끝나는 시각을 모르면 이번 라운드만 */
     function roundsLeft() {
@@ -3578,6 +3613,31 @@
       return '<button type="button" class="btn ghost img-btn" style="padding:7px 12px;font-size:12.5px">🖼 ' + L('img_btn') + '</button>';
     }
 
+    /* 라운드 하나를 접어서 — 지난 라운드와, 하루치로 뽑아 둔 다음 라운드 */
+    function roundFold(R) {
+      var s = '<details class="past-round"><summary>' + R.round + L('past_round_suf') + ' ' +
+        '<span class="muted">(' + formatTime(gameStartMin(R.round, 0)) + '–' +
+        formatTime(gameEndMin(R.round, nGames - 1)) + ')</span></summary>' +
+        '<div class="timeline" style="margin:10px 0">';
+      R.games.forEach(function (cg, gi) {
+        s += '<div class="tl-item"><span class="tl-time">' + formatTime(gameStartMin(R.round, gi)) + ' - ' +
+          formatTime(gameEndMin(R.round, gi)) + '</span>' +
+          L('game_word') + ' ' + (gi + 1) + ' ' + cg.names[0] + ' vs ' + cg.names[1] + absentTag(cg) + '</div>';
+      });
+      return s + '</div>' + R.games.map(function (g, idx) { return gameHTML(g, idx, R.round, R.sport || 'v6'); }).join('') + '</details>';
+    }
+    /* 하루치를 뽑아 뒀을 때 맨 위에 — 오늘 전체가 얼마나 고른지 */
+    function dayNote() {
+      var all = [current].concat(current.next);
+      var T = window.anchigiImage.summarize(pastRounds.concat(all), players);
+      /* 늦게 오거나 먼저 가는 사람은 출전 수가 적은 게 맞으니 범위에서 뺀다 */
+      var full = T.rows.filter(function (r) { return r.cells.every(function (c) { return c; }); });
+      var plays = (full.length ? full : T.rows).map(function (r) { return r.play; });
+      return '<div class="msg info">' + L('day_done').replace('{a}', current.round).replace('{b}', all[all.length - 1].round)
+        .replace('{r}', T.restTwice).replace('{m}', T.pairs.top)
+        .replace('{lo}', Math.min.apply(null, plays)).replace('{hi}', Math.max.apply(null, plays)) + '</div>';
+    }
+
     function renderPlay() {
       if (!current) stopEdit();
       var h = here(), n = h.length, spA = teamSpan(0), spB = teamSpan(1);
@@ -3726,7 +3786,10 @@
 
       s += '<div class="card"><h3>' + L('this_round') + '<span class="n">' + round + 'R</span></h3>' +
         '<button class="btn pri" id="go">🎲 ' + round + 'R ' + L('draw_btn') + '</button>' +
-        '<p class="muted" style="margin:10px 0 0">' + L('draw_hint') + '</p></div>';
+        '<p class="muted" style="margin:10px 0 0">' + L('draw_hint') + '</p>' +
+        (roundsLeft() > 1 ? '<button class="btn ghost" id="goDay" style="width:100%;margin-top:12px">📅 ' + L('day_draw') +
+          ' (' + round + 'R~' + maxRounds() + 'R)</button>' +
+          '<p class="muted" style="margin:8px 0 0">' + L('day_draw_hint') + '</p>' : '') + '</div>';
 
       /* 인원이 모자라도 막지 않는다 — 비는 자리를 (필요)로 보여주는 쪽이 낫다 */
       if (shortHanded(h)) {
@@ -3739,9 +3802,10 @@
         s += '<div class="msg ok">' + L('ok_done_pre') + current.round + L('ok_done_mid') + m +
           L(hasNeed(current.games) ? 'ok_done_need'
             : (current.sport === 'v9' ? 'ok_done_suf9' : 'ok_done_suf')) + '</div>';
+        if (current.next && current.next.length) s += dayNote();
         if (current.abcFellBack) s += '<div class="msg info" style="border-color:rgba(255,112,67,.4)">' + L('abc_fallback') + '</div>';
         if (current.pinsRelaxed) s += '<div class="msg info" style="border-color:rgba(255,112,67,.4)">' + L('pin_relaxed') + '</div>';
-        if (tryAll) s += tryAllNote(h, current.games);
+        if (tryAll) s += tryAllNote(h, [current].concat(current.next || []).reduce(function (a, R) { return a.concat(R.games); }, []));
         /* 실험 자리가 완화됐으면 알려준다 — 왜 낯선 자리가 늘었는지 설명이 된다 */
         if (current.budget > current.flexAsked) {
           s += '<div class="msg info" style="border-color:rgba(255,112,67,.4)">' +
@@ -3763,10 +3827,9 @@
         current.games.forEach(function (cg, gi) {
           var gs = formatTime(gameStartMin(current.round, gi));
           var ge = formatTime(gameEndMin(current.round, gi));
-          var ll = (cg.left || []);
           s += '<div class="tl-item"><span class="tl-time">' + gs + ' - ' + ge + '</span>' +
             L('game_word') + ' ' + (gi + 1) + ' ' + cg.names[0] + ' vs ' + cg.names[1] +
-            (ll.length ? '<span class="tl-leave"> ⚠ ' + ll.map(function (x) { return x.n; }).join(' · ') + ' ' + L('leave_word') + '</span>' : '') + '</div>';
+            absentTag(cg) + '</div>';
         });
         if (schedule.rest > 0 && current.round < maxRounds()) {
           var rs = formatTime(gameEndMin(current.round, nGames - 1));
@@ -3805,6 +3868,11 @@
         }
 
         s += '<p class="muted" style="margin:0 0 4px">' + L('confirm_hint') + '</p>';
+        if (current.next && current.next.length) {
+          s += '<div class="card"><h3>' + L('day_next_title') + '<span class="n">' + current.next.length + L('past_unit') + '</span></h3>' +
+            '<p class="muted" style="margin:0 0 10px">' + L('day_next_hint') + '</p>' +
+            current.next.map(roundFold).join('') + '</div>';
+        }
       }
 
       if (pastRounds.length) {
@@ -3812,26 +3880,8 @@
           '<p class="muted" style="margin:0 0 10px">' + L('past_hint') + '</p>' +
           /* 뽑아 둔 배치가 있으면 그 위에 이미 있다 */
           (current ? '' : '<div class="row" style="margin:0 0 11px">' + IMG_BTN() + '</div>');
-        for (var pr = pastRounds.length - 1; pr >= 0; pr--) {
-          var R = pastRounds[pr];
-          /* 지난 라운드는 전부 접어 둔다 — 지금 라운드가 화면을 차지해야 한다 */
-          var openAttr = '';
-          s += '<details class="past-round"' + openAttr + '><summary>' + R.round + L('past_round_suf') + ' ' +
-            '<span class="muted">(' + formatTime(gameStartMin(R.round, 0)) + '–' +
-            formatTime(gameEndMin(R.round, nGames - 1)) + ')</span></summary>';
-          s += '<div class="timeline" style="margin:10px 0">';
-          R.games.forEach(function (cg, gi) {
-            var gs = formatTime(gameStartMin(R.round, gi));
-            var ge = formatTime(gameEndMin(R.round, gi));
-            var ll = (cg.left || []);
-            s += '<div class="tl-item"><span class="tl-time">' + gs + ' - ' + ge + '</span>' +
-              L('game_word') + ' ' + (gi + 1) + ' ' + cg.names[0] + ' vs ' + cg.names[1] +
-              (ll.length ? '<span class="tl-leave"> ⚠ ' + ll.map(function (x) { return x.n; }).join(' · ') + ' ' + L('leave_word') + '</span>' : '') + '</div>';
-          });
-          s += '</div>';
-          s += R.games.map(function (g, idx) { return gameHTML(g, idx, R.round, R.sport || 'v6'); }).join('');
-          s += '</details>';
-        }
+        /* 지난 라운드는 전부 접어 둔다 — 지금 라운드가 화면을 차지해야 한다 */
+        for (var pr = pastRounds.length - 1; pr >= 0; pr--) s += roundFold(pastRounds[pr]);
         s += '</div>';
       }
 
@@ -3840,7 +3890,10 @@
 
       var imgBtn = document.querySelector('#p0 .img-btn');
       if (imgBtn) imgBtn.onclick = function () { window.anchigiImage.open(); };
-      document.getElementById('ng').onchange = function () { nGames = +this.value; persist(); renderPlay(); };
+      document.getElementById('ng').onchange = function () { nGames = +this.value;
+        /* 라운드 시간이 달라져 뽑아 둔 하루치가 안 맞는다 */
+        if (current && current.next) current = null;
+        persist(); renderPlay(); };
       document.getElementById('fx').onchange = function () { flexSlots = +this.value; current = null; persist(); renderPlay(); };
       document.getElementById('mode').onclick = function (e) {
         var b = e.target.closest('button'); if (!b) return;
@@ -3909,6 +3962,8 @@
       var tplEl = document.getElementById('tpl');
       if (tplEl) tplEl.onclick = function (e) { toggleTpl(e); };
       document.getElementById('go').onclick = draw;
+      var dayBtn = document.getElementById('goDay');
+      if (dayBtn) dayBtn.onclick = drawDay;
       ['ts', 'tw', 'te'].forEach(function (id, k) {
         var el = document.getElementById(id);
         if (el) el.onchange = function () {
@@ -4031,39 +4086,66 @@
       bar.innerHTML = '<div class="action-inner">' +
         '<button class="btn ghost" id="again">🎲 ' + L('again') + '</button>' +
         '<button class="btn" id="fix">✓ ' + L('confirm_next') + '</button></div>';
-      bar.querySelector('#again').onclick = draw;
+      /* 하루치로 뽑은 것이면 다시 뽑을 때도 남은 하루를 통째로 */
+      bar.querySelector('#again').onclick = current.next ? drawDay : draw;
       bar.querySelector('#fix').onclick = commit;
       if (wrap) wrap.classList.add('has-bar');
     }
 
     function draw() {
       var h = here();
-      stopEdit();
+      stopEdit(); drawRun = null;
       var btn = document.getElementById('go');
       if (btn) { btn.disabled = true; btn.textContent = L('drawing'); }
       setTimeout(function () {
         var games = h.length ? solveRound(h, nGames) : null;
-        if (!games) {
-          current = null;
-          renderPlay();
-          document.getElementById('p0').insertAdjacentHTML('beforeend',
-            '<div class="msg err"><b>' + L('infeasible') + '</b><br>' + diagnose(h) + '</div>');
-          return;
-        }
-        var nowG = currentGameIndex(round, games.length);
-        gameTab = nowG >= 0 ? nowG : 0;
-        current = {
-          round: round, games: games, sport: sport, tactic: tactic,
-          mode: abcFellBack ? 'free' : mode, prio: prio,
-          budget: usedBudget, flexAsked: budStart(),
-          pinsRelaxed: pinsRelaxed, abcFellBack: abcFellBack
-        };
-        /* 뽑자마자 저장 — 배치를 캡처해 단톡에 보내는 사이 창이 닫혀도 남게 */
-        persist();
-        renderPlay();
-        var goBtn = document.getElementById('go');
-        if (goBtn) goBtn.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        showDrawn(games ? drawnRound(games) : null, h);
       }, 10);
+    }
+    function showDrawn(R, h) {
+      current = R;
+      if (!R) {
+        renderPlay();
+        document.getElementById('p0').insertAdjacentHTML('beforeend',
+          '<div class="msg err"><b>' + L('infeasible') + '</b><br>' + diagnose(h) + '</div>');
+        return;
+      }
+      var nowG = currentGameIndex(round, R.games.length);
+      gameTab = nowG >= 0 ? nowG : 0;
+      /* 뽑자마자 저장 — 배치를 캡처해 단톡에 보내는 사이 창이 닫혀도 남게 */
+      persist();
+      renderPlay();
+      var goBtn = document.getElementById('go');
+      if (goBtn) goBtn.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    /* 하루치 뽑기. 몇 초 걸려서 조금씩 나눠 돌리고 버튼에 진행을 보여 준다.
+       그사이 명단 · 설정 · 날짜를 건드리면(persist) 옛 조건의 결과라 그만둔다. */
+    function drawDay() {
+      if (drawRun) return;
+      var h = here(), run = drawRun = {};
+      stopEdit(); renderPlay();
+      if (!h.length) { drawRun = null; showDrawn(null, h); return; }
+      var plan = dayPlanner(h);
+      (function turn() {
+        if (drawRun !== run) { renderPlay(); return; }
+        ['goDay', 'again'].forEach(function (id) {
+          var b = document.getElementById(id);
+          if (b) { b.disabled = true; b.textContent = L('day_drawing').replace('{p}', Math.round(plan.progress * 100)); }
+        });
+        setTimeout(function () {
+          if (drawRun === run && plan.step()) {
+            drawRun = null;
+            showDrawn(joinDay(plan.result), h);
+          } else turn();
+        }, 0);
+      })();
+    }
+    /* 라운드들 → 첫 라운드에 나머지를 매단 모양 */
+    function joinDay(rounds) {
+      if (!rounds) return null;
+      rounds[0].next = rounds.slice(1);
+      return rounds[0];
     }
 
     /* 다 해보기: 이번 라운드까지 쳐서 아직 안 서 본 신청 자리(주 · 가능)를 사람마다 */
@@ -4139,7 +4221,8 @@
           '<button class="ren" type="button" data-i="' + i + '" data-act="rename" title="' + L('rename_title') + '" aria-label="' + L('rename_title') + '">✎</button>' +
           /* 성별(남자겜 · 여자겜) — 추가 기능을 켰을 때만 */
           (useTags ? '<button class="restbtn" type="button" data-i="' + i + '" data-act="gender" aria-pressed="' + !!p.g + '">' +
-          L(p.g ? 'g_' + p.g : 'g_none') + '</button>' : '') + '</div>' +
+          L(p.g ? 'g_' + p.g : 'g_none') + '</button>' : '') +
+          '<button class="del" type="button" data-i="' + i + '" data-act="del">✕</button></div>' +
           '<div class="ptoggle">' + POS.map(function (P) {
             /* '어디든'인 사람은 아직 아무것도 안 고른 상태 — 칩을 눌러 고르기 시작한다 */
             var t = rawTier(p, P);
@@ -4155,8 +4238,11 @@
           /* ☕ 라운드마다 첫 경기는 쉬기(담타 등) — 되도록 첫 경기 대기로 둔다 */
           '<button class="restbtn" type="button" data-i="' + i + '" data-act="rest" aria-pressed="' + !!p.restFirst +
           '" title="' + L('rest_first') + ' — ' + L('rest_first_hint') + '" aria-label="' + L('rest_first') + '">☕</button>' +
-          '<input type="time" class="leave-input" data-i="' + i + '" value="' + (p.leave || '') + '" title="' + L('leave_title') + '">' +
-          '<button class="del" type="button" data-i="' + i + '" data-act="del">✕</button></div>';
+          ['come', 'leave'].map(function (k) {
+            return '<label class="stay">' + L(k + '_short') + '<input type="time" class="leave-input" data-i="' + i + '" data-k="' + k +
+              '" value="' + (p[k] || '') + '" title="' + L(k + '_title') + '" aria-label="' + p.name + ' ' + L(k + '_title') + '"></label>';
+          }).join('') +
+          '</div>';
       }).join('') : '<p class="muted" style="margin:2px 0 0">' + L('roster_empty') + '</p>';
 
       document.getElementById('p1').innerHTML =
@@ -4179,7 +4265,8 @@
         '<div class="row" style="margin-top:9px"><button class="btn ghost" id="bulkAdd">' + L('bulk_btn') + '</button></div>' +
         '<p class="muted" style="margin:10px 0 0">' + L(useTags ? 'bulk_hint' : 'bulk_hint_pos') + '<br>' + L('flex_player_hint') + '</p></div>' +
         '<div class="card"><p class="muted" style="margin:0">' + L('tier_hint') + '</p>' +
-        '<p class="muted" style="margin:8px 0 0">' + L('pin_hint') + '</p></div>' +
+        '<p class="muted" style="margin:8px 0 0">' + L('pin_hint') + '</p>' +
+        '<p class="muted" style="margin:8px 0 0">' + L('come_hint') + '</p></div>' +
         '<div class="card"><h3>' + L('bulk') + '</h3><div class="row">' +
         '<button class="btn ghost" id="allon">' + L('all_on') + '</button>' +
         '<button class="btn ghost" id="alloff">' + L('all_off') + '</button>' +
@@ -4256,7 +4343,9 @@
       [].forEach.call(document.querySelectorAll('.leave-input'), function (inp) {
         inp.onchange = function () {
           var idx = +this.getAttribute('data-i');
-          players[idx].leave = this.value || null;
+          var k = this.getAttribute('data-k');
+          players[idx][k] = this.value || null;
+          if (k === 'come' && !this.value) delete players[idx].come;
           current = null; persist(); renderPlay();
         };
       });
