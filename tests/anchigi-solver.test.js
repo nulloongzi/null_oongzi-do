@@ -15,6 +15,7 @@ const vm = require('node:vm');
 const htmlPath = path.join(__dirname, '..', 'anchigi.html');
 const html = fs.readFileSync(htmlPath, 'utf-8');
 const source = html.split('<script>')[1].split('</script>')[0];
+const imageSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'anchigi-image.js'), 'utf-8');
 
 function stubEl() {
     const el = {
@@ -58,7 +59,9 @@ function makeSandbox(seed) {
             addEventListener() { },
         },
     };
+    sandbox.window = sandbox;
     vm.createContext(sandbox);
+    vm.runInContext(imageSource, sandbox);   // 기록 탭 표가 쓴다
     vm.runInContext(source, sandbox);
     return sandbox;
 }

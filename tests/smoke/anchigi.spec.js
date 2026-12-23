@@ -199,6 +199,23 @@ test('확정: 기록에 쌓이고 지난 라운드로 넘어간다', async ({ pa
     await expect(page.locator('#p2 tbody tr')).toHaveCount(12);
     const played = await page.locator('#p2 tbody tr td:nth-child(2)').allInnerTexts();
     expect(played.every((x) => Number(x) > 0)).toBe(true);
+
+    // 경기마다 뛴 자리 · 휴식이 칸으로 — 자리 칩 수가 출전 수와 같다
+    await expect(page.locator('#p2 .rec th.g')).toHaveText(['1-1', '1-2', '1-3']);
+    const chips = await page.locator('#p2 .rec tbody tr').evaluateAll((trs) => trs.map((tr) => tr.querySelectorAll('.g .pos').length));
+    expect(chips).toEqual(played.map(Number));
+});
+
+test('기록: 경기별 배치가 없는 옛 저장본은 합계만 보여준다', async ({ page }) => {
+    await page.goto('/anchigi.html');
+    await seedRoster(page, 12);
+    await page.click('.tab[data-t="0"]');
+    await draw(page);
+    await page.locator('.action-bar #fix').click();
+    await page.evaluate(() => { window.pastRounds = []; window.renderStat(); });
+    await page.click('.tab[data-t="2"]');
+    await expect(page.locator('#p2 .rec')).toHaveCount(0);
+    await expect(page.locator('#p2 tbody tr')).toHaveCount(12);
 });
 
 test('날짜별: 새 날짜는 명단·기록이 따로, 돌아가면 그대로', async ({ page }) => {

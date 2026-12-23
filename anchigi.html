@@ -825,6 +825,107 @@
       background: #fffbe6;
     }
 
+    /* 누적 기록 — '이미지로 저장'의 누적표와 같은 모양. 좁은 화면에서는 이름을 왼쪽에 붙잡고
+       경기 칸만 옆으로 민다 */
+    .rec-wrap {
+      overflow-x: auto;
+      border: 1.5px solid var(--nurungji-dark);
+      border-radius: 14px;
+      background: #fff;
+      overscroll-behavior-x: contain;
+    }
+
+    table.rec {
+      min-width: 0;
+      border-collapse: separate;
+      border-spacing: 0;
+    }
+
+    .rec th,
+    .rec td {
+      border-bottom: 0;
+      padding: 0 2px;
+      height: 34px;
+      min-width: 32px;
+      text-align: center;
+    }
+
+    .rec th {
+      background: var(--nurungji-dark);
+      color: #fff;
+    }
+
+    .rec tbody tr:nth-child(even) td {
+      background: #fbf1d6;
+    }
+
+    .rec tbody tr:nth-child(odd) td {
+      background: #fff;
+    }
+
+    .rec tbody tr.hl td {
+      background: #ffe9a3;
+    }
+
+    .rec .nm {
+      position: sticky;
+      left: 0;
+      z-index: 1;
+      padding: 0 8px 0 10px;
+      text-align: left;
+      box-shadow: 1px 0 0 var(--line);
+    }
+
+    .rec td.nm {
+      font-size: 13px;
+      line-height: 1.15;
+    }
+
+    .rec .nm small {
+      display: block;
+      max-width: 84px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 10px;
+      font-weight: 500;
+      color: var(--nurungji-brown);
+    }
+
+    .rec .play {
+      font-size: 14px;
+      font-weight: 800;
+    }
+
+    .rec .rest {
+      color: var(--nurungji-brown);
+    }
+
+    .rec .rest-g {
+      font-size: 11.5px;
+      color: var(--nurungji-brown);
+    }
+
+    .rec .r1 {
+      border-left: 1px solid var(--line);
+    }
+
+    .rec .det {
+      padding: 0 12px;
+      text-align: left;
+      color: var(--nurungji-brown);
+    }
+
+    .rec th.det {
+      color: #fff;
+    }
+
+    .rec .g .pos {
+      min-width: 28px;
+      padding: 3px 4px;
+      border-radius: 7px;
+      line-height: 1.3;
+    }
+
     .muted {
       color: var(--nurungji-brown);
       font-size: 12.5px;
@@ -1335,7 +1436,7 @@
   </div>
 
   <script src="js/back-nav.js?v=73"></script>
-  <script src="js/anchigi-image.js?v=2"></script>
+  <script src="js/anchigi-image.js?v=3"></script>
   <script>
     /* ============================================================
        상수
@@ -4458,22 +4559,45 @@
     /* ============================================================
        화면 3 — 기록
        ============================================================ */
-    function renderStat() {
-      var rec = players.filter(function (p) { return stat[p.id]; });
-      var body = rec.map(function (p) {
+    /* 확정한 라운드의 경기마다 뛴 자리 · 휴식. 줄 순서와 내용은 그림 누적표와 같다 */
+    function recordTable() {
+      var T = window.anchigiImage.table(pastRounds, players);
+      function g1(i) { return i && T.cols[i].game === 1 ? ' r1' : ''; }   /* 라운드가 바뀌는 자리에 세로줄 */
+      return '<div class="rec-wrap" tabindex="0" role="region" aria-label="' + L('record_title') + '"><table class="rec"><thead><tr>' +
+        '<th class="nm">' + L('th_name') + '</th><th>' + L('th_play') + '</th><th>' + L('th_bench') + '</th>' +
+        T.cols.map(function (c, i) { return '<th class="g' + g1(i) + '">' + c.round + '-' + c.game + '</th>'; }).join('') +
+        '<th class="det">' + L('img_detail') + '</th></tr></thead><tbody>' +
+        T.rows.map(function (r) {
+          /* '오스틴(Austin)' 은 괄호 안을 아랫줄 작은 글씨로 — 이름 칸이 좁아야 경기가 더 보인다 */
+          var m = /^(.+?)\s*(\([^()]+\))$/.exec(r.name);
+          var sub = [m ? m[2] : '', r.late].filter(Boolean).join(' ');
+          return '<tr data-p="' + r.id + '"><td class="nm">' + (m ? m[1] : r.name) + (sub ? '<small>' + sub + '</small>' : '') + '</td>' +
+            '<td class="play">' + r.play + '</td><td class="rest">' + r.bench + '</td>' +
+            r.cells.map(function (v, i) {
+              return '<td class="g' + g1(i) + '">' + (v && v !== 'rest' ? '<span class="pos ' + v + '">' + POSCHIP(v) + '</span>'
+                : '<span class="rest-g">' + (v ? L('img_rest') : '–') + '</span>') + '</td>';
+            }).join('') + '<td class="det">' + r.detail + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    }
+    /* 경기별 배치가 남아 있지 않은 옛 저장본 — 합계(stat)만 보여준다 */
+    function totalsTable() {
+      var body = players.filter(function (p) { return stat[p.id]; }).map(function (p) {
         var s = st(p.id);
         return '<tr data-p="' + p.id + '"><td class="nm">' + p.name + '</td><td>' + s.play + '</td><td>' + s.bench + '</td>' +
           POS.map(function (P) {
             return '<td>' + (s.pos[P] ? '<span class="pos ' + P + '">' + s.pos[P] + '</span>' : '·') + '</td>';
           }).join('') + '</tr>';
       }).join('');
+      return body && '<div class="tscroll"><table><thead><tr><th>' + L('th_name') + '</th><th>' + L('th_play') + '</th><th>' + L('th_bench') + '</th>' +
+        POS.map(function (P) { return '<th title="' + POSNAME(P) + '">' + POSCHIP(P) + '</th>'; }).join('') +
+        '</tr></thead><tbody>' + body + '</tbody></table></div>';
+    }
+    function renderStat() {
+      var body = pastRounds.length && pastRounds.length === round - 1 ? recordTable() : totalsTable();
 
       document.getElementById('p2').innerHTML =
         '<div class="card"><h3>' + L('record_title') + '<span class="n">' + (round - 1) + L('rounds_confirmed_suf') + '</span></h3>' +
-        (body ? '<div class="tscroll"><table><thead><tr><th>' + L('th_name') + '</th><th>' + L('th_play') + '</th><th>' + L('th_bench') + '</th>' +
-          POS.map(function (P) { return '<th title="' + POSNAME(P) + '">' + POSCHIP(P) + '</th>'; }).join('') +
-          '</tr></thead><tbody>' + body + '</tbody></table></div>'
-          : '<p class="muted">' + L('stat_empty') + '</p>') +
+        (body || '<p class="muted">' + L('stat_empty') + '</p>') +
         '<p class="muted" style="margin:10px 0 0">' + L('stat_hint') + '</p></div>' +
 
         /* 날짜 기능 전에 보관해 둔 모임 — 남아 있을 때만(보기 · 지우기). 새로 보관하는 길은

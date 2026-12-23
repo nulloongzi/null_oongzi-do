@@ -8,6 +8,7 @@
 // 캔버스 안에는 이모지를 쓰지 않는다(docs/design-system.md §7-3).
 //
 //   window.anchigiImage.open()                      그림 창 열기
+//   window.anchigiImage.table(rounds, players)      기록 탭 표에 쓸 줄(주 자리 순)
 //   window.anchigiImage.summarize(rounds, players)  누적표 계산(화면과 무관 — tests/anchigi-image.test.js)
 (function () {
     var FONT = '"Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif';
@@ -198,8 +199,10 @@
 
     /* ===== 누적표 ===== */
 
-    function drawTable(rounds, players, logo) {
-        var L = window.L, T = summarize(rounds, players);
+    // 표 한 장에 필요한 줄 — 그림(drawTable)과 기록 탭(anchigi.html recordTable)이 같이 쓴다.
+    // summarize 에 주 자리(main) · 첫 경기(late: '2-1~') · 포지션 내역(detail)을 붙이고 자리끼리 모은다
+    function table(rounds, players) {
+        var T = summarize(rounds, players);
         var sport = rounds[rounds.length - 1].sport || 'v6';
         // 같은 자리끼리 모이게 — 주 자리 순(어디든은 맨 뒤), 같은 자리 안에서는 명단 순
         var rank = sport === 'v6' ? ['S', 'OH', 'OP', 'MB', 'Li'] : window.POS_BY_SPORT.v9;
@@ -210,12 +213,19 @@
             r.main = p && !window.isFlex(p) ? window.mainPosOf(p) : '';
             r.rank = (rank.indexOf(r.main) + 1 || 99) * 1000 + i;
             var at = T.cols[r.from];
-            // 늦게 온 사람은 이름 옆에 첫 경기
-            r.label = r.name + (r.from > 0 ? ' (' + at.round + '-' + at.game + '~)' : '');
+            r.late = r.from > 0 ? at.round + '-' + at.game + '~' : '';
             r.detail = Object.keys(r.pos).sort(function (a, b) { return r.pos[b] - r.pos[a]; })
                 .map(function (k) { return window.POSCHIP(k) + ' ' + r.pos[k]; }).join(' · ');
         });
         T.rows.sort(function (a, b) { return a.rank - b.rank; });
+        return T;
+    }
+
+    function drawTable(rounds, players, logo) {
+        var L = window.L, T = table(rounds, players);
+        var sport = rounds[rounds.length - 1].sport || 'v6';
+        // 늦게 온 사람은 이름 옆에 첫 경기
+        T.rows.forEach(function (r) { r.label = r.name + (r.late ? ' (' + r.late + ')' : ''); });
 
         var probe = document.createElement('canvas').getContext('2d');
         function widest(key, title, px, wt) {
@@ -514,5 +524,5 @@
         pick(0);
     }
 
-    window.anchigiImage = { open: open, summarize: summarize, teamSize: teamSize };
+    window.anchigiImage = { open: open, summarize: summarize, table: table, teamSize: teamSize };
 })();
