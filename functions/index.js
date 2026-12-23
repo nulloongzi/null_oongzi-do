@@ -1832,6 +1832,42 @@ exports.reverseGeocode = onCall(
 );
 
 // ══════════════════════════════════════════════════════════
+// '내 장소' 주소·장소 찾기(앱). 적는 동안 고를 목록을 준다: 카카오 주소 검색 + 장소 검색.
+// 웹은 카카오 지도 SDK 로 직접 찾는다. 찾은 말은 집 주소일 수 있어 로그에 남기지 않는다.
+// ══════════════════════════════════════════════════════════
+var placeSearchLib = require("./lib/place-search");
+exports.searchPlaces = onCall(
+    { secrets: [KAKAO_REST_API_KEY] },
+    async function (request) {
+        if (!request.auth) throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
+        var q = placeSearchLib.cleanQuery(request.data);
+        if (!q) throw new HttpsError("invalid-argument", "두 글자 이상 적어 주세요.");
+        var headers = { Authorization: "KakaoAK " + providerHttp.secretValue(KAKAO_REST_API_KEY) };
+        async function ask(path) { // 실패하면 null
+            try {
+                var res = await providerHttp.get(providerHttp.KAKAO_LOCAL_HOST, path, headers);
+                if (!providerHttp.isOk(res.status)) throw new Error("HTTP " + res.status);
+                return providerHttp.parseJson(res.body).documents || [];
+            } catch (e) {
+                console.error("searchPlaces 실패:", e && e.message);
+                return null;
+            }
+        }
+        async function askPlaces() {
+            var found = null, words = pure.placeQueryVariants(q);
+            for (var i = 0; i < words.length && !(found && found.length); i++) {
+                found = await ask(placeSearchLib.placePath(words[i]));
+                if (!found) break;
+            }
+            return found;
+        }
+        var got = await Promise.all([ask(placeSearchLib.addressPath(q)), askPlaces()]);
+        if (!got[0] && !got[1]) throw new HttpsError("unavailable", "검색하지 못했습니다.");
+        return { items: placeSearchLib.hits(got[0], got[1]) };
+    }
+);
+
+// ══════════════════════════════════════════════════════════
 // '내 장소' 지도 경로 — 출발 → (들를 팀) → 도착의 실제 길. 카카오 경로 API(하루 무료 한도 안에서만).
 // 좌표는 이용자의 집·회사일 수 있다: 저장하지 않고 로그에도 남기지 않는다.
 // 실패·한도 초과는 unavailable → 화면이 직선 어림으로 대신 그린다.

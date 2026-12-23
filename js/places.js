@@ -38,6 +38,25 @@
         try { localStorage.setItem(KEY, JSON.stringify(d)); return true; } catch (e) { return false; }
     };
 
+    // ── 주소·장소 검색 결과를 고르기 좋은 한 모양으로 ──
+    // 카카오 주소 검색과 장소(키워드) 검색 결과를 합친다. 주소가 먼저. 서버 functions/lib/place-search.js 와 같은 규칙
+    window.placeHits = function (addrs, places) {
+        var seen = {};
+        return (addrs || []).map(function (a) {
+            var r = a.road_address, j = a.address;
+            return {
+                name: (r && r.building_name) || '', road: (r && r.address_name) || '',
+                jibun: (j && j.address_name) || (r ? '' : a.address_name) || '', lat: +a.y, lng: +a.x
+            };
+        }).concat((places || []).map(function (p) {
+            return { name: p.place_name || '', road: p.road_address_name || '', jibun: p.address_name || '', lat: +p.y, lng: +p.x };
+        })).filter(function (h) {
+            var key = h.name + '|' + (h.road || h.jibun);
+            if (!isFinite(h.lat) || !isFinite(h.lng) || seen[key]) return false;
+            return (seen[key] = true);
+        }).slice(0, 10);
+    };
+
     // ── 계산 ──
     window.placeKm = function (a, b) {
         var r = Math.PI / 180;

@@ -36,8 +36,9 @@ js/                 ← 기능별 JS 모듈
   support-push.js   ← 답글 푸시 받기(권한·구독). 받는 쪽은 루트 sw.js(캐시 안 함)
   support.js        ← 고객센터(support.html): 내가 보낸 신고·문의와 답글
   places.js         ← 내 장소(집·회사)에서 갈 수 있는 팀 계산·기기 저장(앱 my_places.dart 와 같은 식)
-  places-map.js     ← 내 장소 지도: 실제 경로 불러오기(서버 placeRoute)와 경로선·보라 핀 그리기
-  places-ui.js      ← 내 장소 아래 패널(출발·도착·들를 곳)과 장소 창. docs/places.md
+  places-map.js     ← 내 장소 지도: 실제 경로 불러오기(서버 placeRoute)와 경로선·핀 그리기
+  places-ui.js      ← 내 장소 아래 패널(출발·도착·들를 곳). docs/places.md
+  places-pick.js    ← 내 장소 정하기: 찾기 → 지도에서 확인 → 이름(#placesOverlay·#placeSpot)
   app.js            ← 초기화 오케스트레이션
 functions/          ← Cloud Functions (운영자 알림·처리함, 관리 스크립트)
 assets/             ← 이미지 에셋
