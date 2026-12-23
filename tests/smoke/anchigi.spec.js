@@ -13,6 +13,7 @@
 //  · 확정 → 기록 · 지난 라운드
 //  · 날짜별 안치기 · 뽑아 둔 배치 저장 · 이름 바꾸기 · ☕ 첫 경기 쉬기
 'use strict';
+/* global window, navigator */
 
 const { test, expect } = require('@playwright/test');
 
@@ -271,4 +272,40 @@ test('☕ 첫 경기 쉬기: 첫 경기 대기에 ☕ 로 뜬다', async ({ page
     await page.click('.tab[data-t="0"]');
     await draw(page);
     await expect(page.locator('.game .bench').first()).toContainText('☕ 선수1');
+});
+
+test('이미지로 저장: 누적표 + 라운드마다 한 장, 저장 · 보내기 · 뒤로가기', async ({ page }) => {
+    const errors = [];
+    collectPageErrors(page, errors);
+    // 폰처럼 파일 공유가 되는 브라우저를 흉내 낸다
+    await page.addInitScript(() => {
+        window.sharedFiles = [];
+        navigator.canShare = () => true;
+        navigator.share = (d) => { window.sharedFiles = d.files.map((f) => f.name); return Promise.resolve(); };
+    });
+    await page.goto('/anchigi.html');
+    await seedRoster(page, 14);
+    await page.click('.tab[data-t="0"]');
+    await draw(page);
+    await page.locator('.action-bar #fix').click();
+    // 확정만 하고 아직 안 뽑았어도 지난 라운드를 저장할 수 있다
+    await expect(page.locator('.img-btn')).toHaveCount(1);
+    await draw(page);
+    await expect(page.locator('.img-btn')).toHaveCount(1);
+
+    await page.click('.img-btn');
+    await expect(page.locator('.img-pick button')).toHaveText(['누적표', '1R', '2R']);
+    await page.locator('.img-pick button').nth(2).click();
+    await expect.poll(() => page.locator('.img-view img').evaluate((i) => i.naturalHeight > i.naturalWidth)).toBe(true);
+
+    const [file] = await Promise.all([page.waitForEvent('download'), page.click('.img-acts [data-a="one"]')]);
+    expect(file.suggestedFilename()).toMatch(/^anchigi-\d{4}-\d\d-\d\d-2R\.png$/);
+    await page.click('.img-acts [data-a="all"]');
+    expect(await page.evaluate(() => window.sharedFiles.length)).toBe(3);
+
+    // 뒤로가기는 페이지를 떠나지 않고 창만 닫는다
+    await page.goBack();
+    await expect(page.locator('.img-dlg')).toHaveCount(0);
+    await expect(page.locator('.action-bar')).toBeVisible();
+    expect(errors, errors.map(String).join('\n')).toEqual([]);
 });

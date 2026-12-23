@@ -863,6 +863,61 @@
       opacity: .8;
     }
 
+    /* 이미지로 저장 — 가운데 팝업(js/anchigi-image.js) */
+    .img-dim {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      background: rgba(93, 64, 55, .35);
+    }
+    .img-dlg {
+      width: 100%;
+      max-width: 460px;
+      max-height: 100%;
+      display: flex;
+      flex-direction: column;
+      background: #fff;
+      border-radius: 20px;
+      box-shadow: var(--shadow);
+      padding: 14px 16px 12px;
+    }
+    .img-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 17px;
+      font-weight: 800;
+    }
+    .img-x {
+      width: 44px;
+      height: 44px;
+      margin: -6px -10px -6px 0;
+      border: 0;
+      background: transparent;
+      color: var(--nurungji-brown);
+      font-size: 17px;
+      cursor: pointer;
+    }
+    .img-body { display: flex; flex-direction: column; min-height: 0; margin-top: 8px; }
+    .img-pick { flex: none; overflow-x: auto; }
+    .img-pick button { min-width: 52px; white-space: nowrap; }
+    .img-view {
+      min-height: 0;
+      overflow: auto;
+      margin: 10px 0;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--nurungji-bg);
+    }
+    .img-view img { display: block; width: 100%; }
+    .img-acts { flex: none; display: flex; gap: 8px; }
+    .img-acts .btn { flex: 1; }
+    .img-hint { flex: none; margin: 8px 0 0; text-align: center; font-size: 12px; }
+
     /* 경기 선택 — 지금 뛰는 경기에 점을 찍는다 */
     .seg.gsel {
       margin-bottom: 11px;
@@ -1271,6 +1326,8 @@
     <section id="p3" style="display:none"></section>
   </div>
 
+  <script src="js/back-nav.js?v=73"></script>
+  <script src="js/anchigi-image.js?v=1"></script>
   <script>
     /* ============================================================
        상수
@@ -1432,6 +1489,13 @@
         seat_ch: '차', seat_fch: '앞차', seat_bch: '빽차',
         seat_lb: '레프트백', seat_cb: '백센터', seat_cb2: '센터백', seat_rb: '라이트백', seat_bk: '백',
         tsize_title: '팀 인원', tsize_hint: '팀마다 2~9명으로 고를 수 있고, 두 팀 인원이 달라도 돼요. 9명보다 적으면 그 인원에 맞는 자리만 쓰고, 속공은 고른 포메이션의 속공 수를 넘지 않아요.',
+        img_btn: '이미지로 저장', img_close: '닫기', img_making: '그림을 그리고 있어요…',
+        img_fail: '그림을 만들지 못했어요. 잠시 후 다시 해 주세요.',
+        img_table: '누적표', img_table_title: '출전 · 대기 누적표', img_round_title: '{n}R 배치', img_detail: '포지션 내역',
+        img_rest: '휴', img_people: '{n}명', img_games: '{n}경기', img_team_size: '팀당 {n}명', img_no_rest2: '2연속 휴식 0명',
+        img_pairs: '한 팀이 된 짝 {a}/{b} · 가장 자주 만난 짝 {c}번({d}쌍)', img_brand: '누룽지도 안치기',
+        img_save_one: '이 그림 저장', img_save_all: '{n}장 모두 저장', img_share_all: '{n}장 모두 보내기',
+        img_hint: '저장이 안 되면 그림을 길게 눌러 주세요.',
         edit_btn: '사람 바꾸기', edit_done: '다 바꿨어요', edit_undo: '되돌리기', edit_out: '대기로 빼기',
         edit_hint: '같은 경기에서 바꿀 두 사람을 차례로 누르세요. 대기 중인 사람이나 빈자리도 돼요. 대신 들어갈 사람이 없으면 그 사람을 누르고 <b>대기로 빼기</b>를 누르세요.',
         edit_off: '명단에서 고르지 않은 자리: ', edit_tag: '손으로 바꿈',
@@ -1582,6 +1646,13 @@
         seat_ch: 'Mid', seat_fch: 'Front mid', seat_bch: 'Back mid',
         seat_lb: 'Left back', seat_cb: 'Back centre', seat_cb2: 'Centre back', seat_rb: 'Right back', seat_bk: 'Back',
         tsize_title: 'Players per team', tsize_hint: 'Each team can have 2 to 9 players, and the two teams can differ. Below 9, only the needed roles are used, and the number of quicks stays within the formations you picked.',
+        img_btn: 'Save as images', img_close: 'Close', img_making: 'Drawing the images…',
+        img_fail: 'Could not make the images. Please try again in a moment.',
+        img_table: 'Table', img_table_title: 'Play & rest table', img_round_title: 'Round {n} lineup', img_detail: 'Positions',
+        img_rest: 'rest', img_people: '{n} players', img_games: '{n} games', img_team_size: '{n} per team', img_no_rest2: 'No back-to-back rest',
+        img_pairs: 'Teammate pairs {a}/{b} · most frequent pair {c}× ({d})', img_brand: 'Nulloongzi-do Anchigi',
+        img_save_one: 'Save this image', img_save_all: 'Save all {n}', img_share_all: 'Share all {n}',
+        img_hint: 'If saving does not work, press and hold the image.',
         edit_btn: 'Swap players', edit_done: 'Done', edit_undo: 'Undo', edit_out: 'To bench',
         edit_hint: 'Tap two people in the same game to swap them. Benched players and empty seats work too. To take someone out without a replacement, tap them and then <b>To bench</b>.',
         edit_off: 'Not a seat they picked: ', edit_tag: 'edited',
@@ -3204,6 +3275,11 @@
     }
     function here() { return players.filter(function (p) { return p.here; }); }
 
+    /* 누적표 · 라운드 배치를 그림으로 — 그리기와 창은 js/anchigi-image.js */
+    function IMG_BTN() {
+      return '<button type="button" class="btn ghost img-btn" style="padding:7px 12px;font-size:12.5px">🖼 ' + L('img_btn') + '</button>';
+    }
+
     function renderPlay() {
       if (!current) stopEdit();
       var h = here(), n = h.length, spA = teamSpan(0), spB = teamSpan(1);
@@ -3409,6 +3485,7 @@
           '</div></div>';
         /* 뽑은 배치에서 몇 명만 손으로 바꾸기 */
         s += '<div class="row" id="editrow" style="margin:0 0 11px;justify-content:flex-end">' +
+          (editing ? '' : IMG_BTN()) +
           (editing && editUndo.length ? '<button type="button" class="btn ghost" data-e="undo" style="padding:7px 12px;font-size:12.5px">↩ ' + L('edit_undo') + '</button>' : '') +
           '<button type="button" class="btn ghost" data-e="toggle" aria-pressed="' + editing + '" style="padding:7px 12px;font-size:12.5px">' +
           (editing ? '✓ ' + L('edit_done') : '✎ ' + L('edit_btn')) + '</button></div>' +
@@ -3434,7 +3511,9 @@
 
       if (pastRounds.length) {
         s += '<div class="card"><h3>' + L('past_title') + '<span class="n">' + pastRounds.length + L('past_unit') + '</span></h3>' +
-          '<p class="muted" style="margin:0 0 10px">' + L('past_hint') + '</p>';
+          '<p class="muted" style="margin:0 0 10px">' + L('past_hint') + '</p>' +
+          /* 뽑아 둔 배치가 있으면 그 위에 이미 있다 */
+          (current ? '' : '<div class="row" style="margin:0 0 11px">' + IMG_BTN() + '</div>');
         for (var pr = pastRounds.length - 1; pr >= 0; pr--) {
           var R = pastRounds[pr];
           /* 지난 라운드는 전부 접어 둔다 — 지금 라운드가 화면을 차지해야 한다 */
@@ -3461,6 +3540,8 @@
       document.getElementById('p0').innerHTML = s;
       renderActionBar();
 
+      var imgBtn = document.querySelector('#p0 .img-btn');
+      if (imgBtn) imgBtn.onclick = function () { window.anchigiImage.open(); };
       document.getElementById('ng').onchange = function () { nGames = +this.value; persist(); renderPlay(); };
       document.getElementById('fx').onchange = function () { flexSlots = +this.value; current = null; persist(); renderPlay(); };
       document.getElementById('mode').onclick = function (e) {
@@ -3513,7 +3594,7 @@
       };
       var editEl = document.getElementById('editrow');
       if (editEl) editEl.onclick = function (e) {
-        var b = e.target.closest('button'); if (!b) return;
+        var b = e.target.closest('[data-e]'); if (!b) return;
         if (b.getAttribute('data-e') === 'undo') {
           var u = editUndo.pop();
           if (u) current.games[u.gi] = JSON.parse(u.was);
