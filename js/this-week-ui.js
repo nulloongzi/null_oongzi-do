@@ -191,15 +191,19 @@
         dayBox.scrollLeft = keepScroll;
     }
 
-    function openRef(it) {
-        window.topBar.close();
-        if (it.refType === 'club') {
+    // 팀·크루 상세로(필요하면 탭을 옮긴다). 내 장소(places-ui.js)도 쓴다
+    window.openPlayRef = function (type, id) {
+        if (type === 'club') {
             if (window.currentTab !== 'clubs' && window.switchTab) window.switchTab('clubs');
-            if (window.openClubDetail) window.openClubDetail(it.refId);
+            if (window.openClubDetail) window.openClubDetail(id);
         } else {
             if (window.currentTab !== 'pickup' && window.switchTab) window.switchTab('pickup');
-            if (window.openPickupDetail) window.openPickupDetail(it.refId);
+            if (window.openPickupDetail) window.openPickupDetail(id);
         }
+    };
+    function openRef(it) {
+        window.topBar.close();
+        window.openPlayRef(it.refType, it.refId);
     }
 
     function buildRow(it) {

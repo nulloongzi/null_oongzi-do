@@ -32,7 +32,7 @@
          dynamic-subset 이면 아직 안 받은 글자가 카드에 대체 폰트로 찍힌다. 규칙: docs/design-system.md §1 -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable.css">
     <!-- ?v=N: JS/CSS 수정 후 배포할 때마다 버전을 올려 캐시 무효화 (returning user 혼합버전 방지) -->
-    <link rel="stylesheet" href="css/main.css?v=51">
+    <link rel="stylesheet" href="css/main.css?v=52">
 
     <!-- Firebase compat SDK -->
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
@@ -42,17 +42,17 @@
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-storage-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-functions-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-analytics-compat.js"></script>
-    <script src="js/firebase-init.js?v=72"></script>
-    <script src="js/dom-utils.js?v=72"></script>
-    <script src="js/urgent.js?v=72"></script>
-    <script src="js/this-week.js?v=72"></script>
-    <script src="js/back-nav.js?v=72"></script>
-    <script src="js/spring.js?v=72"></script>
-    <script src="js/toast.js?v=72"></script>
-    <script src="js/field-error.js?v=72"></script>
-    <script src="js/dialog.js?v=72"></script>
+    <script src="js/firebase-init.js?v=73"></script>
+    <script src="js/dom-utils.js?v=73"></script>
+    <script src="js/urgent.js?v=73"></script>
+    <script src="js/this-week.js?v=73"></script>
+    <script src="js/back-nav.js?v=73"></script>
+    <script src="js/spring.js?v=73"></script>
+    <script src="js/toast.js?v=73"></script>
+    <script src="js/field-error.js?v=73"></script>
+    <script src="js/dialog.js?v=73"></script>
     <!-- 소셜 로그인 진행 오버레이 — 첫 페인트 전에 상태를 잡아야 해서 head에서 로드 -->
-    <script src="js/auth-loading.js?v=72"></script>
+    <script src="js/auth-loading.js?v=73"></script>
 
 
     <!-- QR 코드 (인스타 스토리 카드의 ?spot= 딥링크) — 폰트와 동일 CDN(jsDelivr) 핀.
@@ -143,6 +143,7 @@
                 <button type="button" id="filterBtnIcon" class="filter-btn" aria-expanded="false" aria-controls="filterFields"><span data-i18n="tb_filter">지역·요일·대상 고르기</span><span id="filterBadge" class="filter-badge"></span></button>
                 <button type="button" id="langToggle" class="lang-toggle" onclick="toggleLang()" aria-label="언어 바꾸기 / Change language"><span id="langToggleLabel">EN</span></button>
             </div>
+            <button type="button" id="plOpen" class="filter-btn pl-open" data-i18n="pl_open">🏠 내 장소에서 찾기</button>
             <div id="filterFields" class="fs-body" hidden>
                 <!-- 급구·회원 모집 깃발. 앱 필터 시트의 같은 두 칩(ug_filter · rc_filter) -->
                 <div class="fs-section">
@@ -609,6 +610,47 @@
         </div>
     </div>
 
+    <!-- 내 장소: 집·회사 등에서 갈 수 있는 팀·픽업 (js/places-ui.js). 검색 창에서 연다 -->
+    <div id="placesOverlay" class="reg-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="plTitle">
+        <div class="reg-modal-content pl-modal">
+            <div class="reg-modal-header">
+                <h3 id="plTitle" data-i18n="pl_title">내 장소에서 찾기</h3>
+                <button type="button" id="plClose" class="reg-modal-close" aria-label="닫기" data-i18n-aria="dlg_close">×</button>
+            </div>
+            <div class="reg-modal-body">
+                <div id="plChips" class="chip-group"></div>
+                <form id="plForm" novalidate>
+                    <p class="tb-sub" data-i18n="pl_private">장소는 이 기기에만 저장해요. 최대 5곳까지 담을 수 있어요.</p>
+                    <div class="reg-form-group">
+                        <label for="plName" data-i18n="pl_name_label">장소 이름</label>
+                        <div id="plNames" class="chip-group"></div>
+                        <input type="text" id="plName" maxlength="12" autocomplete="off" placeholder="예: 자취방" data-i18n-placeholder="pl_name_ph">
+                    </div>
+                    <div class="reg-form-group">
+                        <label for="plAddr" data-i18n="pl_addr_label">주소나 근처 역·건물 이름</label>
+                        <div class="pl-addr">
+                            <input type="text" id="plAddr" maxlength="100" autocomplete="off" placeholder="예: 건대입구역" data-i18n-placeholder="pl_addr_ph">
+                            <button type="button" id="plMap" class="filter-btn" data-i18n="reg_addr_find">지도에서 찾기</button>
+                        </div>
+                    </div>
+                    <button type="submit" id="plSave" class="reg-submit-btn" data-i18n="pl_save">이 장소 담기</button>
+                </form>
+                <div id="plFind">
+                    <div class="pl-where"><span id="plAddrLine"></span><button type="button" id="plDelete" data-i18n="pl_del">장소 지우기</button></div>
+                    <div id="plModes" class="tw-chips"></div>
+                    <div class="pl-selects">
+                        <select id="plTo" aria-label="주변 또는 가는 길" data-i18n-aria="pl_to_label"></select>
+                        <select id="plTime" aria-label="걸리는 시간" data-i18n-aria="pl_time_label"></select>
+                        <select id="plDay" aria-label="요일" data-i18n-aria="pl_day_label"></select>
+                    </div>
+                    <p id="plCount" class="pl-count" role="status"></p>
+                    <ul id="plList" class="pl-list"></ul>
+                    <p class="tb-sub" data-i18n="pl_note">시간은 직선거리로 어림했어요. 강이나 산을 돌아가면 더 걸리니, 정확한 시간은 길찾기에서 확인해 주세요.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Map Picker -->
     <div id="mapPickerOverlay" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 9999; pointer-events: none;">
         <img src="./assets/marker_yellow.png" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -100%); width: 40px; opacity: 0.6; filter: drop-shadow(0 5px 5px rgba(93,64,55,0.5));">
@@ -632,38 +674,40 @@
     <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js"></script>
 
     <!-- App modules (순서 중요) -->
-    <script src="js/i18n.js?v=72"></script>
-    <script src="js/data.js?v=72"></script>
-    <script src="js/pickup-filter.js?v=72"></script>
-    <script src="js/pickup-data.js?v=72"></script>
-    <script src="js/profile.js?v=72"></script>
-    <script src="js/friends.js?v=72"></script>
-    <script src="js/friends-share.js?v=72"></script>
-    <script src="js/inbox-card.js?v=72"></script>
-    <script src="js/auth.js?v=72"></script>
-    <script src="js/social-auth.js?v=72"></script>
-    <script src="js/lunchbox.js?v=72"></script>
-    <script src="js/share.js?v=72"></script>
-    <script src="js/my-card.js?v=72"></script>
-    <script src="js/insta-embed.js?v=72"></script>
-    <script src="js/map-core.js?v=72"></script>
-    <script src="js/support-receipts.js?v=72"></script>
-    <script src="js/support-push.js?v=72"></script>
-    <script src="js/data-trust.js?v=72"></script>
-    <script src="js/club-detail.js?v=72"></script>
-    <script src="js/filters.js?v=72"></script>
-    <script src="js/registration.js?v=72"></script>
-    <script src="js/verification.js?v=72"></script>
-    <script src="js/pickup-ui.js?v=72"></script>
-    <script src="js/tabs.js?v=72"></script>
-    <script src="js/pickup-host.js?v=72"></script>
-    <script src="js/pickup-detail.js?v=72"></script>
-    <script src="js/popup-motion.js?v=72"></script>
-    <script src="js/droplet.js?v=72"></script>
-    <script src="js/top-bar.js?v=72"></script>
-    <script src="js/top-panels.js?v=72"></script>
-    <script src="js/this-week-ui.js?v=72"></script>
-    <script src="js/app.js?v=72"></script>
-    <script src="js/app-banner.js?v=72"></script>
+    <script src="js/i18n.js?v=73"></script>
+    <script src="js/data.js?v=73"></script>
+    <script src="js/pickup-filter.js?v=73"></script>
+    <script src="js/pickup-data.js?v=73"></script>
+    <script src="js/profile.js?v=73"></script>
+    <script src="js/friends.js?v=73"></script>
+    <script src="js/friends-share.js?v=73"></script>
+    <script src="js/inbox-card.js?v=73"></script>
+    <script src="js/auth.js?v=73"></script>
+    <script src="js/social-auth.js?v=73"></script>
+    <script src="js/lunchbox.js?v=73"></script>
+    <script src="js/share.js?v=73"></script>
+    <script src="js/my-card.js?v=73"></script>
+    <script src="js/insta-embed.js?v=73"></script>
+    <script src="js/map-core.js?v=73"></script>
+    <script src="js/support-receipts.js?v=73"></script>
+    <script src="js/support-push.js?v=73"></script>
+    <script src="js/data-trust.js?v=73"></script>
+    <script src="js/club-detail.js?v=73"></script>
+    <script src="js/filters.js?v=73"></script>
+    <script src="js/registration.js?v=73"></script>
+    <script src="js/verification.js?v=73"></script>
+    <script src="js/pickup-ui.js?v=73"></script>
+    <script src="js/tabs.js?v=73"></script>
+    <script src="js/pickup-host.js?v=73"></script>
+    <script src="js/pickup-detail.js?v=73"></script>
+    <script src="js/popup-motion.js?v=73"></script>
+    <script src="js/droplet.js?v=73"></script>
+    <script src="js/top-bar.js?v=73"></script>
+    <script src="js/top-panels.js?v=73"></script>
+    <script src="js/this-week-ui.js?v=73"></script>
+    <script src="js/places.js?v=73"></script>
+    <script src="js/places-ui.js?v=73"></script>
+    <script src="js/app.js?v=73"></script>
+    <script src="js/app-banner.js?v=73"></script>
 </body>
 </html>

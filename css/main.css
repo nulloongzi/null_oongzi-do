@@ -2083,6 +2083,47 @@
         }
         .rc-check input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--nurungji-yellow); }
 
+        /* 내 장소에서 찾기 (js/places-ui.js) */
+        .pl-open { width: 100%; margin: -8px 0 16px; }
+        .pl-open::after, .pl-addr .filter-btn::after { content: none; }
+        .pl-modal { background: #fffefa; color: var(--nurungji-dark); }
+        .pl-modal [hidden] { display: none; }
+        .pl-modal .reg-modal-close { width: 44px; height: 44px; margin: -10px -12px -10px 0; border: 0; background: none; color: var(--nurungji-brown); }
+        .pl-modal .chip { font-family: inherit; }
+        #plForm .reg-form-group { margin-top: 14px; }
+        #plNames { margin-bottom: 8px; }
+        .pl-addr { display: flex; gap: 8px; }
+        .pl-addr input { flex: 1; min-width: 0; }
+        .pl-addr .filter-btn { flex: none; padding: 0 12px; }
+        .pl-where { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; color: #6d5d55; }
+        .pl-where span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .pl-where button {
+            flex: none; min-height: 36px; padding: 0 4px; border: 0; background: none;
+            color: var(--nurungji-brown); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer;
+        }
+        #plModes { flex-wrap: wrap; overflow: visible; margin-top: 4px; }
+        #plModes .chip { flex: none; padding: 8px 12px; font-size: 13px; white-space: nowrap; }
+        .pl-selects { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+        .pl-selects select {
+            flex: 1 1 auto; min-width: 0; max-width: 100%; min-height: 44px; padding: 0 8px;
+            border: 1px solid #eadfce; border-radius: var(--radius-input);
+            background: var(--white); color: var(--nurungji-dark); font: inherit; font-size: 14px; font-weight: 700;
+        }
+        .pl-count { margin: 14px 2px 8px; font-size: 14px; font-weight: 800; }
+        .pl-list { list-style: none; margin: 0; padding: 0; }
+        .pl-row {
+            display: flex; align-items: center; gap: 10px; margin-bottom: 8px; padding-right: 12px;
+            background: var(--white); border: 1px solid rgba(141, 110, 99, 0.15); border-radius: 14px;
+        }
+        .pl-row-main {
+            flex: 1; min-width: 0; display: block; padding: 10px 0 10px 12px; border: 0; background: none;
+            color: inherit; font: inherit; text-align: left; cursor: pointer;
+        }
+        .pl-row-main > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .pl-row-top b { margin-right: 6px; font-size: 13px; color: var(--urgent-ink); }
+        .pl-row-name { margin-top: 2px; font-size: 14px; font-weight: 800; }
+        .pl-row-sub { font-size: 12px; color: #6d5d55; }
+
         /* 🍚 여기 자리 있어요? 전체 목록 창 — 칩은 고정, 줄만 스크롤 */
         .tb-panel.tw-sheet, #searchPanel { display: flex; flex-direction: column; padding-bottom: 0; overflow: hidden; }
         .tw-chips {

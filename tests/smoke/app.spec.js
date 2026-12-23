@@ -1063,3 +1063,75 @@ test('릴스 미리보기: 라벨을 길게 누르면 열리고, 커버에서 �
     expect(menus.filter((m) => !m.blocked || m.tag === 'IMG')).toEqual([]);
     await ctx.close();
 });
+
+test('내 장소: 담고, 수단·가는 길로 찾고, 상세로 간다. 장소는 기기에만', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await page.evaluate(() => {
+        window.clubs = window.allClubs = [
+            { id: 'a', name: '강남 배구단', address: '서울 강남구 역삼로 1', schedule: '화 19:00~22:00, 목 19:00~22:00', lat: 37.50, lng: 127.04, target: '성인' },
+            { id: 'b', name: '분당 스파이크', address: '경기 성남시 분당구', schedule: '토 14:00~17:00', lat: 37.41, lng: 127.08, target: '성인' }
+        ];
+        window.pickupGames = [{ id: 'p', title: '잠실 픽업', address: '서울 송파구 올림픽로', schedule: '일 10:00~13:00', lat: 37.5133, lng: 127.1001 }];
+        window.__track = [];
+        window.track = (n, p) => window.__track.push([n, p]);
+        window.geocodeOrPlace = (q) => q === '없는곳' ? Promise.reject(new Error('GEOCODE_FAIL'))
+            : Promise.resolve(q === '강남역' ? { lat: 37.4979, lng: 127.0276, placeName: '강남역', roadAddress: '서울 강남구 강남대로 396' }
+                : { lat: 37.2659, lng: 127.0001, placeName: '수원역', roadAddress: '경기 수원시 팔달구' });
+        window.openClubDetail = (id) => { window.__opened = id; };
+    });
+    await page.locator('#tbSearch').click();
+    await page.locator('#plOpen').click();
+    await expect(page.locator('#plForm')).toBeVisible();
+    await expect(page.locator('#searchPanel')).toBeHidden();
+
+    // 빈 칸 · 못 찾은 이름은 칸 아래에
+    await page.locator('#plSave').click();
+    await expect(page.locator('#plForm .field-error')).toHaveCount(2);
+    await page.locator('#plNames .chip').nth(1).click();
+    await page.locator('#plAddr').fill('없는곳');
+    await page.locator('#plSave').click();
+    await expect(page.locator('#plAddr-err')).toBeVisible();
+    await page.locator('#plAddr').fill('강남역');
+    await page.locator('#plSave').click();
+    await expect(page.locator('#plAddrLine')).toHaveText('강남역 · 서울 강남구 강남대로 396');
+    await expect(page.locator('.pl-row')).toHaveCount(3); // 대중교통 60분
+    await expect(page.locator('.pl-row-name').first()).toHaveText('강남 배구단');
+    await page.locator('#plModes .chip').first().click(); // 도보 60분
+    await expect(page.locator('.pl-row')).toHaveCount(1);
+    await expect(page.locator('.pl-row a')).toHaveAttribute('href', /^https:\/\/map\.kakao\.com\/link\/by\/walk\//);
+
+    // 둘째 장소 → 가는 길
+    await page.locator('#plChips .chip').last().click();
+    await page.locator('#plNames .chip').first().click();
+    await page.locator('#plAddr').fill('수원역');
+    await page.locator('#plSave').click();
+    await page.locator('#plModes .chip').last().click(); // 자가용
+    await page.locator('#plTo').selectOption('0');
+    await page.locator('#plTime').selectOption('30');
+    await expect(page.locator('.pl-row-name')).toHaveText(['강남 배구단', '분당 스파이크']);
+    await expect(page.locator('.pl-row-top b').first()).toHaveText(/더|extra/);
+    await page.locator('#plDay').selectOption('화');
+    await expect(page.locator('.pl-row-name')).toHaveText(['강남 배구단']);
+
+    // 가로로 넘치지 않는다
+    expect(await page.evaluate(() => { const b = document.querySelector('.pl-modal .reg-modal-body'); return b.scrollWidth <= b.clientWidth; })).toBe(true);
+    // 계측에 장소가 없다
+    const seen = JSON.stringify(await page.evaluate(() => window.__track));
+    expect(seen).toContain('places_find');
+    expect(seen).not.toMatch(/37\.|강남|수원/);
+
+    // 뒤로가기로 닫고, 다시 열어도 남아 있고, 지울 수 있다
+    await page.goBack();
+    await expect(page.locator('#placesOverlay')).toBeHidden();
+    await page.evaluate(() => window.openPlaces());
+    await expect(page.locator('#plChips .chip')).toHaveCount(3);
+    await page.locator('.pl-row-main').first().click();
+    await expect(page.locator('#placesOverlay')).toBeHidden();
+    expect(await page.evaluate(() => window.__opened)).toBe('a');
+    await page.evaluate(() => window.openPlaces());
+    await page.locator('#plDelete').click();
+    await page.locator('.nz-btn-danger').click();
+    await expect(page.locator('#plChips .chip')).toHaveCount(2);
+    expect(await page.evaluate(() => JSON.parse(window.localStorage.getItem('nulloong_places')).list.length)).toBe(1);
+});
