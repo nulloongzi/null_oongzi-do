@@ -14,6 +14,7 @@
     { "css": "--chip-bg", "dart": "chipBg", "value": "#f0ece2", "note": "칩 바탕" },
     { "css": "--chip-fg", "dart": "chipFg", "value": "#6d6258", "note": "칩 글자" },
     { "css": "--pickup-teal", "dart": "teal", "value": "#13a89e", "note": "픽업 핀" },
+    { "css": "--route-color", "dart": "route", "value": "#5b4bc4", "note": "내 장소 지도의 경로선·들를 곳 핀(팀 노랑·급구 빨강·픽업 티얼과 구분). 흰 바탕 6.5:1" },
     { "css": "--handle-color", "dart": "handle", "value": "#d8cfc6", "note": "시트 드래그 핸들" },
     { "css": "--glass-bg", "dart": "glass", "value": "rgba(255, 255, 255, 0.85)", "note": "글래스 표면" },
     { "css": "--glass-bg-darker", "dart": "glassCream", "value": "rgba(255, 248, 225, 0.85)", "note": "크림 글래스 표면" },

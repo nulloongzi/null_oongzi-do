@@ -614,11 +614,11 @@
     <div id="placesOverlay" class="reg-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="plTitle">
         <div class="reg-modal-content pl-modal">
             <div class="reg-modal-header">
-                <h3 id="plTitle" data-i18n="pl_title">내 장소에서 찾기</h3>
+                <h3 id="plTitle" data-i18n="pl_mine">내 장소</h3>
                 <button type="button" id="plClose" class="reg-modal-close" aria-label="닫기" data-i18n-aria="dlg_close">×</button>
             </div>
             <div class="reg-modal-body">
-                <div id="plChips" class="chip-group"></div>
+                <ul id="plMine" class="pl-mine"></ul>
                 <form id="plForm" novalidate>
                     <p class="tb-sub" data-i18n="pl_private">장소는 이 기기에만 저장해요. 최대 5곳까지 담을 수 있어요.</p>
                     <div class="reg-form-group">
@@ -635,21 +635,27 @@
                     </div>
                     <button type="submit" id="plSave" class="reg-submit-btn" data-i18n="pl_save">이 장소 담기</button>
                 </form>
-                <div id="plFind">
-                    <div class="pl-where"><span id="plAddrLine"></span><button type="button" id="plDelete" data-i18n="pl_del">장소 지우기</button></div>
-                    <div id="plModes" class="tw-chips"></div>
-                    <div class="pl-selects">
-                        <select id="plTo" aria-label="주변 또는 가는 길" data-i18n-aria="pl_to_label"></select>
-                        <select id="plTime" aria-label="걸리는 시간" data-i18n-aria="pl_time_label"></select>
-                        <select id="plDay" aria-label="요일" data-i18n-aria="pl_day_label"></select>
-                    </div>
-                    <p id="plCount" class="pl-count" role="status"></p>
-                    <ul id="plList" class="pl-list"></ul>
-                    <p class="tb-sub" data-i18n="pl_note">시간은 직선거리로 어림했어요. 강이나 산을 돌아가면 더 걸리니, 정확한 시간은 길찾기에서 확인해 주세요.</p>
-                </div>
             </div>
         </div>
     </div>
+
+    <!-- 내 장소 지도: 경로와 들를 곳 핀은 지도 위에(places-map.js), 고르는 칸은 아래에(places-ui.js) -->
+    <section id="routePanel" class="route-panel" aria-label="내 장소에서 찾기" data-i18n-aria="pl_title" hidden>
+        <div class="rt-ends">
+            <select id="plFrom" aria-label="출발" data-i18n-aria="pl_from_label"></select>
+            <button type="button" id="plSwap" class="rt-icon" aria-label="출발과 도착 바꾸기" data-i18n-aria="pl_swap">⇄</button>
+            <select id="plTo" aria-label="주변 또는 가는 길" data-i18n-aria="pl_to_label"></select>
+            <button type="button" id="rtClose" class="rt-icon" aria-label="닫기" data-i18n-aria="dlg_close">×</button>
+        </div>
+        <div id="plModes" class="rt-modes"></div>
+        <div class="rt-opts">
+            <select id="plTime" aria-label="걸리는 시간" data-i18n-aria="pl_time_label"></select>
+            <select id="plDay" aria-label="요일" data-i18n-aria="pl_day_label"></select>
+            <button type="button" id="plEdit" data-i18n="pl_edit">장소 고치기</button>
+        </div>
+        <div class="rt-status" role="status"><b id="rtNow"></b><span id="rtSub"></span></div>
+        <ul id="plList" class="rt-cards"></ul>
+    </section>
 
     <!-- Map Picker -->
     <div id="mapPickerOverlay" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 9999; pointer-events: none;">
@@ -706,6 +712,7 @@
     <script src="js/top-panels.js?v=73"></script>
     <script src="js/this-week-ui.js?v=73"></script>
     <script src="js/places.js?v=73"></script>
+    <script src="js/places-map.js?v=73"></script>
     <script src="js/places-ui.js?v=73"></script>
     <script src="js/app.js?v=73"></script>
     <script src="js/app-banner.js?v=73"></script>

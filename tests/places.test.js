@@ -78,8 +78,11 @@ describe('저장과 길찾기', () => {
         assert.strictEqual(d.minutes, 60);
     });
     test('카카오맵 주소: 수단이 맞고, 이름의 쉼표·빗금이 좌표를 밀지 않는다', () => {
-        const u = W.placeRouteUrl(GANGNAM, { name: 'A,B/C 팀', lat: 37.5, lng: 127.1 }, 'pm', '출발');
+        const u = W.placeRouteUrl(GANGNAM, { name: 'A,B/C 팀', lat: 37.5, lng: 127.1 }, 'pm', { start: '출발', end: '도착' });
         assert.strictEqual(u, 'https://map.kakao.com/link/by/bicycle/' + encodeURIComponent('출발') + ',37.4979,127.0276/' +
             encodeURIComponent('A B C 팀') + ',37.5,127.1');
+        // 들러 가기: 대중교통만 경유지를 못 받아 팀까지만
+        const via = (m) => W.placeRouteUrl(GANGNAM, { name: '팀', lat: 37.5, lng: 127.1 }, m, { start: '출발', end: '도착' }, JAMSIL).split('/').length;
+        assert.strictEqual(via('car') - via('transit'), 1);
     });
 });

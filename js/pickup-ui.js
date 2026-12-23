@@ -149,6 +149,7 @@
 
     window.renderPickupMarkers = function () {
         window.clearPickupMarkers();
+        if (window.placesMapOn) return; // 내 장소 지도는 자기 핀만 보인다
         var clusterMarkers = [];
         // 목록과 같은 필터를 적용한다(앱 _visibleSpots 와 동일). 좌표 없는 크루는 목록에만 뜬다.
         window.visiblePickupSpots().forEach(function (g) {

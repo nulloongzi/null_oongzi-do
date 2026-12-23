@@ -67,6 +67,7 @@
         if (window.currentUser) return Promise.resolve(window.currentUser.uid);
         return firebase.auth().signInAnonymously().then(function (cred) { return cred.user.uid; });
     }
+    window.ensureUid = ensureUid;
 
     function spotPayload(data, ownerUid) {
         var payload = {

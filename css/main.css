@@ -34,6 +34,7 @@
             --chip-bg: #f0ece2; /* 칩 바탕 */
             --chip-fg: #6d6258; /* 칩 글자 */
             --pickup-teal: #13a89e; /* 픽업 핀 */
+            --route-color: #5b4bc4; /* 내 장소 지도의 경로선·들를 곳 핀(팀 노랑·급구 빨강·픽업 티얼과 구분). 흰 바탕 6.5:1 */
             --handle-color: #d8cfc6; /* 시트 드래그 핸들 */
             --glass-bg: rgba(255, 255, 255, 0.85); /* 글래스 표면 */
             --glass-bg-darker: rgba(255, 248, 225, 0.85); /* 크림 글래스 표면 */
@@ -2095,34 +2096,74 @@
         .pl-addr { display: flex; gap: 8px; }
         .pl-addr input { flex: 1; min-width: 0; }
         .pl-addr .filter-btn { flex: none; padding: 0 12px; }
-        .pl-where { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; color: #6d5d55; }
-        .pl-where span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .pl-where button {
-            flex: none; min-height: 36px; padding: 0 4px; border: 0; background: none;
-            color: var(--nurungji-brown); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer;
+        .pl-mine { list-style: none; margin: 0 0 14px; padding: 0; }
+        .pl-mine:empty { display: none; }
+        .pl-mine li { display: flex; align-items: center; gap: 8px; min-height: 48px; border-bottom: 1px solid #f0ece2; font-size: 13px; color: #6d5d55; }
+        .pl-mine b { flex: none; font-size: 14px; color: var(--nurungji-dark); }
+        .pl-mine span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .pl-mine button, #plEdit {
+            flex: none; min-height: 44px; padding: 0 4px; border: 0; background: none;
+            color: var(--nurungji-brown); font: inherit; font-size: 13px; font-weight: 700; text-decoration: underline; cursor: pointer;
         }
-        #plModes { flex-wrap: wrap; overflow: visible; margin-top: 4px; }
-        #plModes .chip { flex: none; padding: 8px 12px; font-size: 13px; white-space: nowrap; }
-        .pl-selects { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-        .pl-selects select {
-            flex: 1 1 auto; min-width: 0; max-width: 100%; min-height: 44px; padding: 0 8px;
+
+        /* 내 장소 지도 — 켜져 있는 동안 지도에는 경로와 들를 곳만 남긴다 */
+        body.route-mode .top-bar, body.route-mode .fab-group, body.route-mode .fab-lunchbox, body.route-mode .fab-profile,
+        body.route-mode .app-install-banner, body.route-mode .pickup-list-panel, body.route-mode .empty-result { display: none !important; }
+        .route-panel {
+            position: fixed; left: 0; right: 0; bottom: 0; z-index: 100; max-width: 520px; margin: 0 auto;
+            padding: 14px 0 calc(12px + env(safe-area-inset-bottom, 0px));
+            background: #fffefa; color: var(--nurungji-dark);
+            border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; box-shadow: 0 -6px 28px rgba(93, 64, 55, 0.18);
+        }
+        .route-panel[hidden], .route-panel [hidden] { display: none; }
+        .rt-ends, .rt-opts { display: flex; align-items: center; gap: 6px; padding: 0 14px; }
+        .route-panel select {
+            flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 8px;
             border: 1px solid #eadfce; border-radius: var(--radius-input);
             background: var(--white); color: var(--nurungji-dark); font: inherit; font-size: 14px; font-weight: 700;
         }
-        .pl-count { margin: 14px 2px 8px; font-size: 14px; font-weight: 800; }
-        .pl-list { list-style: none; margin: 0; padding: 0; }
-        .pl-row {
-            display: flex; align-items: center; gap: 10px; margin-bottom: 8px; padding-right: 12px;
-            background: var(--white); border: 1px solid rgba(141, 110, 99, 0.15); border-radius: 14px;
+        .rt-icon { flex: none; width: 40px; height: 44px; border: 0; background: none; color: var(--nurungji-brown); font: inherit; font-size: 20px; cursor: pointer; }
+        .rt-modes { display: flex; gap: 4px; margin: 8px 14px; }
+        .rt-modes button {
+            flex: 1 1 0; min-width: 0; min-height: 48px; padding: 4px 0; border: 0; border-radius: var(--radius-input);
+            background: var(--chip-bg); color: var(--chip-fg); font: inherit; font-size: 11px; font-weight: 700; line-height: 1.35; cursor: pointer;
         }
-        .pl-row-main {
-            flex: 1; min-width: 0; display: block; padding: 10px 0 10px 12px; border: 0; background: none;
-            color: inherit; font: inherit; text-align: left; cursor: pointer;
+        .rt-modes i { display: block; font-size: 17px; font-style: normal; }
+        .rt-modes button[aria-pressed="true"] { background: var(--route-color); color: var(--white); }
+        .rt-status { min-height: 40px; margin: 10px 16px 8px; }
+        .rt-status b { display: block; font-size: 15px; font-weight: 800; }
+        .rt-status span { font-size: 12px; color: #6d5d55; }
+        .rt-cards { display: flex; gap: 8px; margin: 0; padding: 0 14px; list-style: none; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding: 14px; scrollbar-width: none; }
+        .rt-cards::-webkit-scrollbar { display: none; }
+        .rt-card {
+            flex: 0 0 210px; min-width: 0; scroll-snap-align: start; display: flex; flex-direction: column;
+            background: var(--white); border: 1.5px solid #eadfce; border-radius: 14px;
         }
-        .pl-row-main > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .pl-row-top b { margin-right: 6px; font-size: 13px; color: var(--urgent-ink); }
-        .pl-row-name { margin-top: 2px; font-size: 14px; font-weight: 800; }
-        .pl-row-sub { font-size: 12px; color: #6d5d55; }
+        .rt-card.on { border-color: var(--route-color); }
+        .rt-card-main { min-height: 64px; padding: 9px 12px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+        .rt-card-main span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #6d5d55; }
+        .rt-card-main .rt-min { font-weight: 800; color: var(--route-color); }
+        .rt-card-main .rt-name { font-size: 14px; font-weight: 800; color: var(--nurungji-dark); }
+        .rt-card-do { display: flex; gap: 6px; padding: 0 10px 10px; }
+        .rt-card-do > * {
+            flex: 1; display: flex; align-items: center; justify-content: center; min-height: 40px; border: 0; border-radius: var(--radius-button);
+            background: var(--chip-bg); color: var(--nurungji-dark); font: inherit; font-size: 13px; font-weight: 800; text-decoration: none; cursor: pointer;
+        }
+
+        /* 지도 위 핀: 들를 곳(보라)과 출발·도착 */
+        .rt-pin { position: relative; display: block; width: 44px; height: 50px; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
+        .rt-pin svg { position: absolute; left: 7px; bottom: 0; width: 30px; height: 40px; filter: drop-shadow(0 2px 3px rgba(93, 64, 55, 0.35)); transform-origin: 50% 100%; transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1); }
+        .rt-pin span {
+            position: absolute; left: 50%; bottom: 43px; transform: translateX(-50%); padding: 2px 7px; border-radius: 10px;
+            background: var(--white); color: var(--route-color); font-size: 11px; font-weight: 800; white-space: nowrap; box-shadow: var(--shadow-sm);
+        }
+        .rt-pin.on svg { transform: scale(1.35); }
+        .rt-pin.on span { bottom: 57px; padding: 4px 10px; background: var(--route-color); color: var(--white); font-size: 13px; }
+        .rt-pin:focus-visible { outline: 2px solid var(--route-color); border-radius: 8px; }
+        .rt-end {
+            padding: 6px 12px; border: 2px solid var(--white); border-radius: 16px; background: var(--nurungji-dark); color: var(--white);
+            font-size: 13px; font-weight: 800; white-space: nowrap; box-shadow: var(--shadow-sm);
+        }
 
         /* 🍚 여기 자리 있어요? 전체 목록 창 — 칩은 고정, 줄만 스크롤 */
         .tb-panel.tw-sheet, #searchPanel { display: flex; flex-direction: column; padding-bottom: 0; overflow: hidden; }

@@ -1,8 +1,8 @@
 // places.js — 내 장소(집·회사 등)에서 갈 수 있는 팀·픽업 찾기의 계산과 기기 저장. 화면은 places-ui.js.
 // 앱 lib/services/my_places.dart 와 같은 식·같은 값이라 함께 고친다(같은 표로 두 쪽을 검사한다).
 //
-// 경로 API 없이 직선거리로 어림한다: 분 = 준비 + 직선거리 × 우회(1.3) ÷ 속도.
-// 강·산은 모르므로 화면엔 늘 '약 N분'으로 쓰고, 정확한 시간은 카카오맵 길찾기로 넘긴다. 근거는 docs/places.md.
+// 후보를 고를 때는 직선거리로 어림한다: 분 = 준비 + 직선거리 × 우회(1.3) ÷ 속도. 팀마다 경로를 묻지 않으려는 것.
+// 강·산은 모르므로 화면엔 '약 N분'으로 쓰고, 고른 한 곳만 실제 경로로 다시 계산한다(places-map.js). 근거는 docs/places.md.
 (function () {
     var KEY = 'nulloong_places';
     var DETOUR = 1.3;
@@ -80,10 +80,12 @@
         return { items: hit.length ? hit : all.slice(0, 3), within: hit.length > 0 };
     };
 
-    // 카카오맵 길찾기. 장소 이름('집')은 넘기지 않는다
-    window.placeRouteUrl = function (from, doc, mode, fromLabel) {
+    // 카카오맵 길찾기. 장소 이름('집')은 넘기지 않는다. to 가 있으면 팀을 들러 간다 —
+    // 대중교통은 카카오맵이 경유지를 받지 않아 팀까지만 연다.
+    window.placeRouteUrl = function (from, doc, mode, label, to) {
         function point(name, p) { return encodeURIComponent(String(name).replace(/[,/]/g, ' ')) + ',' + p.lat + ',' + p.lng; }
-        return 'https://map.kakao.com/link/by/' + MODES[mode].kakao + '/' +
-            point(fromLabel, from) + '/' + point(doc.name || doc.title || '', doc);
+        var stops = [point(label.start, from), point(doc.name || doc.title || '', doc)];
+        if (to && mode !== 'transit') stops.push(point(label.end, to));
+        return 'https://map.kakao.com/link/by/' + MODES[mode].kakao + '/' + stops.join('/');
     };
 })();
