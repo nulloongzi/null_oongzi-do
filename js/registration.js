@@ -377,7 +377,8 @@ function generateId() {
 // keywordSearch 는 index.html 이 이미 libraries=services 로 불러오고 있어
 // 추가 로딩이 없다. 주소 문자열도 함께 처리하므로 주소 검색 실패분도 일부 건진다.
 // 실패 시 GEOCODE_FAIL 로 throw — 호출부는 지도 피커로 폴백한다.
-window.geocodeOrPlace = function (address) {
+// opts.quiet: 등록 계측을 남기지 않는다(내 장소)
+window.geocodeOrPlace = function (address, opts) {
     return new Promise(function (resolve, reject) {
         var svc = kakao.maps.services;
         function ok(r) { return { lat: parseFloat(r.y), lng: parseFloat(r.x) }; }
@@ -390,7 +391,7 @@ window.geocodeOrPlace = function (address) {
             if (i >= variants.length) { reject(new Error('GEOCODE_FAIL')); return; }
             new svc.Places().keywordSearch(variants[i], function (places, pStatus) {
                 if (pStatus === svc.Status.OK && places[0]) {
-                    if (window.track) {
+                    if (window.track && !(opts && opts.quiet)) {
                         window.track('registration_geocode_place_hit', { variant: i });
                     }
                     var pl = places[0];

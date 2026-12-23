@@ -50,7 +50,7 @@ document.addEventListener('nurungji:langchange', function () { showCount(lastCou
 
 window.applyFilters = function () {
     // 픽업 탭에서는 동호회 필터/마커 로직을 건너뜀 (픽업 마커가 지워지는 것 방지)
-    if (window.currentTab === 'pickup') return;
+    if (window.currentTab === 'pickup' || window.placesMapOn) return;
     var keyword = document.getElementById('topSearchInput').value.trim();
     var filterCount = window.activeFilters.region.length + window.activeFilters.day.length +
         window.activeFilters.target.length + window.activeFilters.flag.length;
