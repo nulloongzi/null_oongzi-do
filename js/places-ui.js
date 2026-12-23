@@ -1,12 +1,11 @@
 // places-ui.js — 내 장소에서 찾기: 지도 위에서 출발·도착과 들를 곳을 고른다.
-//   · 아래 패널(#routePanel): 출발 → 도착, 이동수단, 시간·요일, 갈 수 있는 곳 카드
+//   · 위쪽 줄(#routeTop): 출발 ⇄ 도착, 장소 고치기 / 아래 시트(#routePanel): 이동수단, 시간·요일, 갈 수 있는 곳 카드
 //   · 지도: 들를 곳은 보라색 핀. 핀이나 카드를 고르면 그곳을 들러 가는 길로 경로가 바뀐다(places-map.js)
 //   · 장소 창(#placesOverlay): 장소 더하기·지우기. 담은 곳이 없으면 이 창부터 연다
 // 검색 창(돋보기)의 '내 장소에서 찾기'로 연다. 계산과 저장은 places.js.
 // Depends on: places.js, places-map.js, i18n.js, registration.js(geocodeOrPlace · startMapPicker),
 //             this-week-ui.js(openPlayRef), top-bar.js, back-nav.js, field-error.js, dialog.js
 (function () {
-    var MODE_ICON = { walk: '🚶', bike: '🚲', pm: '🛴', transit: '🚇', car: '🚗' };
     var NAME_KEYS = ['pl_n_home', 'pl_n_work', 'pl_n_school', 'pl_n_family'];
     var DAYS = ['월', '화', '수', '목', '금', '토', '일'];
 
@@ -57,20 +56,19 @@
         var list = data.list;
         options($('plFrom'), list.map(function (p, i) { return [i, p.name]; }), from);
         options($('plTo'), [[-1, window.t('pl_around')]].concat(list.map(function (p, i) {
-            return [i, window.tf('pl_on_way', { name: p.name })];
+            return [i, p.name];
         }).filter(function (o) { return o[0] !== from; })), to);
         $('plSwap').hidden = to === -1;
         fill($('plModes'), window.PLACE_MODES.map(function (m) {
-            var b = button('', null, function () { data.mode = m; changed(); });
+            var b = button('', window.t('pl_m_' + m), function () { data.mode = m; changed(); });
             b.setAttribute('aria-pressed', m === data.mode ? 'true' : 'false');
-            b.appendChild(el('i', '', MODE_ICON[m]));
-            b.appendChild(document.createTextNode(window.t('pl_m_' + m)));
             return b;
         }));
         options($('plTime'), window.PLACE_TIMES.map(function (n) {
             return [n, window.tf(to === -1 ? 'pl_within' : 'pl_detour', { n: n })];
         }), data.minutes);
         options($('plDay'), [['', window.t('pl_any_day')]].concat(DAYS.map(function (d) { return [d, window.i18nDay(d)]; })), day);
+        $('plDay').classList.toggle('selected', !!day);
     }
 
     function minuteText(it) { return window.tf(to === -1 ? 'pl_min' : 'pl_min_more', { n: it.minutes }); }
@@ -85,12 +83,12 @@
         main.appendChild(el('span', '', [window.twShortPlace(d.address), d.schedule || d.schedule_text].filter(Boolean).join(' · ')));
         li.appendChild(main);
         var row = el('div', 'rt-card-do');
-        row.appendChild(button('', window.t('pl_see'), function () {
+        row.appendChild(button('btn', window.t('pl_see'), function () {
             // 팀 상세는 패널 위에 뜬다. 픽업 상세는 픽업 목록 안이라 지도를 되돌리고 연다
             if (it.type === 'pickup') close();
             window.openPlayRef(it.type, d.id);
         }));
-        var a = el('a', '', window.t('pl_route'));
+        var a = el('a', 'btn btn-way', window.t('btn_way'));
         a.href = window.placeRouteUrl(data.list[from], d, data.mode, { start: window.t('pl_start'), end: window.t('pl_end') }, data.list[to]);
         a.target = '_blank';
         a.rel = 'noopener noreferrer';
@@ -101,7 +99,7 @@
     function renderCards() {
         fill($('plList'), found.items.map(card));
         var on = $('plList').querySelector('.on');
-        if (on) $('plList').scrollTo({ left: on.offsetLeft - 14, behavior: window.calmMotion && window.calmMotion() ? 'auto' : 'smooth' });
+        if (on) $('plList').scrollTo({ left: on.offsetLeft - 20, behavior: window.calmMotion && window.calmMotion() ? 'auto' : 'smooth' });
     }
 
     function timeText(route, seconds) {
@@ -286,7 +284,7 @@
     function openForm() {
         resetForm();
         renderForm();
-        $('routePanel').hidden = true; // 지도에서 고를 때 가리지 않게
+        showPanel(false); // 지도에서 고를 때 가리지 않게
         $('placesOverlay').style.display = 'flex';
         if (window.backNav) window.backNav.open('placesForm', hideForm);
     }
@@ -299,8 +297,9 @@
         if (window.backNav) window.backNav.closed('placesForm');
         hideForm();
     }
+    function showPanel(on) { $('routePanel').hidden = $('routeTop').hidden = !on; }
     function showMap() {
-        $('routePanel').hidden = false;
+        showPanel(true);
         if (!window.placesMapOn) {
             window.setPlacesMap(true);
             if (window.backNav) window.backNav.open('places', hide);
@@ -311,7 +310,7 @@
     function hide() {
         turn++;
         chosen = null;
-        $('routePanel').hidden = true;
+        showPanel(false);
         window.setPlacesMap(false);
     }
     function close() {
@@ -339,6 +338,34 @@
         });
     });
     $('rtClose').addEventListener('click', close);
+    // 손잡이: 팀 상세 시트처럼 쓸어내려 닫는다. 높이의 40%를 넘기거나(남은 60% 아래) 아래로 던지면 닫힘
+    (function () {
+        var bar = $('rtHandle'), panel = $('routePanel'), y0 = null, y = 0, t = 0, v = 0;
+        bar.addEventListener('click', function (e) { if (e.detail === 0) close(); }); // 키보드·화면 낭독기
+        bar.addEventListener('pointerdown', function (e) {
+            bar.setPointerCapture(e.pointerId);
+            y0 = y = e.clientY; t = e.timeStamp; v = 0;
+            panel.style.transition = 'none';
+        });
+        bar.addEventListener('pointermove', function (e) {
+            if (y0 === null) return;
+            if (e.timeStamp > t) v = 0.7 * (e.clientY - y) / (e.timeStamp - t) + 0.3 * v; // px/ms
+            y = e.clientY; t = e.timeStamp;
+            panel.style.transform = 'translateY(' + Math.max(0, y - y0) + 'px)';
+        });
+        function end(e) {
+            if (y0 === null) return;
+            var gone = y - y0;
+            if (e.timeStamp - t > 100) v = 0; // 멈췄다 놓으면 던진 것이 아니다
+            y0 = null;
+            var shut = e.type === 'pointerup' && gone > 0 && (v > 0.5 || gone > panel.offsetHeight * 0.4);
+            panel.style.transition = shut || (window.calmMotion && window.calmMotion()) ? '' : 'transform 0.3s ease-out';
+            panel.style.transform = '';
+            if (shut) close();
+        }
+        bar.addEventListener('pointerup', end);
+        bar.addEventListener('pointercancel', end);
+    })();
     $('plEdit').addEventListener('click', openForm);
     $('plSwap').addEventListener('click', function () { var x = from; from = to; to = x; changed(); });
     $('plFrom').addEventListener('change', function () { var x = from; from = +this.value; if (to === from) to = x; changed(); });

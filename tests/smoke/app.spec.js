@@ -1171,6 +1171,24 @@ test('내 장소: 담으면 지도에 핀과 경로, 핀을 누르면 들러 가
     expect(seen).toContain('places_via');
     expect(seen).not.toMatch(/37\.|강남|수원/);
 
+    // 손잡이: 조금 내리면 제자리, 많이 쓸어내리면 닫힌다
+    const pull = async (dy) => {
+        const box = await page.locator('#rtHandle').boundingBox();
+        const x = box.x + box.width / 2, y = box.y + box.height / 2;
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(x, y + dy, { steps: 4 });
+        await page.waitForTimeout(150);
+        await page.mouse.up();
+    };
+    await pull(40);
+    await page.waitForTimeout(400);
+    await expect(page.locator('#routePanel')).toBeVisible();
+    await pull(220);
+    await expect(page.locator('#routePanel')).toBeHidden();
+    await page.evaluate(() => window.openPlaces());
+    await page.locator('#plDay').selectOption('화');
+
     // 팀 보기는 지도를 켠 채로, 뒤로가기는 지도를 되돌린다
     await page.locator('.rt-card-main').first().click();
     await page.locator('.rt-card-do button').click();

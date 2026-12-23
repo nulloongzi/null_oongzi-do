@@ -3,8 +3,7 @@
 // 카카오 정책상 받은 경로를 저장해 두고 다시 쓰지 않는다. 지금 화면에 그릴 때만 쓴다.
 // Depends on: map-core.js(window.map), places.js, pickup-data.js(ensureUid), firebase-init.js
 (function () {
-    var PIN = '<svg viewBox="0 0 40 53" aria-hidden="true"><path d="M20 0C9 0 0 9 0 20c0 14 20 33 20 33s20-19 20-33C40 9 31 0 20 0z" fill="var(--route-color)"/>' +
-        '<circle cx="20" cy="20" r="8" fill="#fff"/></svg>';
+    var PIN = '<img src="./assets/marker_purple.png" alt="">'; // 우리 배구공 핀(노랑·빨강과 같은 그림)의 보라색
     var lines = [];
     var pins = [];   // [{ overlay, el, id }]
     var ends = [];
@@ -69,7 +68,7 @@
             var b = document.createElement('button');
             b.type = 'button';
             b.className = 'rt-pin';
-            b.innerHTML = PIN; // 정적 SVG
+            b.innerHTML = PIN;
             var tag = document.createElement('span');
             tag.textContent = it.minutes;
             b.appendChild(tag);

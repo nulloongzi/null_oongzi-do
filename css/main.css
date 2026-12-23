@@ -2101,68 +2101,85 @@
         .pl-mine li { display: flex; align-items: center; gap: 8px; min-height: 48px; border-bottom: 1px solid #f0ece2; font-size: 13px; color: #6d5d55; }
         .pl-mine b { flex: none; font-size: 14px; color: var(--nurungji-dark); }
         .pl-mine span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .pl-mine button, #plEdit {
+        .pl-mine button {
             flex: none; min-height: 44px; padding: 0 4px; border: 0; background: none;
             color: var(--nurungji-brown); font: inherit; font-size: 13px; font-weight: 700; text-decoration: underline; cursor: pointer;
         }
 
         /* 내 장소 지도 — 켜져 있는 동안 지도에는 경로와 들를 곳만 남긴다 */
-        body.route-mode .top-bar, body.route-mode .fab-group, body.route-mode .fab-lunchbox, body.route-mode .fab-profile,
+        body.route-mode #topBar, body.route-mode .fab-group, body.route-mode .fab-lunchbox, body.route-mode .fab-profile,
         body.route-mode .app-install-banner, body.route-mode .pickup-list-panel, body.route-mode .empty-result { display: none !important; }
         .route-panel {
             position: fixed; left: 0; right: 0; bottom: 0; z-index: 100; max-width: 520px; margin: 0 auto;
-            padding: 14px 0 calc(12px + env(safe-area-inset-bottom, 0px));
-            background: #fffefa; color: var(--nurungji-dark);
-            border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; box-shadow: 0 -6px 28px rgba(93, 64, 55, 0.18);
+            padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+            background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            color: var(--nurungji-dark);
+            border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; box-shadow: 0 -6px 28px rgba(93, 64, 55, 0.15);
         }
-        .route-panel[hidden], .route-panel [hidden] { display: none; }
-        .rt-ends, .rt-opts { display: flex; align-items: center; gap: 6px; padding: 0 14px; }
-        .route-panel select {
-            flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 8px;
-            border: 1px solid #eadfce; border-radius: var(--radius-input);
-            background: var(--white); color: var(--nurungji-dark); font: inherit; font-size: 14px; font-weight: 700;
+        .route-panel[hidden], .route-top[hidden], .route-top [hidden] { display: none; }
+        .route-panel .sheet-handle-area { padding: 14px 0 16px; touch-action: none; }
+        /* 위쪽 줄: 지도 첫 화면의 아이콘 원·탭 알약과 같은 자리, 같은 크기 */
+        .route-top .tb-icon { background: #fffefa; box-shadow: 0 5px 14px rgba(93, 64, 55, 0.18); }
+        #rtClose { left: 12px; }
+        #plEdit { right: 12px; }
+        .route-top .rt-ends { left: 58px; right: 58px; align-items: center; }
+        .rt-ends select {
+            flex: 1 1 0; min-width: 0; height: 100%; padding: 0 6px; border: 0; border-radius: 999px; background: none;
+            color: var(--nurungji-dark); font: inherit; font-size: 14px; font-weight: 800; text-align: center; text-align-last: center;
+            text-overflow: ellipsis; -webkit-appearance: none; appearance: none; cursor: pointer;
         }
-        .rt-icon { flex: none; width: 40px; height: 44px; border: 0; background: none; color: var(--nurungji-brown); font: inherit; font-size: 20px; cursor: pointer; }
-        .rt-modes { display: flex; gap: 4px; margin: 8px 14px; }
+        .rt-swap {
+            position: relative; flex: none; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%;
+            background: var(--nurungji-yellow); color: var(--nurungji-dark); display: grid; place-items: center; cursor: pointer;
+        }
+        .rt-swap::before { content: ''; position: absolute; inset: -6px; } /* 누르는 곳 44 */
+        .rt-swap svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+        .rt-ends select:focus-visible, .rt-swap:focus-visible, .route-panel :focus-visible { outline: 3px solid var(--nurungji-dark); outline-offset: 2px; }
+        .rt-status { min-height: 44px; margin: 0 20px 12px; }
+        .rt-status b { display: block; font-size: 19px; font-weight: 800; line-height: 1.3; word-break: keep-all; }
+        .rt-status span { font-size: 13px; color: var(--nurungji-brown); }
+        .rt-modes { display: flex; margin: 0 20px 10px; padding: 4px; border-radius: 999px; background: var(--chip-bg); }
         .rt-modes button {
-            flex: 1 1 0; min-width: 0; min-height: 48px; padding: 4px 0; border: 0; border-radius: var(--radius-input);
-            background: var(--chip-bg); color: var(--chip-fg); font: inherit; font-size: 11px; font-weight: 700; line-height: 1.35; cursor: pointer;
+            position: relative; flex: 1 1 auto; min-width: 0; height: 34px; padding: 0 4px; border: 0; border-radius: 999px;
+            background: none; color: var(--chip-fg); font: inherit; font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer;
         }
-        .rt-modes i { display: block; font-size: 17px; font-style: normal; }
-        .rt-modes button[aria-pressed="true"] { background: var(--route-color); color: var(--white); }
-        .rt-status { min-height: 40px; margin: 10px 16px 8px; }
-        .rt-status b { display: block; font-size: 15px; font-weight: 800; }
-        .rt-status span { font-size: 12px; color: #6d5d55; }
-        .rt-cards { display: flex; gap: 8px; margin: 0; padding: 0 14px; list-style: none; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding: 14px; scrollbar-width: none; }
+        .rt-modes button::before { content: ''; position: absolute; inset: -5px 0; } /* 누르는 곳 44 */
+        .rt-modes button[aria-pressed="true"] { background: var(--nurungji-yellow); color: var(--nurungji-dark); font-weight: 800; box-shadow: 0 2px 8px rgba(250, 199, 16, 0.4); }
+        .rt-opts { display: flex; gap: 8px; margin: 0 20px 14px; }
+        .rt-opts .chip {
+            min-height: 40px; padding: 0 32px 0 16px; -webkit-appearance: none; appearance: none;
+            background: var(--white) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6' fill='none' stroke='%2384675D' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 14px center / 10px 6px;
+        }
+        .rt-opts .chip.selected { background-color: var(--nurungji-yellow); }
+        .rt-cards { display: flex; gap: 10px; margin: 0; padding: 0 20px 4px; list-style: none; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding: 20px; scrollbar-width: none; }
         .rt-cards::-webkit-scrollbar { display: none; }
         .rt-card {
-            flex: 0 0 210px; min-width: 0; scroll-snap-align: start; display: flex; flex-direction: column;
-            background: var(--white); border: 1.5px solid #eadfce; border-radius: 14px;
+            flex: 0 0 224px; min-width: 0; scroll-snap-align: start; display: flex; flex-direction: column;
+            background: var(--white); border: 2px solid var(--chip-bg); border-radius: var(--radius-input);
         }
-        .rt-card.on { border-color: var(--route-color); }
-        .rt-card-main { min-height: 64px; padding: 9px 12px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-        .rt-card-main span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #6d5d55; }
-        .rt-card-main .rt-min { font-weight: 800; color: var(--route-color); }
-        .rt-card-main .rt-name { font-size: 14px; font-weight: 800; color: var(--nurungji-dark); }
-        .rt-card-do { display: flex; gap: 6px; padding: 0 10px 10px; }
-        .rt-card-do > * {
-            flex: 1; display: flex; align-items: center; justify-content: center; min-height: 40px; border: 0; border-radius: var(--radius-button);
-            background: var(--chip-bg); color: var(--nurungji-dark); font: inherit; font-size: 13px; font-weight: 800; text-decoration: none; cursor: pointer;
-        }
+        .rt-card.on { border-color: var(--nurungji-yellow); }
+        .rt-card-main { padding: 10px 12px 8px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+        .rt-card-main span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 1.45; color: var(--nurungji-brown); }
+        .rt-card-main .rt-name { font-size: 15px; font-weight: 800; color: var(--nurungji-dark); }
+        .rt-card-main .rt-min { font-weight: 700; }
+        .rt-card-do { display: flex; gap: 8px; padding: 0 10px 10px; }
+        .rt-card-do .btn { font-family: inherit; }
+        .rt-card .btn:not(.btn-way), .rt-card:not(.on) .btn-way { background: var(--chip-bg); color: var(--nurungji-dark); box-shadow: none; } /* 노랑은 고른 곳에만 */
 
-        /* 지도 위 핀: 들를 곳(보라)과 출발·도착 */
-        .rt-pin { position: relative; display: block; width: 44px; height: 50px; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
-        .rt-pin svg { position: absolute; left: 7px; bottom: 0; width: 30px; height: 40px; filter: drop-shadow(0 2px 3px rgba(93, 64, 55, 0.35)); transform-origin: 50% 100%; transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1); }
+        /* 지도 위 핀: 우리 배구공 핀의 보라색. 이름표는 팀 이름표(.label)와 같은 흰 알약 */
+        .rt-pin { position: relative; display: block; width: 44px; height: 48px; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
+        .rt-pin img { position: absolute; left: 6px; bottom: -3px; width: 32px; height: 42px; transform-origin: 50% 92%; transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1); }
         .rt-pin span {
-            position: absolute; left: 50%; bottom: 43px; transform: translateX(-50%); padding: 2px 7px; border-radius: 10px;
-            background: var(--white); color: var(--route-color); font-size: 11px; font-weight: 800; white-space: nowrap; box-shadow: var(--shadow-sm);
+            position: absolute; left: 50%; bottom: 41px; transform: translateX(-50%); padding: 3px 8px; border-radius: 20px;
+            border: 1px solid rgba(93, 64, 55, 0.12); background: var(--white); color: var(--nurungji-dark);
+            font-size: 12px; font-weight: 800; white-space: nowrap; box-shadow: 0 2px 5px rgba(93, 64, 55, 0.2);
         }
-        .rt-pin.on svg { transform: scale(1.35); }
-        .rt-pin.on span { bottom: 57px; padding: 4px 10px; background: var(--route-color); color: var(--white); font-size: 13px; }
-        .rt-pin:focus-visible { outline: 2px solid var(--route-color); border-radius: 8px; }
+        .rt-pin.on img { transform: scale(1.35); }
+        .rt-pin.on span { bottom: 56px; padding: 5px 12px; border: 2px solid var(--route-color); }
+        .rt-pin:focus-visible { outline: 3px solid var(--nurungji-dark); border-radius: 8px; }
         .rt-end {
-            padding: 6px 12px; border: 2px solid var(--white); border-radius: 16px; background: var(--nurungji-dark); color: var(--white);
-            font-size: 13px; font-weight: 800; white-space: nowrap; box-shadow: var(--shadow-sm);
+            padding: 6px 12px; border: 2px solid var(--nurungji-yellow); border-radius: 20px; background: var(--nurungji-light); color: var(--nurungji-dark);
+            font-size: 13px; font-weight: 800; white-space: nowrap; box-shadow: 0 2px 5px rgba(93, 64, 55, 0.2);
         }
 
         /* 🍚 여기 자리 있어요? 전체 목록 창 — 칩은 고정, 줄만 스크롤 */
