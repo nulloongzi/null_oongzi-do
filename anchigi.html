@@ -1948,6 +1948,8 @@
       if (p.pinTeam !== 0 && p.pinTeam !== 1 && p.pinTeam !== 2) p.pinTeam = null;
       /* ☕ 라운드마다 첫 경기는 쉬고 싶은 사람(담타 등). 켠 사람만 저장본에 남긴다 */
       if (p.restFirst !== true) delete p.restFirst;
+      /* 늦게 오는 사람의 도착 시각('15:00'). 정한 사람만 저장본에 남긴다 */
+      if (!p.come) delete p.come;
       /* 성별(남자겜 · 여자겜). 정한 사람만 저장본에 남긴다 */
       if (p.g !== 'm' && p.g !== 'f') delete p.g;
       /* 잠깐 있던 '소속' 칸 — 팀 고정(pinTeam)이 대신한다 */
@@ -2225,10 +2227,20 @@
       return Math.floor((total + schedule.rest) / (per + schedule.rest));
     }
     function availForGame(present, rnd, gi) {
-      var ge = gameEndMin(rnd, gi);
+      var gs = gameStartMin(rnd, gi), ge = gameEndMin(rnd, gi);
       return present.filter(function (p) {
+        if (p.come && parseTime(p.come) > gs) return false;   /* 아직 안 온 사람 */
         if (!p.leave) return true;
         return parseTime(p.leave) >= ge;
+      });
+    }
+    /* 그 경기에 없는 사람들. late 는 먼저 간 게 아니라 아직 안 온 사람 */
+    function absentOf(present, avail, rnd, gi) {
+      var gs = gameStartMin(rnd, gi);
+      return present.filter(function (p) { return avail.indexOf(p) < 0; }).map(function (p) {
+        var x = { id: p.id, n: p.name };
+        if (p.come && parseTime(p.come) > gs) x.late = true;
+        return x;
       });
     }
 
@@ -2923,7 +2935,7 @@
         markRest(sc, i);
         g = solveGameABC(avail, sc, T, i, quality ? 20 : 0, bud, allowEmpty);
         if (!g) return null;
-        g.left = present.filter(function (p) { return avail.indexOf(p) < 0; }).map(function (p) { return { id: p.id, n: p.name }; });
+        g.left = absentOf(present, avail, round, i);
         g.cores = [0, 1, 2].map(function (c) {
           return present.filter(function (p) { return p.core === c; }).map(function (p) { return { id: p.id, n: p.name }; });
         });
@@ -2933,7 +2945,12 @@
       return games;
     }
 
-    function solveRoundABC(present, nG) {
+    function solveRoundABC(everyone, nG) {
+      /* 이 라운드에 한 경기도 없는 사람(아직 안 옴 · 이미 감)은 코어 인원으로 세지 않는다 */
+      var present = everyone.filter(function (p) {
+        for (var gi = 0; gi < nG; gi++) if (availForGame([p], round, gi).length) return true;
+        return false;
+      });
       var szList = sizes().filter(function (T) { return coreSizes(present.length, T); });
       if (!szList.length) return null;
       /* 예산을 먼저 지키고, 코어 분할을 80번까지 바꿔 본다.
@@ -2970,7 +2987,7 @@
         g = solveGameRules(avail, sc, i);
         if (!g) return null;
         if (usedBudget > maxBud) maxBud = usedBudget;
-        g.left = present.filter(function (p) { return avail.indexOf(p) < 0; }).map(function (p) { return { id: p.id, n: p.name }; });
+        g.left = absentOf(present, avail, round, i);
         games.push(g);
         applyGame(sc, g);
       }
@@ -3273,6 +3290,287 @@
     function hasNeed(games) {
       return games.some(function (g) { return g.need && (g.need[0].length || g.need[1].length); });
     }
+    /* 뽑은 라운드 하나. 화면 · 저장본이 쓰는 모양이다 */
+    function drawnRound(games) {
+      return {
+        round: round, games: games, sport: sport, tactic: tactic,
+        mode: abcFellBack ? 'free' : mode, prio: prio,
+        budget: usedBudget, flexAsked: budStart(),
+        pinsRelaxed: pinsRelaxed, abcFellBack: abcFellBack
+      };
+    }
+
+    /* ============================================================
+       하루치 한꺼번에 뽑기
+       ------------------------------------------------------------
+       라운드를 하나씩 뽑으면 뒤 라운드에서 앞 라운드의 치우침을 되돌릴 수 없다.
+       그래서 남은 라운드를 끝까지 뽑아 본 뒤, 하루 전체를 놓고 점수를 매기며
+       같은 경기 안에서 사람을 맞바꿔 고르게 만든다. 이것을 몇 벌 해서 가장 고른 것을 고른다.
+         · 바꾸는 건 사람뿐이다 — 포메이션 · 자리 · 팀 이름은 뽑힌 그대로 둔다.
+         · A · B · C 는 코어가 섞이면 안 되므로 맞바꾸지 않고, 여러 벌 중에서 고르기만 한다.
+       결과는 첫 라운드(current)에 나머지를 next 로 매단 모양. 설정이나 명단을 건드려
+       current 를 버리면 하루치도 같이 버려지고, 확정한 기록은 그대로 남는다.
+       ============================================================ */
+    var DAY = {
+      restTwice: 90,     /* 두 경기 내리 쉬기 — 이어질수록 한 번씩 더 */
+      even: 14,          /* 있었던 시간만큼의 몫보다 더 · 덜 뛴 경기 수의 제곱 */
+      mate: 1.2,         /* 같은 팀이 된 횟수의 제곱 */
+      mateMany: 8,       /* 네 번째부터 더 */
+      heat: 30, cool: 0.02,
+      empty: 200         /* 사람이 없어 빈자리 */
+    };
+    var DAY_TRIES = 4, DAY_TRIES_ABC = 12, DAY_SWAPS = 60000, DAY_MS = 7000;
+
+    /* 뽑을 라운드 수. 끝나는 시각을 모르면 이번 라운드만 */
+    function roundsLeft() {
+      var mr = maxRounds();
+      return mr >= 99 ? 1 : Math.max(1, mr - round + 1);
+    }
+
+    /* 라운드들(rounds)을 하루로 놓고 점수를 매기고 고치는 판.
+       지금까지 확정한 기록(stat · pastRounds)에 이어서 센다. */
+    function dayBoard(present, rounds) {
+      var f = F(), N = present.length, idx = {}, P = [], games = [], seatsAll = 0, spotsAll = 0;
+      var pairs = [], so = gamesSoFar(), i, j;
+      present.forEach(function (p, k) {
+        var s = st(p.id);
+        idx[p.id] = k;
+        P.push({ p: p, nOpt: p.pos.length, streak: benchStreakOf(p.id), play0: s.play, was0: s.play + s.bench,
+          pos0: s.pos, here: 0, tail: 0, share: 0, on: [], at: [] });
+      });
+      for (i = 0; i < N; i++) {
+        pairs.push([]);
+        var m0 = st(present[i].id).mates || {};
+        for (j = 0; j < N; j++) pairs[i].push(m0[present[j].id] || 0);
+      }
+      rounds.forEach(function (R) {
+        R.games.forEach(function (g, gi) {
+          var G = { g: g, first: gi === 0, seats: [], bench: [], teams: [[], []], lim: [0, 0], swap: !g.cores, pins: !R.pinsRelaxed };
+          var k = games.length, seen = {};
+          g.teams.forEach(function (t, tm) {
+            t.forEach(function (x, xi) {
+              if (x.empty || idx[x.id] == null) return;
+              var w = idx[x.id];
+              G.teams[tm].push(G.seats.length);
+              G.seats.push({ t: tm, x: xi, pos: x.p, who: w });
+              P[w].on[k] = 2; P[w].at[k] = x.p; seen[w] = 1;
+              if (offMain(w, x.p)) G.lim[tm]++;
+            });
+          });
+          g.bench.forEach(function (b) { var w = idx[b.id]; if (w == null) return; G.bench.push(w); P[w].on[k] = 1; seen[w] = 1; });
+          for (var w = 0; w < N; w++) if (!seen[w]) P[w].on[k] = 0;
+          /* 실험 자리는 뽑을 때 쓴 만큼까지만 */
+          G.lim = G.lim.map(function (v) { return Math.max(v, R.budget); });
+          games.push(G);
+        });
+      });
+      /* 각자의 몫 — 있었던 경기 × 평균 출전 비율. 먼저 가는 사람은 남은 경기를 못 뛰니
+         하루 몫을 있는 동안 채운다(한 라운드씩 뽑을 때도 먼저 넣는다) */
+      P.forEach(function (a) {
+        for (i = 0; i < games.length; i++) if (a.on[i]) { a.here++; a.last = i; if (a.on[i] === 2) seatsAll++; }
+        if (a.p.leave && a.here) a.tail = games.length - 1 - a.last;
+        seatsAll += a.play0; spotsAll += a.was0 + a.here;
+      });
+      var rate = spotsAll ? seatsAll / spotsAll : 0;
+      P.forEach(function (a) { a.share = Math.min(a.play0 + a.here, rate * (a.was0 + a.here + a.tail)); });
+
+      function offMain(w, pos) {
+        var t = tierOf(present[w], pos);
+        return tryAll ? (t !== 'main' && t !== 'sub') : t !== 'main';
+      }
+      /* 한 사람의 하루 */
+      function manCost(w) {
+        var a = P[w], c = 0, run = a.streak, n = a.play0, cnt = {}, k, q;
+        for (k = 0; k < games.length; k++) {
+          if (a.on[k] === 1) { if (++run > 1) c += DAY.restTwice * (run - 1); }
+          else run = 0;
+          if (a.on[k] !== 2) continue;
+          n++; q = a.at[k]; cnt[q] = (cnt[q] || 0) + 1;
+          c += (2 - fitOf(a.p, q)) * f.fitW * 1.5;
+          if (games[k].first && a.p.restFirst) c += REST_FIRST_COST * 2;
+        }
+        c += (n - a.share) * (n - a.share) * DAY.even;
+        if (a.nOpt > 1) for (q in cnt) c += Math.pow((a.pos0[q] || 0) + cnt[q], 2) * f.varietyW * 0.3;
+        /* 신청 포지션 다 해보기 — 하루가 끝날 때까지 안 서 본 자리 */
+        if (tryAll) POS.forEach(function (Q) { if (fitOf(a.p, Q) >= 1 && !a.pos0[Q] && !cnt[Q]) c += TRY_ALL_BONUS; });
+        return c;
+      }
+      function pairCost(n) { return n * n * DAY.mate * (f.mateW / 0.6) + (n > 3 ? (n - 3) * (n - 3) * DAY.mateMany : 0); }
+      /* 한 경기의 두 팀 — 자리 적합도와 성별이 한쪽에 몰리지 않게 */
+      function gameCost(G) {
+        var fit = [0, 0], sex = [0, 0], t, k, w, g;
+        for (t = 0; t < 2; t++) for (k = 0; k < G.teams[t].length; k++) {
+          w = G.seats[G.teams[t][k]];
+          fit[t] += fitOf(present[w.who], w.pos);
+          g = genderOf(present[w.who]);
+          if (g) sex[t] += g === 'f' ? 1 : -1;
+        }
+        return Math.abs(fit[0] / (G.teams[0].length || 1) - fit[1] / (G.teams[1].length || 1)) * f.balanceW * 3
+          + Math.abs(sex[0] - sex[1]) * 4;
+      }
+      function total() {
+        var c = 0, w, v;
+        for (w = 0; w < N; w++) {
+          c += manCost(w);
+          for (v = w + 1; v < N; v++) c += pairCost(pairs[w][v]);
+        }
+        games.forEach(function (G) {
+          c += gameCost(G);
+          G.g.teams.forEach(function (t) { t.forEach(function (x) { if (x.empty) c += DAY.empty; }); });
+        });
+        return c;
+      }
+      /* 자리 k 에서 일어나거나(sit = false) w 가 앉는다(sit = true). 달라진 짝 비용을 돌려준다 */
+      function seatMate(G, k, w, sit) {
+        var team = G.teams[G.seats[k].t], d = sit ? 1 : -1, c = 0, q, v, n;
+        if (!sit) { w = G.seats[k].who; G.seats[k].who = -1; }
+        for (q = 0; q < team.length; q++) {
+          v = G.seats[team[q]].who;
+          if (v < 0 || team[q] === k) continue;
+          n = pairs[w][v];
+          c += pairCost(n + d) - pairCost(n);
+          pairs[w][v] = pairs[v][w] = n + d;
+        }
+        if (sit) G.seats[k].who = w;
+        return c;
+      }
+      games.forEach(function (G) {
+        G.seats.forEach(function (x, k) { mateAdd(G, k); });
+      });
+      function mateAdd(G, k) {
+        var t = G.teams[G.seats[k].t], a = G.seats[k].who, q, b;
+        for (q = 0; q < t.length; q++) if (t[q] < k) { b = G.seats[t[q]].who; pairs[a][b]++; pairs[b][a]++; }
+      }
+      function canSit(G, w, pos, team) {
+        var p = present[w], pin, pt;
+        if (p.pos.indexOf(pos) < 0) return false;
+        if (!G.pins) return true;
+        pin = pinOf(p); pt = pinTeamOf(p);
+        return (!pin || pin === pos) && (pt === null || pt === 2 || pt === team);
+      }
+      function offOk(G) {
+        var n = [0, 0], k, x;
+        for (k = 0; k < G.seats.length; k++) { x = G.seats[k]; if (offMain(x.who, x.pos)) n[x.t]++; }
+        return n[0] <= G.lim[0] && n[1] <= G.lim[1];
+      }
+      /* 한 경기에서 두세 사람의 자리를 돌려 본다. 받아들이지 않으면 되돌린다.
+         셋을 돌리는 건 '대기 → 리베로 → 아포짓 → 대기' 처럼 둘만 바꿔서는 못 가는 배치가 있어서다.
+         heat 가 클수록 나빠져도 봐준다 */
+      function trySwap(heat) {
+        var k = (Math.random() * games.length) | 0, G = games[k], S = G.seats, nS = S.length;
+        if (!G.swap || nS < 2) return 0;
+        /* at — 돌릴 자리 번호. nS 이상이면 대기석 */
+        var at = [(Math.random() * nS) | 0], n = Math.random() < 0.5 ? 3 : 2, i, w, who = [], next = [];
+        if (n === 3) at.push((Math.random() * nS) | 0);
+        at.push((Math.random() * (nS + G.bench.length)) | 0);
+        for (i = 0; i < n; i++) {
+          if (at.indexOf(at[i]) !== i) return 0;
+          who.push(at[i] < nS ? S[at[i]].who : G.bench[at[i] - nS]);
+        }
+        for (i = 0; i < n; i++) {
+          w = who[(i + 1) % n];
+          next.push(w);
+          if (at[i] >= nS) continue;
+          if (!canSit(G, w, S[at[i]].pos, S[at[i]].t)) return 0;
+          /* 남자겜 · 여자겜은 인원 규칙이 걸려 있어 같은 성별끼리만 바꾼다 */
+          if (G.g.kind && present[w].g !== present[who[i]].g) return 0;
+        }
+        var was = local(), d = put(next);
+        d += local() - was;
+        if (offOk(G) && (d <= 0 || Math.random() < Math.exp(-d / heat))) return d;
+        put(who);
+        return 0;
+        function local() { var c = gameCost(G), q; for (q = 0; q < n; q++) c += manCost(who[q]); return c; }
+        function put(list) {
+          var c = 0, q;
+          for (q = 0; q < n; q++) if (at[q] < nS) c += seatMate(G, at[q], 0, false);
+          for (q = 0; q < n; q++) {
+            if (at[q] < nS) {
+              c += seatMate(G, at[q], list[q], true);
+              P[list[q]].on[k] = 2; P[list[q]].at[k] = S[at[q]].pos;
+            } else { G.bench[at[q] - nS] = list[q]; P[list[q]].on[k] = 1; P[list[q]].at[k] = null; }
+          }
+          return c;
+        }
+      }
+      function keep() { return games.map(function (G) { return [G.seats.map(function (x) { return x.who; }), G.bench.slice()]; }); }
+      /* 고른 자리를 경기에 되쓴다 */
+      function write(state) {
+        games.forEach(function (G, k) {
+          if (!G.swap) return;
+          var g = G.g, fit = [0, 0], cnt = [0, 0], off = [0, 0];
+          G.seats.forEach(function (x, q) {
+            var w = state[k][0][q], old = g.teams[x.t][x.x];
+            g.teams[x.t][x.x] = { id: present[w].id, n: present[w].name, p: old.p, z: old.z, l: old.l, off: old.off };
+            fit[x.t] += fitOf(present[w], x.pos); cnt[x.t]++;
+            if (fitOf(present[w], x.pos) < 2) off[x.t]++;
+          });
+          g.bench = state[k][1].map(function (w) { return { id: present[w].id, n: present[w].name }; });
+          g.nonMain = off;
+          g.fitGap = Math.abs(fit[0] / (cnt[0] || 1) - fit[1] / (cnt[1] || 1));
+        });
+      }
+      return { total: total, trySwap: trySwap, keep: keep, write: write,
+        canSwap: games.some(function (G) { return G.swap; }) };
+    }
+
+    /* 하루치를 조금씩 나눠 계산한다 — 화면이 멈추지 않게 step() 을 되풀이해 부른다.
+       step() 은 끝나면 true. 결과는 result(라운드 배열) — 배치가 안 나오면 null */
+    function dayPlanner(present) {
+      var n = roundsLeft(), tries = mode === 'abc' ? DAY_TRIES_ABC : DAY_TRIES;
+      var from = Date.now(), best = null, bestCost = Infinity, k = 0, rounds = [], mem = null;
+      var board = null, swaps = 0, cost = 0, low = Infinity, lowAt = null;
+      var self = { result: null, progress: 0, step: step };
+      return self;
+
+      /* 뽑는 동안만 기록을 사본으로 갈아 끼운다 */
+      function withMem(fn) {
+        var a = stat, b = round, c = pastRounds;
+        stat = mem.stat; round = mem.round; pastRounds = mem.past;
+        try { return fn(); } finally { stat = a; round = b; pastRounds = c; }
+      }
+      function step() {
+        if (!mem) { mem = { stat: JSON.parse(JSON.stringify(stat)), round: round, past: pastRounds.slice() }; rounds = []; board = null; }
+        if (rounds.length < n) {
+          var ok = withMem(function () {
+            var g = solveRound(present, nGames);
+            if (!g) return false;
+            rounds.push(drawnRound(g));
+            tally(g); mem.past.push({ round: mem.round, games: g });
+            return true;
+          });
+          mem.round++;
+          /* 첫 벌부터 안 나오면 한 라운드도 못 뽑는 조건이다. 나머지는 되는 데까지 */
+          if (!ok) {
+            if (!rounds.length) return true;
+            n = rounds.length;
+          }
+          return bump();
+        }
+        if (!board) { board = dayBoard(present, rounds); cost = low = board.total(); lowAt = board.keep(); swaps = 0; }
+        if (board.canSwap && swaps < DAY_SWAPS) {
+          for (var q = 0; q < 2000; q++) {
+            /* 처음엔 나빠지는 교환도 받아 주다가 점점 까다로워진다 */
+            cost += board.trySwap(DAY.heat * Math.pow(DAY.cool, (swaps + q) / DAY_SWAPS));
+            if (cost < low - 1e-6) { low = cost; lowAt = board.keep(); }
+          }
+          swaps += 2000;
+          return bump();
+        }
+        if (low < bestCost) { board.write(lowAt); best = rounds; bestCost = low; }
+        self.result = best;
+        self.cost = bestCost;
+        k++; mem = null; rounds = [];
+        self.progress = k / tries;
+        return k >= tries || Date.now() - from > DAY_MS;
+      }
+      function bump() {
+        var one = mode === 'abc' ? rounds.length / n : rounds.length / n * 0.6 + swaps / DAY_SWAPS * 0.4;
+        self.progress = Math.max(self.progress, Math.min(0.99, (k + one) / tries));
+        return false;
+      }
+    }
+
     function here() { return players.filter(function (p) { return p.here; }); }
 
     /* 누적표 · 라운드 배치를 그림으로 — 그리기와 창은 js/anchigi-image.js */
@@ -3789,9 +4087,9 @@
         return escAttr(x.n) + ' — ' + x.pos.join(' · ');
       }).join('<br>') + '</div>';
     }
-    function commit() {
-      if (!current) return;
-      current.games.forEach(function (g) {
+    /* 확정한 경기들을 기록(stat)에 더한다 */
+    function tally(games) {
+      games.forEach(function (g) {
         g.teams.forEach(function (t) {
           var ids = t.filter(function (x) { return !x.empty; }).map(function (x) { return x.id; });
           t.forEach(function (x) {
@@ -3804,8 +4102,18 @@
         });
         g.bench.forEach(function (b) { st(b.id).bench++; });
       });
+    }
+    function commit() {
+      if (!current) return;
+      tally(current.games);
       pastRounds.push({ round: current.round, games: current.games, mode: current.mode, sport: current.sport });
-      round++; current = null; persist();
+      /* 하루치를 뽑아 뒀으면 다음 라운드가 바로 이어진다 */
+      var next = current.next || [];
+      round++;
+      current = next.length ? next[0] : null;
+      if (current) { current.next = next.slice(1); gameTab = 0; }
+      stopEdit();
+      persist();
       renderPlay(); renderStat();
     }
 
@@ -4292,7 +4600,7 @@
     function addDay(date, title, copy) {
       syncDay();
       var ps = copy ? JSON.parse(JSON.stringify(players)).map(function (p) {
-        p.here = true; p.leave = null; return p;
+        p.here = true; p.leave = null; delete p.come; return p;
       }) : [];
       var d = newDay(date, title, ps);
       days.push(d);
