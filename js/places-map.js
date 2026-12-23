@@ -3,7 +3,8 @@
 // 카카오 정책상 받은 경로를 저장해 두고 다시 쓰지 않는다. 지금 화면에 그릴 때만 쓴다.
 // Depends on: map-core.js(window.map), places.js, pickup-data.js(ensureUid), firebase-init.js
 (function () {
-    var PIN = '<img src="./assets/marker_purple.png" alt="">'; // 우리 배구공 핀(노랑·빨강과 같은 그림)의 보라색
+    // 우리 배구공 핀(노랑·빨강과 같은 그림)의 갈색. 고른 곳만 진하게, 나머지는 연하게
+    var PIN = './assets/marker_brown_light.png', PIN_ON = './assets/marker_brown.png';
     var lines = [];
     var pins = [];   // [{ overlay, el, id }]
     var ends = [];
@@ -47,7 +48,7 @@
         if (!ready()) return;
         clear(lines);
         if (!route) return;
-        var color = getComputedStyle(document.documentElement).getPropertyValue('--route-color').trim();
+        var color = getComputedStyle(document.documentElement).getPropertyValue('--nurungji-dark').trim();
         var paths = route.segs.map(function (s) { return s.path.map(function (p) { return new kakao.maps.LatLng(p[1], p[0]); }); });
         // 흰 테두리를 먼저 다 깔아야 구간이 이어지는 곳에서 선이 끊겨 보이지 않는다
         if (!route.straight) paths.forEach(function (p) { line(p, { strokeWeight: 11, strokeColor: '#ffffff', zIndex: 1 }); });
@@ -68,13 +69,16 @@
             var b = document.createElement('button');
             b.type = 'button';
             b.className = 'rt-pin';
-            b.innerHTML = PIN;
+            var img = document.createElement('img');
+            img.alt = '';
+            img.src = PIN;
+            b.appendChild(img);
             var tag = document.createElement('span');
             tag.textContent = it.minutes;
             b.appendChild(tag);
             b.setAttribute('aria-label', it.name + ', ' + it.label);
             b.addEventListener('click', function () { onPick(it.id); });
-            pins.push({ id: it.id, el: b, tag: tag, item: it, overlay: overlay(it.at, b, 1, 10) });
+            pins.push({ id: it.id, el: b, img: img, tag: tag, item: it, overlay: overlay(it.at, b, 1, 10) });
         });
     };
     window.selectPlacePin = function (id) {
@@ -83,9 +87,36 @@
             p.el.classList.toggle('on', on);
             p.el.setAttribute('aria-pressed', on ? 'true' : 'false');
             p.tag.textContent = on ? p.item.name : p.item.minutes;
+            p.img.src = on ? PIN_ON : PIN;
             p.overlay.setZIndex(on ? 30 : 10);
         });
+        tidySoon();
     };
+
+    // 핀이 몰리면 시간표가 서로 덮어 못 읽는다. 고른 곳 → 가까운 곳 순서로 자리를 주고, 겹치는 시간표는 숨긴다.
+    // 지도를 당기면 자리가 나는 만큼 다시 나온다.
+    function hits(a, b) { return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; }
+    function tidy() {
+        function box(el) { return el.getBoundingClientRect(); }
+        var tags = pins.map(function (p) { return box(p.tag); });
+        var balls = pins.map(function (p) { return box(p.img); });
+        var taken = ends.map(function (e) { return box(e.getContent()); });
+        var order = pins.map(function (p, i) { return i; }).sort(function (a, b) {
+            return pins[b].el.classList.contains('on') - pins[a].el.classList.contains('on') || a - b;
+        });
+        order.forEach(function (i) {
+            var on = pins[i].el.classList.contains('on');
+            var free = on || !(taken.some(function (t) { return hits(t, tags[i]); }) ||
+                balls.some(function (b, j) { return j !== i && hits(b, tags[i]); }));
+            pins[i].el.classList.toggle('quiet', !free);
+            if (free) taken.push(tags[i]);
+        });
+    }
+    var tidying = 0;
+    function tidySoon() {
+        cancelAnimationFrame(tidying);
+        tidying = requestAnimationFrame(tidy);
+    }
     window.drawPlaceEnds = function (list) {
         if (!ready()) return;
         clear(ends);
@@ -106,7 +137,13 @@
     };
 
     // ── 켜고 끄기: 켜 둔 동안 평소 핀은 걷는다 ──
+    var listening = false;
+    window.clearPlaceDraw = function () { clear(lines); clear(pins); clear(ends); };
     window.setPlacesMap = function (on) {
+        if (on && !listening && ready() && kakao.maps.event) {
+            listening = true;
+            kakao.maps.event.addListener(window.map, 'idle', tidySoon);
+        }
         window.placesMapOn = on;
         document.body.classList.toggle('route-mode', on);
         if (on) {
@@ -114,7 +151,7 @@
             if (window.clearPickupMarkers) window.clearPickupMarkers();
             return;
         }
-        clear(lines); clear(pins); clear(ends);
+        window.clearPlaceDraw();
         if (window.currentTab === 'pickup') {
             if (window.renderPickupMarkers) window.renderPickupMarkers();
         } else if (window.initMarkers) {

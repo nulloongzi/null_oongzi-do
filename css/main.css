@@ -34,7 +34,6 @@
             --chip-bg: #f0ece2; /* 칩 바탕 */
             --chip-fg: #6d6258; /* 칩 글자 */
             --pickup-teal: #13a89e; /* 픽업 핀 */
-            --route-color: #5b4bc4; /* 내 장소 지도의 경로선·들를 곳 핀(팀 노랑·급구 빨강·픽업 티얼과 구분). 흰 바탕 6.5:1 */
             --handle-color: #d8cfc6; /* 시트 드래그 핸들 */
             --glass-bg: rgba(255, 255, 255, 0.85); /* 글래스 표면 */
             --glass-bg-darker: rgba(255, 248, 225, 0.85); /* 크림 글래스 표면 */
@@ -2086,25 +2085,46 @@
 
         /* 내 장소에서 찾기 (js/places-ui.js) */
         .pl-open { width: 100%; margin: -8px 0 16px; }
-        .pl-open::after, .pl-addr .filter-btn::after { content: none; }
+        .pl-open::after { content: none; }
         .pl-modal { background: #fffefa; color: var(--nurungji-dark); }
         .pl-modal [hidden] { display: none; }
         .pl-modal .reg-modal-close { width: 44px; height: 44px; margin: -10px -12px -10px 0; border: 0; background: none; color: var(--nurungji-brown); }
         .pl-modal .chip { font-family: inherit; }
-        #plForm .reg-form-group { margin-top: 14px; }
-        #plNames { margin-bottom: 8px; }
-        .pl-addr { display: flex; gap: 8px; }
-        .pl-addr input { flex: 1; min-width: 0; }
-        .pl-addr .filter-btn { flex: none; padding: 0 12px; }
-        .pl-mine { list-style: none; margin: 0 0 14px; padding: 0; }
-        .pl-mine:empty { display: none; }
-        .pl-mine li { display: flex; align-items: center; gap: 8px; min-height: 48px; border-bottom: 1px solid #f0ece2; font-size: 13px; color: #6d5d55; }
-        .pl-mine b { flex: none; font-size: 14px; color: var(--nurungji-dark); }
-        .pl-mine span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .pl-mine button {
-            flex: none; min-height: 44px; padding: 0 4px; border: 0; background: none;
-            color: var(--nurungji-brown); font: inherit; font-size: 13px; font-weight: 700; text-decoration: underline; cursor: pointer;
-        }
+        .pl-modal .reg-modal-body { height: min(520px, 64vh); padding-top: 14px; overscroll-behavior: contain; }
+        #placesOverlay { align-items: flex-start; padding-top: calc(20px + env(safe-area-inset-top, 0px)); } /* 자판이 올라와도 결과가 보이게 위에 붙인다 */
+        .pl-search { display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 14px; border: 1.5px solid var(--nurungji-dark); border-radius: var(--radius-input); background: var(--white); }
+        .pl-search svg, .pl-ic svg { flex: none; width: 21px; height: 21px; fill: none; stroke: var(--nurungji-dark); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+        .pl-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--nurungji-dark); font: inherit; font-size: 16px; } /* 16 아래면 아이폰이 화면을 당긴다 */
+        .pl-search input::-webkit-search-cancel-button { filter: grayscale(1); }
+        .pl-search:focus-within { box-shadow: 0 0 0 3px rgba(250, 199, 16, 0.45); }
+        .pl-list { list-style: none; margin: 0; padding: 0; }
+        .pl-list li { display: flex; align-items: center; border-bottom: 1px solid #f0ece2; }
+        .pl-row { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; min-height: 56px; padding: 9px 0; border: 0; background: none; color: var(--nurungji-dark); font: inherit; text-align: left; cursor: pointer; }
+        .pl-onmap { width: 100%; border-bottom: 6px solid #f7f3e9; }
+        .pl-ic { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--nurungji-light); }
+        .pl-text { flex: 1; min-width: 0; }
+        .pl-text b { display: block; font-size: 15px; font-weight: 700; line-height: 1.4; }
+        .pl-text mark { background: none; color: #a65f00; }
+        .pl-text span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; line-height: 1.45; color: #6d5d55; }
+        .pl-del { flex: none; min-width: 44px; min-height: 44px; padding: 0 0 0 10px; border: 0; background: none; color: var(--nurungji-brown); font: inherit; font-size: 13px; font-weight: 700; text-decoration: underline; cursor: pointer; }
+        .pl-say { margin: 16px 0; font-size: 14px; line-height: 1.5; color: #6d5d55; word-break: keep-all; }
+        .pl-quiet { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+        .pl-modal :focus-visible:not(input) { outline: 3px solid var(--nurungji-dark); outline-offset: -2px; border-radius: 8px; }
+        #plNote { margin-top: 14px; }
+
+        /* 자리 확인: 핀은 화면에 서 있고 지도가 움직인다 */
+        #placeSpot[hidden], #placeSpot [hidden] { display: none; }
+        #spPin { position: fixed; left: 50%; z-index: 99; width: 43px; height: 57px; margin: -54px 0 0 -21.5px; pointer-events: none; filter: drop-shadow(0 5px 4px rgba(93, 64, 55, 0.35)); }
+        #spBack { left: 12px; }
+        .route-top .sp-tip { justify-content: center; padding: 0 10px; font-size: 13px; font-weight: 700; color: var(--nurungji-dark); text-align: center; right: 12px; }
+        #spPanel { padding-top: 20px; }
+        #spForm > :not(.rt-status) { margin-left: 20px; margin-right: 20px; }
+        .sp-label { margin-bottom: 8px; font-size: 13px; font-weight: 700; color: var(--nurungji-brown); }
+        #spForm .chip-group { margin-bottom: 10px; }
+        #spForm .chip { min-height: 40px; padding: 0 15px; }
+        #spForm .reg-form-group { margin-bottom: 12px; }
+        #spForm .reg-form-group input { font-size: 16px; }
+        #spSave { width: calc(100% - 40px); margin-top: 0; }
 
         /* 내 장소 지도 — 켜져 있는 동안 지도에는 경로와 들를 곳만 남긴다 */
         body.route-mode #topBar, body.route-mode .fab-group, body.route-mode .fab-lunchbox, body.route-mode .fab-profile,
@@ -2139,12 +2159,16 @@
         .rt-status b { display: block; font-size: 19px; font-weight: 800; line-height: 1.3; word-break: keep-all; }
         .rt-status span { font-size: 13px; color: var(--nurungji-brown); }
         .rt-modes { display: flex; margin: 0 20px 10px; padding: 4px; border-radius: 999px; background: var(--chip-bg); }
-        .rt-modes button {
+        .rt-modes button, .rt-modes select {
             position: relative; flex: 1 1 auto; min-width: 0; height: 34px; padding: 0 4px; border: 0; border-radius: 999px;
             background: none; color: var(--chip-fg); font: inherit; font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer;
         }
         .rt-modes button::before { content: ''; position: absolute; inset: -5px 0; } /* 누르는 곳 44 */
-        .rt-modes button[aria-pressed="true"] { background: var(--nurungji-yellow); color: var(--nurungji-dark); font-weight: 800; box-shadow: 0 2px 8px rgba(250, 199, 16, 0.4); }
+        .rt-modes button[aria-pressed="true"], .rt-modes select.on { background-color: var(--nurungji-yellow); color: var(--nurungji-dark); font-weight: 800; box-shadow: 0 2px 8px rgba(250, 199, 16, 0.4); }
+        .rt-modes select {
+            padding: 0 24px 0 12px; text-align: center; text-align-last: center; -webkit-appearance: none; appearance: none;
+            background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6' fill='none' stroke='%2384675D' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 12px center / 9px 6px;
+        }
         .rt-opts { display: flex; gap: 8px; margin: 0 20px 14px; }
         .rt-opts .chip {
             min-height: 40px; padding: 0 32px 0 16px; -webkit-appearance: none; appearance: none;
@@ -2166,7 +2190,7 @@
         .rt-card-do .btn { font-family: inherit; }
         .rt-card .btn:not(.btn-way), .rt-card:not(.on) .btn-way { background: var(--chip-bg); color: var(--nurungji-dark); box-shadow: none; } /* 노랑은 고른 곳에만 */
 
-        /* 지도 위 핀: 우리 배구공 핀의 보라색. 이름표는 팀 이름표(.label)와 같은 흰 알약 */
+        /* 지도 위 핀: 우리 배구공 핀의 갈색 — 고른 곳만 진하게. 이름표는 팀 이름표(.label)와 같은 흰 알약 */
         .rt-pin { position: relative; display: block; width: 44px; height: 48px; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
         .rt-pin img { position: absolute; left: 6px; bottom: -3px; width: 32px; height: 42px; transform-origin: 50% 92%; transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1); }
         .rt-pin span {
@@ -2174,8 +2198,9 @@
             border: 1px solid rgba(93, 64, 55, 0.12); background: var(--white); color: var(--nurungji-dark);
             font-size: 12px; font-weight: 800; white-space: nowrap; box-shadow: 0 2px 5px rgba(93, 64, 55, 0.2);
         }
+        .rt-pin.quiet span { visibility: hidden; } /* 겹쳐서 못 읽는 시간표 */
         .rt-pin.on img { transform: scale(1.35); }
-        .rt-pin.on span { bottom: 56px; padding: 5px 12px; border: 2px solid var(--route-color); }
+        .rt-pin.on span { bottom: 56px; padding: 5px 12px; border: 2px solid var(--nurungji-dark); }
         .rt-pin:focus-visible { outline: 3px solid var(--nurungji-dark); border-radius: 8px; }
         .rt-end {
             padding: 6px 12px; border: 2px solid var(--nurungji-yellow); border-radius: 20px; background: var(--nurungji-light); color: var(--nurungji-dark);

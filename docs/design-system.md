@@ -80,7 +80,7 @@
 | 급구 지도 라벨 | 흰 알약 + `urgent` 테두리·맥박 + `urgent-ink` 글자 · 🔥 | `.label.urgent` | `_labeledIcon(urgent:)` |
 | 지도 위쪽 | **한 줄만**(아이콘 원 40, 누르는 곳 44). 왼쪽부터 💬 고객센터 · 📖 사용설명서 · [동호회\|픽업] · 📣 자리 · 🔍 검색. 모바일 브라우저는 주소창이 위를 더 가리므로 새 줄을 쌓지 않는다. 아이콘은 이모지가 아니라 같은 크기의 다크 선 글리프 | `#topBar` `js/top-bar.js` | `MapTopBar` |
 | 위쪽 창 | 누른 아이콘에서 좁은 목으로 내려와 펴진다(M24). 모서리 28, 한 번에 하나. 자리 띠(높이 44)는 갈 곳이 있으면 처음부터 켜져 있다 | `.this-week-strip` · `#helpPanel` · `#guidePanel` · `#thisWeekOverlay` · `#searchPanel` | `MapTopBar` |
-| 내 장소 경로 화면 | 위쪽 한 줄(아이콘 원 40 · 출발⇄도착 알약 40) + 팀 상세와 같은 시트(손잡이·제목 19/800). 이동수단은 탭 알약, 시간·요일은 칩. 보라 `#5b4bc4` 는 핀과 경로선 전용, 강조는 노랑 | `#routeTop` · `#routePanel` | `places_map_screen.dart` |
+| 내 장소 경로 화면 | 위쪽 한 줄(아이콘 원 40 · 출발⇄도착 알약 40) + 팀 상세와 같은 시트(손잡이·제목 19/800). 이동수단은 탭 알약, 시간·요일은 칩. 핀과 경로선은 `dark` 갈색(고른 핀만 진하게, 나머지는 연하게), 강조는 노랑. 장소 정하기는 찾기 → 지도 확인 → 이름 | `#routeTop` · `#routePanel` | `places_map_screen.dart` |
 | 지도 위 버튼 이름 | 이모지 버튼마다 KO/EN 이름 | `<button aria-label data-i18n-aria>` | `Semantics(label:)` |
 | 공유 메뉴 | **가운데 팝업**(시트 위에 시트를 겹치지 않는다) · 모서리 `radius-dialog` 20 | `.share-menu` | `share_menu.dart` `Dialog` |
 | 폰 뒤로가기 | 열린 창을 위에서부터 하나씩 닫는다 → 다 닫히면 기본 동작(웹: 이전 페이지 · 앱: 두 번 눌러 종료) | `js/back-nav.js` | `map_screen.dart` `PopScope` |

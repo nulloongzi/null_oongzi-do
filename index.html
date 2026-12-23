@@ -32,7 +32,7 @@
          dynamic-subset 이면 아직 안 받은 글자가 카드에 대체 폰트로 찍힌다. 규칙: docs/design-system.md §1 -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable.css">
     <!-- ?v=N: JS/CSS 수정 후 배포할 때마다 버전을 올려 캐시 무효화 (returning user 혼합버전 방지) -->
-    <link rel="stylesheet" href="css/main.css?v=52">
+    <link rel="stylesheet" href="css/main.css?v=53">
 
     <!-- Firebase compat SDK -->
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
@@ -618,25 +618,42 @@
                 <button type="button" id="plClose" class="reg-modal-close" aria-label="닫기" data-i18n-aria="dlg_close">×</button>
             </div>
             <div class="reg-modal-body">
-                <ul id="plMine" class="pl-mine"></ul>
-                <form id="plForm" novalidate>
-                    <p class="tb-sub" data-i18n="pl_private">장소는 이 기기에만 저장해요. 최대 5곳까지 담을 수 있어요.</p>
-                    <div class="reg-form-group">
-                        <label for="plName" data-i18n="pl_name_label">장소 이름</label>
-                        <div id="plNames" class="chip-group"></div>
-                        <input type="text" id="plName" maxlength="12" autocomplete="off" placeholder="예: 자취방" data-i18n-placeholder="pl_name_ph">
-                    </div>
-                    <div class="reg-form-group">
-                        <label for="plAddr" data-i18n="pl_addr_label">주소나 근처 역·건물 이름</label>
-                        <div class="pl-addr">
-                            <input type="text" id="plAddr" maxlength="100" autocomplete="off" placeholder="예: 건대입구역" data-i18n-placeholder="pl_addr_ph">
-                            <button type="button" id="plMap" class="filter-btn" data-i18n="reg_addr_find">지도에서 찾기</button>
-                        </div>
-                    </div>
-                    <button type="submit" id="plSave" class="reg-submit-btn" data-i18n="pl_save">이 장소 담기</button>
+                <form id="plFind" role="search" novalidate>
+                    <label class="pl-search">
+                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+                        <input type="search" id="plQuery" maxlength="60" autocomplete="off" enterkeyhint="search" aria-label="주소나 장소 찾기" data-i18n-aria="pl_addr_label">
+                    </label>
+                    <button type="button" id="plMap" class="pl-row pl-onmap">
+                        <span class="pl-ic"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 4.5 3.5 6.5v13L9 17.5l6 2 5.5-2v-13L15 6.5zM9 4.5v13M15 6.5v13"/></svg></span>
+                        <span class="pl-text"><b data-i18n="pl_on_map">지도에서 고르기</b></span>
+                    </button>
+                    <p id="plSay" class="pl-say" role="status" hidden></p>
+                    <ul id="plHits" class="pl-list"></ul>
                 </form>
+                <ul id="plMine" class="pl-list"></ul>
+                <p id="plNote" class="tb-sub"></p>
             </div>
         </div>
+    </div>
+
+    <!-- 내 장소 확인: 고른 자리를 지도에서 맞추고 이름을 붙인다 (js/places-pick.js) -->
+    <div id="placeSpot" hidden>
+        <img id="spPin" src="./assets/marker_brown.png" alt="">
+        <div class="top-bar route-top">
+            <button type="button" id="spBack" class="tb-icon" aria-label="뒤로" data-i18n-aria="pl_back">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>
+            </button>
+            <div class="tab-bar rt-ends sp-tip" data-i18n="mp_adjust_hint">지도를 움직여 정확한 위치로 맞출 수 있어요.</div>
+        </div>
+        <section id="spPanel" class="route-panel" aria-labelledby="spName">
+            <form id="spForm" novalidate>
+                <div class="rt-status" role="status"><b id="spName"></b><span id="spAddr"></span></div>
+                <div class="sp-label" id="spNameLabel" data-i18n="pl_name_label">장소 이름</div>
+                <div id="plNames" class="chip-group" role="group" aria-labelledby="spNameLabel"></div>
+                <div class="reg-form-group"><input type="text" id="plName" maxlength="12" autocomplete="off" placeholder="예: 자취방" data-i18n-placeholder="pl_name_ph" aria-labelledby="spNameLabel" hidden></div>
+                <button type="submit" id="spSave" class="reg-submit-btn" data-i18n="pl_save">이 장소 담기</button>
+            </form>
+        </section>
     </div>
 
     <!-- 내 장소 지도: 경로와 들를 곳 핀은 지도 위에(places-map.js), 고르는 칸은 아래에(places-ui.js) -->
@@ -690,7 +707,7 @@
     <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js"></script>
 
     <!-- App modules (순서 중요) -->
-    <script src="js/i18n.js?v=73"></script>
+    <script src="js/i18n.js?v=74"></script>
     <script src="js/data.js?v=73"></script>
     <script src="js/pickup-filter.js?v=73"></script>
     <script src="js/pickup-data.js?v=73"></script>
@@ -721,9 +738,10 @@
     <script src="js/top-bar.js?v=73"></script>
     <script src="js/top-panels.js?v=73"></script>
     <script src="js/this-week-ui.js?v=73"></script>
-    <script src="js/places.js?v=73"></script>
-    <script src="js/places-map.js?v=73"></script>
-    <script src="js/places-ui.js?v=73"></script>
+    <script src="js/places.js?v=74"></script>
+    <script src="js/places-map.js?v=74"></script>
+    <script src="js/places-pick.js?v=74"></script>
+    <script src="js/places-ui.js?v=74"></script>
     <script src="js/app.js?v=73"></script>
     <script src="js/app-banner.js?v=73"></script>
 </body>

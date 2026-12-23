@@ -1,12 +1,11 @@
 // places-ui.js — 내 장소에서 찾기: 지도 위에서 출발·도착과 들를 곳을 고른다.
 //   · 위쪽 줄(#routeTop): 출발 ⇄ 도착, 장소 고치기 / 아래 시트(#routePanel): 이동수단, 시간·요일, 갈 수 있는 곳 카드
-//   · 지도: 들를 곳은 보라색 핀. 핀이나 카드를 고르면 그곳을 들러 가는 길로 경로가 바뀐다(places-map.js)
-//   · 장소 창(#placesOverlay): 장소 더하기·지우기. 담은 곳이 없으면 이 창부터 연다
+//   · 지도: 들를 곳은 갈색 핀(고른 곳만 진하게). 핀이나 카드를 고르면 그곳을 들러 가는 길로 경로가 바뀐다(places-map.js)
+//   · 장소 더하기·고치기·지우기는 places-pick.js. 담은 곳이 없으면 그 창부터 연다
 // 검색 창(돋보기)의 '내 장소에서 찾기'로 연다. 계산과 저장은 places.js.
-// Depends on: places.js, places-map.js, i18n.js, registration.js(geocodeOrPlace · startMapPicker),
-//             this-week-ui.js(openPlayRef), top-bar.js, back-nav.js, field-error.js, dialog.js
+// Depends on: places.js, places-map.js, places-pick.js, i18n.js, this-week-ui.js(openPlayRef), top-bar.js, back-nav.js
 (function () {
-    var NAME_KEYS = ['pl_n_home', 'pl_n_work', 'pl_n_school', 'pl_n_family'];
+    var MODES = ['transit', 'car', 'walk'], MORE = ['bike', 'pm']; // 자주 쓰는 것만 펼치고 나머지는 더보기(2026-12-23)
     var DAYS = ['월', '화', '수', '목', '금', '토', '일'];
 
     var data = window.loadPlaces();
@@ -18,7 +17,6 @@
     var direct = null;   // 들르지 않는 경로
     var real = '';       // 고른 곳의 실제 시간 글(경로를 받은 뒤)
     var turn = 0;        // 늦게 온 옛 경로가 새 경로를 덮지 않게
-    var picked = null;   // 지도에서 고른 좌표. 주소를 다시 쓰면 지운다
 
     function $(id) { return document.getElementById(id); }
     function el(tag, cls, text) {
@@ -59,11 +57,23 @@
             return [i, p.name];
         }).filter(function (o) { return o[0] !== from; })), to);
         $('plSwap').hidden = to === -1;
-        fill($('plModes'), window.PLACE_MODES.map(function (m) {
+        var more = el('select', MORE.indexOf(data.mode) !== -1 ? 'on' : '');
+        more.id = 'plMore';
+        more.setAttribute('aria-label', window.t('pl_more_label'));
+        options(more, MORE.map(function (m) { return [m, window.t('pl_m_' + m)]; }), data.mode);
+        if (!more.value) { // 고르기 전엔 '더보기'
+            var ph = el('option', '', window.t('pl_more'));
+            ph.value = '';
+            ph.hidden = ph.disabled = true;
+            more.insertBefore(ph, more.firstChild);
+            more.value = '';
+        }
+        more.addEventListener('change', function () { data.mode = this.value; changed(); });
+        fill($('plModes'), MODES.map(function (m) {
             var b = button('', window.t('pl_m_' + m), function () { data.mode = m; changed(); });
             b.setAttribute('aria-pressed', m === data.mode ? 'true' : 'false');
             return b;
-        }));
+        }).concat(more));
         options($('plTime'), window.PLACE_TIMES.map(function (n) {
             return [n, window.tf(to === -1 ? 'pl_within' : 'pl_detour', { n: n })];
         }), data.minutes);
@@ -216,94 +226,34 @@
         });
     }
 
-    // ── 장소 창 ──
-    function renderForm() {
-        fill($('plMine'), data.list.map(function (p) {
-            var li = el('li');
-            li.appendChild(el('b', '', p.name));
-            li.appendChild(el('span', '', p.addr || ''));
-            var del = button('', window.t('pl_del'), function () { remove(p); });
-            del.setAttribute('aria-label', p.name + ' ' + window.t('pl_del'));
-            li.appendChild(del);
-            return li;
-        }));
-        $('plForm').hidden = data.list.length >= window.PLACES_MAX;
-        var input = $('plName');
-        fill($('plNames'), NAME_KEYS.map(function (k) {
-            var on = input.value === window.t(k);
-            var b = button('chip' + (on ? ' selected' : ''), window.t(k), function () { input.value = window.t(k); renderForm(); });
-            b.setAttribute('aria-pressed', on ? 'true' : 'false');
-            return b;
-        }));
-    }
-    function resetForm() {
-        picked = null;
-        $('plName').value = $('plAddr').value = '';
-        window.clearFieldErrors($('plForm'));
-    }
-    async function submit(e) {
-        e.preventDefault();
-        var name = $('plName').value.trim();
-        var addr = $('plAddr').value.trim();
-        window.clearFieldErrors($('plForm'));
-        if (!name) window.fieldError('plName', window.t('pl_err_name'), { focus: true });
-        if (!addr) window.fieldError('plAddr', window.t('pl_err_addr'), { focus: !!name });
-        if (!name || !addr) return;
-        var btn = $('plSave');
-        btn.disabled = true;
-        var spot = picked;
-        try {
-            if (!spot) {
-                spot = await window.geocodeOrPlace(addr, { quiet: true });
-                addr = [spot.placeName, spot.roadAddress].filter(Boolean).join(' · ') || addr;
-            }
-        } catch (err) {
-            console.warn('장소를 못 찾음:', err && err.message);
-        }
-        btn.disabled = false;
-        if (!spot) { window.fieldError('plAddr', window.t('pl_err_find'), { focus: true }); return; }
-        data.list.push({ name: name, addr: addr, lat: spot.lat, lng: spot.lng });
-        // 둘째부터는 새 장소를 도착으로 잡아 가는 길을 바로 보인다
-        from = Math.min(from, data.list.length - 1);
-        to = data.list.length > 1 ? data.list.length - 1 : -1;
-        if (to === from) from = 0;
-        save();
-        closeForm();
-    }
-    async function remove(p) {
-        var ok = await window.nzConfirm({ title: window.tf('pl_del_q', { name: p.name }), confirm: window.t('pl_del'), danger: true });
-        if (!ok) return;
-        data.list.splice(data.list.indexOf(p), 1);
-        from = 0;
-        to = data.list.length > 1 ? 1 : -1;
-        save();
-        renderForm();
-    }
-
     // ── 여닫기 ──
+    // 장소 정하기(places-pick.js)는 같은 지도 위에서 하므로 그린 것을 걷고 연다
     function openForm() {
-        resetForm();
-        renderForm();
-        showPanel(false); // 지도에서 고를 때 가리지 않게
-        $('placesOverlay').style.display = 'flex';
-        if (window.backNav) window.backNav.open('placesForm', hideForm);
-    }
-    function hideForm() {
-        $('placesOverlay').style.display = 'none';
-        if (data.list.length) showMap();
-        else if (window.placesMapOn) close();
-    }
-    function closeForm() {
-        if (window.backNav) window.backNav.closed('placesForm');
-        hideForm();
+        turn++;
+        enterMap();
+        showPanel(false);
+        window.clearPlaceDraw();
+        window.pickPlace(data, save, function (added) {
+            var n = data.list.length;
+            if (!n) { close(); return; }
+            if (added !== undefined) {
+                // 둘째부터는 새 장소를 도착으로 잡아 가는 길을 바로 보인다
+                to = n > 1 ? added : -1;
+                if (to === from || from >= n) from = 0;
+            }
+            if (to === from || to >= n || from >= n) { from = 0; to = n > 1 ? 1 : -1; }
+            showMap();
+        });
     }
     function showPanel(on) { $('routePanel').hidden = $('routeTop').hidden = !on; }
+    function enterMap() {
+        if (window.placesMapOn) return;
+        window.setPlacesMap(true);
+        if (window.backNav) window.backNav.open('places', hide);
+    }
     function showMap() {
+        enterMap();
         showPanel(true);
-        if (!window.placesMapOn) {
-            window.setPlacesMap(true);
-            if (window.backNav) window.backNav.open('places', hide);
-        }
         refresh();
         track();
     }
@@ -326,17 +276,6 @@
     };
 
     $('plOpen').addEventListener('click', window.openPlaces);
-    $('plClose').addEventListener('click', closeForm);
-    $('placesOverlay').addEventListener('click', function (e) { if (e.target === this) closeForm(); });
-    $('plForm').addEventListener('submit', submit);
-    $('plName').addEventListener('input', renderForm);
-    $('plAddr').addEventListener('input', function () { picked = null; });
-    $('plMap').addEventListener('click', function () {
-        window.startMapPicker({
-            overlay: 'placesOverlay', input: 'plAddr',
-            resolve: function (r) { if (r.ok) picked = r.coords; }
-        });
-    });
     $('rtClose').addEventListener('click', close);
     // 손잡이: 팀 상세 시트처럼 쓸어내려 닫는다. 높이의 40%를 넘기거나(남은 60% 아래) 아래로 던지면 닫힘
     (function () {
