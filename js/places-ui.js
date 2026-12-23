@@ -84,20 +84,18 @@
         main.appendChild(el('span', 'rt-name', docName(it)));
         main.appendChild(el('span', '', [window.twShortPlace(d.address), d.schedule || d.schedule_text].filter(Boolean).join(' · ')));
         li.appendChild(main);
-        if (on) {
-            var row = el('div', 'rt-card-do');
-            row.appendChild(button('', window.t('pl_see'), function () {
-                // 팀 상세는 패널 위에 뜬다. 픽업 상세는 픽업 목록 안이라 지도를 되돌리고 연다
-                if (it.type === 'pickup') close();
-                window.openPlayRef(it.type, d.id);
-            }));
-            var a = el('a', '', window.t('pl_route'));
-            a.href = window.placeRouteUrl(data.list[from], d, data.mode, { start: window.t('pl_start'), end: window.t('pl_end') }, data.list[to]);
-            a.target = '_blank';
-            a.rel = 'noopener noreferrer';
-            row.appendChild(a);
-            li.appendChild(row);
-        }
+        var row = el('div', 'rt-card-do');
+        row.appendChild(button('', window.t('pl_see'), function () {
+            // 팀 상세는 패널 위에 뜬다. 픽업 상세는 픽업 목록 안이라 지도를 되돌리고 연다
+            if (it.type === 'pickup') close();
+            window.openPlayRef(it.type, d.id);
+        }));
+        var a = el('a', '', window.t('pl_route'));
+        a.href = window.placeRouteUrl(data.list[from], d, data.mode, { start: window.t('pl_start'), end: window.t('pl_end') }, data.list[to]);
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        row.appendChild(a);
+        li.appendChild(row);
         return li;
     }
     function renderCards() {
