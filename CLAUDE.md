@@ -35,6 +35,9 @@ js/                 ← 기능별 JS 모듈
   support-receipts.js ← 신고·문의 접수증(localStorage) + 새 답글 알림
   support-push.js   ← 답글 푸시 받기(권한·구독). 받는 쪽은 루트 sw.js(캐시 안 함)
   support.js        ← 고객센터(support.html): 내가 보낸 신고·문의와 답글
+  places.js         ← 내 장소(집·회사)에서 갈 수 있는 팀 계산·기기 저장(앱 my_places.dart 와 같은 식)
+  places-map.js     ← 내 장소 지도: 실제 경로 불러오기(서버 placeRoute)와 경로선·보라 핀 그리기
+  places-ui.js      ← 내 장소 아래 패널(출발·도착·들를 곳)과 장소 창. docs/places.md
   app.js            ← 초기화 오케스트레이션
 functions/          ← Cloud Functions (운영자 알림·처리함, 관리 스크립트)
 assets/             ← 이미지 에셋

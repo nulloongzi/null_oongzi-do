@@ -1832,6 +1832,36 @@ exports.reverseGeocode = onCall(
 );
 
 // ══════════════════════════════════════════════════════════
+// '내 장소' 지도 경로 — 출발 → (들를 팀) → 도착의 실제 길. 카카오 경로 API(하루 무료 한도 안에서만).
+// 좌표는 이용자의 집·회사일 수 있다: 저장하지 않고 로그에도 남기지 않는다.
+// 실패·한도 초과는 unavailable → 화면이 직선 어림으로 대신 그린다.
+// ══════════════════════════════════════════════════════════
+var placeRouteLib = require("./lib/place-route");
+exports.placeRoute = onCall(
+    { secrets: [KAKAO_REST_API_KEY] },
+    async function (request) {
+        if (!request.auth) throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
+        var r = placeRouteLib.cleanRequest(request.data);
+        if (!r) throw new HttpsError("invalid-argument", "좌표나 이동수단이 올바르지 않습니다.");
+        var headers = { Authorization: "KakaoAK " + providerHttp.secretValue(KAKAO_REST_API_KEY) };
+        var out = null;
+        try {
+            var bodies = await Promise.all(placeRouteLib.requests(r).map(async function (q) {
+                var res = await providerHttp.get(q.host, q.path, headers);
+                if (!providerHttp.isOk(res.status)) throw new Error("HTTP " + res.status);
+                return providerHttp.parseJson(res.body);
+            }));
+            out = placeRouteLib.parse(r.mode, bodies);
+        } catch (e) {
+            console.error("placeRoute 실패:", r.mode, e && e.message);
+            throw new HttpsError("unavailable", "경로를 불러오지 못했습니다.");
+        }
+        if (!out) throw new HttpsError("not-found", "경로가 없습니다.");
+        return out;
+    }
+);
+
+// ══════════════════════════════════════════════════════════
 // 좌표 → 가까운 지하철역 (카카오 로컬 SW8). 스토리 카드 enrich용.
 // 기존 KAKAO_REST_API_KEY 재사용 (앱의 카카오맵 'Local' API 활성화 필요).
 // 결과 없거나 오류면 {name:null} → 카드는 지역 라벨로 폴백.

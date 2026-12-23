@@ -1063,3 +1063,146 @@ test('릴스 미리보기: 라벨을 길게 누르면 열리고, 커버에서 �
     expect(menus.filter((m) => !m.blocked || m.tag === 'IMG')).toEqual([]);
     await ctx.close();
 });
+
+test('내 장소: 담으면 지도에 핀과 경로, 핀을 누르면 들러 가는 길로 바뀐다. 장소는 기기에만', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await page.evaluate(() => {
+        window.clubs = window.allClubs = [
+            { id: 'a', name: '강남 배구단', address: '서울 강남구 역삼로 1', schedule: '화 19:00~22:00, 목 19:00~22:00', lat: 37.50, lng: 127.04, target: '성인' },
+            { id: 'b', name: '분당 스파이크', address: '경기 성남시 분당구', schedule: '토 14:00~17:00', lat: 37.41, lng: 127.08, target: '성인' }
+        ];
+        window.pickupGames = [{ id: 'p', title: '잠실 픽업', address: '서울 송파구 올림픽로', schedule: '일 10:00~13:00', lat: 37.5133, lng: 127.1001 }];
+        window.__track = [];
+        window.track = (n, p) => window.__track.push([n, p]);
+        window.geocodeOrPlace = (q) => q === '없는곳' ? Promise.reject(new Error('GEOCODE_FAIL'))
+            : Promise.resolve(q === '강남역' ? { lat: 37.4979, lng: 127.0276, placeName: '강남역', roadAddress: '서울 강남구 강남대로 396' }
+                : { lat: 37.2659, lng: 127.0001, placeName: '수원역', roadAddress: '경기 수원시 팔달구' });
+        window.openClubDetail = (id) => { window.__opened = id; };
+        // 카카오 없이 그리기만 받아 적는 지도
+        function Shape(o) { Object.assign(this, o); this.setMap(o.map); }
+        Shape.prototype.setMap = function (m) {
+            window.__lines = window.__lines.filter((l) => l !== this);
+            if (this.path && m) window.__lines.push(this);
+            if (this.content && this.content.remove) { if (m) document.getElementById('map').appendChild(this.content); else this.content.remove(); }
+        };
+        Shape.prototype.setZIndex = function () {};
+        window.__lines = [];
+        window.map = { setBounds() {} };
+        window.kakao = { maps: {
+            LatLng: function (a, b) { this.lat = a; this.lng = b; }, LatLngBounds: function () { this.extend = () => {}; }, Polyline: Shape, CustomOverlay: Shape
+        } };
+        window.clearClubMarkers = window.initMarkers = window.applyFilters = () => {};
+        // 서버 경로: 바로 40분, 들르면 55분
+        window.__asked = [];
+        window.ensureUid = () => Promise.resolve('u');
+        window.firebaseCallable = () => (q) => {
+            window.__asked.push(q);
+            if (window.__down) return Promise.reject(new Error('unavailable'));
+            const path = [q.from, q.via, q.to].filter(Boolean).map((p) => [p.lng, p.lat]);
+            return Promise.resolve({ data: { seconds: q.via ? 3300 : 2400, segs: [{ kind: 'car', name: '', path }] } });
+        };
+    });
+    await page.locator('#tbSearch').click();
+    await page.locator('#plOpen').click();
+    await expect(page.locator('#plForm')).toBeVisible();
+    await expect(page.locator('#searchPanel')).toBeHidden();
+
+    // 빈 칸 · 못 찾은 이름은 칸 아래에
+    await page.locator('#plSave').click();
+    await expect(page.locator('#plForm .field-error')).toHaveCount(2);
+    await page.locator('#plNames .chip').nth(1).click();
+    await page.locator('#plAddr').fill('없는곳');
+    await page.locator('#plSave').click();
+    await expect(page.locator('#plAddr-err')).toBeVisible();
+    await page.locator('#plAddr').fill('강남역');
+    await page.locator('#plSave').click();
+
+    // 한 곳: 주변. 고르기 전에는 길이 없다
+    await expect(page.locator('#placesOverlay')).toBeHidden();
+    await expect(page.locator('#routePanel')).toBeVisible();
+    await expect(page.locator('#tbSearch')).toBeHidden();
+    await expect(page.locator('.rt-card')).toHaveCount(3); // 대중교통 60분
+    await expect(page.locator('.rt-pin')).toHaveCount(3);
+    expect(await page.evaluate(() => window.__asked.length)).toBe(0);
+    await page.locator('#plModes button').first().click(); // 도보 60분
+    await expect(page.locator('.rt-pin')).toHaveCount(1);
+
+    // 둘째 장소 → 그곳으로 가는 길이 바로 그려진다
+    await page.locator('#plEdit').click();
+    await expect(page.locator('#plMine li')).toHaveCount(1);
+    await page.locator('#plNames .chip').first().click();
+    await page.locator('#plAddr').fill('수원역');
+    await page.locator('#plSave').click();
+    await page.locator('#plModes button').last().click(); // 자가용
+    await page.locator('#plTime').selectOption('30');
+    await expect(page.locator('#rtNow')).toContainText('40');
+    await expect(page.locator('.rt-name')).toHaveText(['강남 배구단', '분당 스파이크']);
+    const points = () => page.evaluate(() => window.__lines[window.__lines.length - 1].path.length);
+    expect(await points()).toBe(2);
+
+    // 핀을 누르면 그곳을 들러 간다. 다른 핀으로 옮기고, 다시 누르면 바로 가는 길
+    const pin = page.locator('.rt-pin');
+    await pin.nth(1).dispatchEvent('click');
+    await expect(page.locator('#rtNow')).toHaveText(/분당 스파이크.*55.*15/);
+    await expect(page.locator('.rt-card.on .rt-name')).toHaveText('분당 스파이크');
+    expect(await points()).toBe(3);
+    await expect(page.locator('.rt-card.on a')).toHaveAttribute('href', /^https:\/\/map\.kakao\.com\/link\/by\/car\/[^/]+\/[^/]+\/[^/]+$/);
+    await pin.nth(0).dispatchEvent('click');
+    await expect(page.locator('#rtNow')).toHaveText(/강남 배구단/);
+    await expect(pin.nth(1)).toHaveAttribute('aria-pressed', 'false');
+    await pin.nth(0).dispatchEvent('click');
+    await expect(page.locator('#rtNow')).toContainText('40');
+    expect(await points()).toBe(2);
+    // 서버에는 좌표와 수단만 간다
+    expect(await page.evaluate(() => window.__asked.every((q) => Object.keys(q).every((k) => ['from', 'to', 'via', 'mode'].includes(k)) && Object.keys(q.from).join() === 'lat,lng'))).toBe(true);
+
+    // 경로를 못 받으면 직선 어림이라고 밝힌다
+    await page.evaluate(() => { window.__down = true; });
+    await page.locator('#plSwap').click();
+    await expect(page.locator('#rtSub')).toHaveText(await page.evaluate(() => window.t('pl_straight')));
+    expect(await page.evaluate(() => window.__lines[0].strokeStyle)).toBe('shortdot');
+    await page.locator('#plDay').selectOption('화');
+    await expect(page.locator('.rt-pin')).toHaveCount(1);
+
+    // 가로로 넘치지 않고, 계측에 장소가 없다
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    const seen = JSON.stringify(await page.evaluate(() => window.__track));
+    expect(seen).toContain('places_via');
+    expect(seen).not.toMatch(/37\.|강남|수원/);
+
+    // 손잡이: 조금 내리면 제자리, 많이 쓸어내리면 닫힌다
+    const pull = async (dy) => {
+        const box = await page.locator('#rtHandle').boundingBox();
+        const x = box.x + box.width / 2, y = box.y + box.height / 2;
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(x, y + dy, { steps: 4 });
+        await page.waitForTimeout(150);
+        await page.mouse.up();
+    };
+    await pull(40);
+    await page.waitForTimeout(400);
+    await expect(page.locator('#routePanel')).toBeVisible();
+    await pull(220);
+    await expect(page.locator('#routePanel')).toBeHidden();
+    await page.evaluate(() => window.openPlaces());
+    await page.locator('#plDay').selectOption('화');
+
+    // 팀 보기는 지도를 켠 채로, 뒤로가기는 지도를 되돌린다
+    await page.locator('.rt-card-main').first().click();
+    await page.locator('.rt-card-do button').click();
+    expect(await page.evaluate(() => window.__opened)).toBe('a');
+    await page.goBack();
+    await expect(page.locator('#routePanel')).toBeHidden();
+    await expect(page.locator('#tbSearch')).toBeVisible();
+    await expect(page.locator('.rt-pin, .rt-end')).toHaveCount(0);
+
+    // 다시 열어도 남아 있고, 지울 수 있다
+    await page.evaluate(() => window.openPlaces());
+    await page.locator('#plEdit').click();
+    await page.locator('#plMine button').first().click();
+    await page.locator('.nz-btn-danger').click();
+    await expect(page.locator('#plMine li')).toHaveCount(1);
+    expect(await page.evaluate(() => JSON.parse(window.localStorage.getItem('nulloong_places')).list.length)).toBe(1);
+});

@@ -158,6 +158,7 @@ window.clearClubMarkers = function () {
 };
 
 window.initMarkers = function () {
+    if (window.placesMapOn) return; // 내 장소 지도(places-map.js)는 자기 핀만 보인다
     // 픽업 탭에선 동호회(급구 포함) 마커를 그리지 않는다. 급구 마커는 클러스터를
     // 거치지 않고 지도에 직접 붙어서, teardownMarkers 이후 이 함수가 재호출되면
     // (예: 데이터 로드/급구 토글) 픽업 탭인데도 되살아난다.
@@ -231,6 +232,7 @@ window.updateLabelVisibility = function () {
 };
 
 window.refreshMarkers = function () {
+    if (window.placesMapOn) return; // 내 장소 지도(places-map.js)는 자기 핀만 보인다
     // 픽업 탭에선 동호회 마커 재생성 금지(급구 마커 누수 방지 — initMarkers 참고).
     if (window.currentTab && window.currentTab !== 'clubs') return;
     var existingIds = {};
