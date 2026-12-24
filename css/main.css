@@ -2124,7 +2124,7 @@
         .pl-text span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; line-height: 1.45; color: #6d5d55; }
         .pl-del { flex: none; min-width: 44px; min-height: 44px; padding: 0 0 0 10px; border: 0; background: none; color: var(--nurungji-brown); font: inherit; font-size: 13px; font-weight: 700; text-decoration: underline; cursor: pointer; }
         .pl-say { margin: 16px 0; font-size: 14px; line-height: 1.5; color: #6d5d55; word-break: keep-all; }
-        .pl-quiet { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+        .pl-quiet, .ai-guide { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
         .pl-modal :focus-visible:not(input) { outline: 3px solid var(--nurungji-dark); outline-offset: -2px; border-radius: 8px; }
         #plNote { margin-top: 14px; }
 
