@@ -1329,11 +1329,14 @@ test('내 일정: 일정 줄과 운동할 요일을 정하면 요일마다 시�
 
 test('식단표: 내 일정·담은 팀·추천이 함께 보이고, 추천을 눌러 담고 돌아오면 담은 칸이 된다', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
+    // 나가는 요청을 모두 모은다(주소와 본문). 내 일정·성별·장소 이름은 어디에도 없어야 한다
+    const sent = [];
+    page.on('request', (r) => sent.push(decodeURIComponent(r.url()) + ' ' + (r.postData() || '')));
     await page.addInitScript(() => {
         if (window.localStorage.getItem('nulloong_places')) return;
         window.localStorage.setItem('nulloong_places', JSON.stringify({
-            list: [{ name: '집', addr: '', lat: 37.4843, lng: 126.9296 }, { name: '회사', addr: '', lat: 37.4979, lng: 127.0276 }], mode: 'transit', minutes: 60,
-            me: { rows: [{ place: 1, days: ['월', '화', '수', '목', '금'], start: '09:00', end: '17:00' }], play: ['월', '수'], gender: '' }
+            list: [{ name: '집', addr: '', lat: 37.4843, lng: 126.9296 }, { name: '비밀회사', addr: '비밀주소', lat: 37.4979, lng: 127.0276 }], mode: 'transit', minutes: 60,
+            me: { rows: [{ place: 1, days: ['월', '화', '수', '목', '금'], start: '09:00', end: '17:00' }], play: ['월', '수'], gender: 'm' }
         }));
         window.localStorage.setItem('nulloong_custom_teams', JSON.stringify({
             custom_1: { id: 'custom_1', name: '개인운동', schedule: '수 19:00~21:00', isCustom: true }
@@ -1350,6 +1353,10 @@ test('식단표: 내 일정·담은 팀·추천이 함께 보이고, 추천을 �
         ];
         ['clubs', 'allClubs'].forEach((k) => Object.defineProperty(window, k, { get: () => clubs, set() {}, configurable: true }));
         window.pickupGames = [];
+        window.__out = [];
+        window.track = (n, p) => window.__out.push([n, p]);
+        window.ensureUid = () => Promise.resolve('u');
+        window.firebaseCallable = (n) => (q) => { window.__out.push([n, q]); return Promise.reject(new Error('down')); };
     });
     await page.locator('#fabLunchbox').click();
     await page.locator('#dietToggleBtn').click();
@@ -1362,7 +1369,17 @@ test('식단표: 내 일정·담은 팀·추천이 함께 보이고, 추천을 �
     await cell.click();
     await expect(page.locator('#routePanel')).toBeVisible();
     await expect(page.locator('#plDays [aria-pressed="true"]')).toContainText('2');
-    await page.evaluate(() => window.bookmarkTeam('a'));
+    await page.locator('.rt-card-main').first().click();
+    // 로그인한 사람이 담을 때 계정에 적는 것
+    await page.evaluate(async () => {
+        window.currentUser = { uid: 'u' };
+        window.currentProfileData = { bookmarks: window.getLocalBookmarks(), customTeams: {}, friend_hidden: [] };
+        window.userPrivateRef = () => ({ set: (d) => { window.__out.push(['private', d]); return Promise.resolve(); } });
+        window.syncFriendShare = () => {};
+        await window.bookmarkTeam('a');
+        window.setLocalBookmarks(window.currentProfileData.bookmarks);
+        window.currentUser = window.currentProfileData = null;
+    });
     await page.goBack();
     await expect(page.locator('#routePanel')).toBeHidden();
     await expect(page.locator('#dietPlanContainer')).toHaveClass(/open/);
@@ -1382,4 +1399,9 @@ test('식단표: 내 일정·담은 팀·추천이 함께 보이고, 추천을 �
     expect(await page.evaluate(() => JSON.parse(window.localStorage.getItem('nulloong_bookmarks'))[0])).toBe('custom_1'); // 직접 추가한 것은 도시락에 그대로
     await page.goBack();
     await expect(page.locator('#lunchboxOverlay')).toBeHidden();
+
+    const out = await page.evaluate(() => window.__out);
+    expect(out.map((o) => o[0])).toEqual(expect.arrayContaining(['diet_day', 'places_find', 'placeRoute', 'private']));
+    expect(Object.keys(out.find((o) => o[0] === 'private')[1]).sort()).toEqual(['bookmarks', 'customTeams']);
+    expect(JSON.stringify(out) + sent.join('\n')).not.toMatch(/비밀|gender|"rows"|"play"|09:00/);
 });

@@ -189,7 +189,7 @@ window.deleteMyAccount = async function () {
     }
     if (window.track) window.track('account_delete');
     try {
-        [LS_BOOKMARKS_KEY, LS_CUSTOM_TEAMS_KEY, 'nulloong_last_login_provider'].forEach(function (k) { localStorage.removeItem(k); });
+        [LS_BOOKMARKS_KEY, LS_CUSTOM_TEAMS_KEY, 'nulloong_last_login_provider', 'nulloong_places' /* 집·회사와 내 일정 */].forEach(function (k) { localStorage.removeItem(k); });
         for (var i = localStorage.length - 1; i >= 0; i--) {
             var key = localStorage.key(i);
             if (key && key.indexOf(uid) !== -1) localStorage.removeItem(key);
