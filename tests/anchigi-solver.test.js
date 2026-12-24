@@ -1121,7 +1121,7 @@ describe('도착 시각 · 하루치 한꺼번에 뽑기', () => {
         assert.ok(box.players.every((p) => !p.come));
     });
 
-    test('26일 명단 21명: 연속 휴식 없음 · 같은 팀 최대 4번 · 출전 6~8경기', () => {
+    test('26일 명단 21명: 연속 휴식 없음 · 같은 팀 최대 4번 · 출전 7경기(한 명만 6)', () => {
         const box = setup(pickup());
         const before = JSON.stringify([box.pastRounds, box.round]);
         const rounds = plan(box);
@@ -1145,9 +1145,11 @@ describe('도착 시각 · 하루치 한꺼번에 뽑기', () => {
         assert.ok(Math.max(...Object.values(pair)) <= 4);
         box.players.forEach((p, i) => {
             const n = play[p.id];
-            if (i === 10) assert.ok(n >= 4 && n <= 6, '늦게 온 사람은 온 만큼만: ' + n);
-            else assert.ok(n >= 6 && n <= 8, p.name + ' ' + n + '경기');
+            if (i === 10) assert.strictEqual(n, 5, '늦게 온 사람은 온 만큼만');
+            else assert.ok(n === 6 || n === 7, p.name + ' ' + n + '경기');
         });
+        /* 144자리 = 19명 × 7 + 6 + 늦게 온 사람 5 */
+        assert.strictEqual(Object.values(play).filter((n) => n === 7).length, 19);
     });
 
     test('확정하면 다음 라운드가 이어지고, 중간에 다시 뽑으면 남은 라운드만 나온다', () => {
