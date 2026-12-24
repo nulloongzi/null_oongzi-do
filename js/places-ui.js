@@ -18,6 +18,7 @@
     var chosen = null;   // 들를 곳(found.items 의 하나)
     var direct = null;   // 들르지 않는 경로
     var real = '';       // 고른 곳의 실제 시간 글(경로를 받은 뒤)
+    var goBack = null;   // 도시락에서 왔으면 닫을 때 돌아갈 곳
     var turn = 0;        // 늦게 온 옛 경로가 새 경로를 덮지 않게
 
     function $(id) { return document.getElementById(id); }
@@ -158,7 +159,7 @@
         var row = el('div', 'rt-card-do');
         row.appendChild(button('btn', window.t('pl_see'), function () {
             // 팀 상세는 패널 위에 뜬다. 픽업 상세는 픽업 목록 안이라 지도를 되돌리고 연다
-            if (it.type === 'pickup') close();
+            if (it.type === 'pickup') { goBack = null; close(); }
             window.openPlayRef(it.type, d.id);
         }));
         var a = el('a', 'btn btn-way', window.t('btn_way'));
@@ -382,10 +383,9 @@
     // 내 일정. 새 장소는 그 자리에서 담고 돌아온다. 한 번 닫으면 저절로 다시 묻지 않는다
     function openWeek() {
         window.editPlaceWeek(data, {
+            label: 'wk_save',
             save: save,
-            count: function (me, d) {
-                return window.findForDay(window.clubs, window.pickupGames, { list: data.list, me: me, day: d, mode: data.mode, parse: window.parseScheduleSlots }).fits;
-            },
+            count: countOn,
             addPlace: function (back) {
                 turn++;
                 showPanel(false);
@@ -403,11 +403,29 @@
             }
         });
     }
+    function countOn(me, d) {
+        return window.findForDay(window.clubs, window.pickupGames, { list: data.list, me: me, day: d, mode: data.mode, parse: window.parseScheduleSlots }).fits;
+    }
+    // 도시락에서 여는 내 일정. 지도로 가지 않고 정하면 돌아간다. 새 장소만 지도 위에서 정한다
+    window.openMyWeek = function (back) {
+        data = window.loadPlaces();
+        window.editPlaceWeek(data, {
+            label: 'wk_keep', save: save, count: countOn, closed: back,
+            addPlace: function (again) {
+                window.setPlacesMap(true);
+                window.pickPlace(data, save, function (added) {
+                    window.setPlacesMap(false);
+                    again(added);
+                });
+            },
+            done: function () { save(); back(); }
+        });
+    };
     function showPanel(on) { $('routePanel').hidden = $('routeTop').hidden = !on; }
     function enterMap() {
         if (window.placesMapOn) return;
         window.setPlacesMap(true);
-        if (window.backNav) window.backNav.open('places', hide);
+        if (window.backNav) window.backNav.open('places', function () { hide(); setTimeout(leave, 0); }); // 히스토리가 자리 잡은 다음에 돌아간다
     }
     function showMap() {
         enterMap();
@@ -421,22 +439,30 @@
         showPanel(false);
         window.setPlacesMap(false);
     }
+    function leave() {
+        var back = goBack;
+        goBack = null;
+        if (back) back();
+    }
     function close() {
         if (window.backNav) window.backNav.closed('places');
         hide();
+        leave();
     }
-    window.openPlaces = function () {
+    // startDay = 먼저 볼 요일, back = 닫으면 부를 것(식단표에서 왔을 때)
+    window.openPlaces = function (startDay, back) {
         window.topBar.close();
+        goBack = back || null;
         data = window.loadPlaces();
         from = 0;
         to = data.list.length > 1 ? 1 : -1;
-        day = '';
+        day = startDay || '';
         if (!data.list.length) { openForm(); return; }
         showMap();
         if (!data.me) openWeek();
     };
 
-    $('plOpen').addEventListener('click', window.openPlaces);
+    $('plOpen').addEventListener('click', function () { window.openPlaces(); });
     $('rtClose').addEventListener('click', close);
     // 손잡이: 팀 상세 시트처럼 쓸어내려 닫는다. 높이의 40%를 넘기거나(남은 60% 아래) 아래로 던지면 닫힘
     (function () {

@@ -18,7 +18,8 @@
 | `bookmarkTeam(teamId)` | 빈 슬롯에 팀 추가 (Optimistic UI) |
 | `toggleEditMode()` | 편집 모드 토글 (슬롯 교환/삭제) |
 | `toggleDietPlan()` | 식단표(주간 시간표) 토글 |
-| `addCustomTeam()` | 사용자 커스텀 일정 추가 (`custom_` prefix) |
+| `openLunchboxWeek()` | 내 일정 고치기(places-week.js). 닫으면 식단표로 돌아온다 |
+| `moveCustomTeams()` | 예전 '직접 담기'(`custom_`)를 내 일정으로 옮긴다. 도시락을 열 때 |
 | `saveLunchboxToDB()` | 편집 완료 시 저장 (Firestore 비동기 + 즉시 UI 반영) |
 
 ## 데이터 흐름
@@ -27,7 +28,13 @@
 3. 편집 완료/닫기 시: `saveLunchboxToDB()` -> Optimistic UI 적용 + Firestore 비동기 저장
 
 ## 식단표 (Diet Plan)
-- `renderCombinedSchedule()`: 5개 슬롯의 스케줄을 요일별 타임테이블로 합산 표시
+- `renderCombinedSchedule()`: 세 겹을 한 표에 그린다 (2026-12-24, 규칙은 [places.md](places.md))
+  1. **내 일정** 회색 칸. 장소 그림만, 누르면 고친다
+  2. **담은 팀** 슬롯 색 칸. 하루 두 타임이면 둘 다
+  3. **추천** 노란 점선 칸 + 그 시간에 갈 수 있는 곳의 수. 누르면 그 요일의 지도, 닫으면 돌아온다. 담은 팀과 겹치면 사라진다
+- 내 일정과 추천은 기기에서만 그린다. 밥친구 사본과 포장 카드에는 담은 팀만 간다
+- 예전 '🍙 직접추가'는 없앴다. 넣어 둔 것은 내 일정으로 옮기고 도시락 칸을 비운다. 시간을 읽을 수 없는 것은 도시락에 남긴다.
+  계정의 `customTeams` 글은 지우지 않는다(잘못 옮겼을 때 되살릴 근거)
 - 슬롯별 고유 색상으로 구분 (`slotColors`, `borderColors`)
 - 겹치는 시간대는 indent 처리 (최대 3단계)
 
@@ -43,4 +50,4 @@
 ## 관련 파일
 - `js/lunchbox.js` - 도시락 전체 로직
 - `js/auth.js` - localStorage -> Firestore 병합
-- `js/club-detail.js` - `parseScheduleText()`, `findClub()` 의존
+- `js/club-detail.js` - `parseScheduleSlots()`, `findClub()` 의존

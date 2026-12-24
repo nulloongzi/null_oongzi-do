@@ -38,7 +38,7 @@
             me: cleanMe(d.me)
         };
     };
-    // 내 일정: { rows: [{ place(장소 번호, 없으면 -1), days: ['월'], start: '09:00', end: '17:00' }], play: ['월'](운동할 요일), gender: '' | 'f' | 'm' }
+    // 내 일정: { rows: [{ place(장소 번호, 없으면 -1), days: ['월'], start: '09:00', end: '17:00', name(없을 수 있다) }], play: ['월'](운동할 요일), gender: '' | 'f' | 'm' }
     // 아직 묻지 않았으면 null. 장소와 같이 기기에만 둔다
     function cleanMe(m) {
         if (!m || typeof m !== 'object') return null;
@@ -46,7 +46,9 @@
         function time(t) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(t); }
         return {
             rows: (Array.isArray(m.rows) ? m.rows : []).filter(function (r) { return r && time(r.start) && time(r.end); }).map(function (r) {
-                return { place: typeof r.place === 'number' ? r.place : -1, days: days(r.days), start: r.start, end: r.end };
+                var row = { place: typeof r.place === 'number' ? r.place : -1, days: days(r.days), start: r.start, end: r.end };
+                if (typeof r.name === 'string' && r.name) row.name = r.name.slice(0, 40); // 도시락에서 옮겨 온 일정의 이름
+                return row;
             }),
             play: days(m.play),
             gender: m.gender === 'f' || m.gender === 'm' ? m.gender : ''
@@ -180,6 +182,7 @@
     // items: 제시간 → 늦음 → 시각을 모르는 곳, 그 안에서는 덜 돌아가는 순. trip 과 gap(어느 빈 시간에 가는지)이 붙는다.
     // fits = 갈 수 있는 곳 수(시각 모름 빼고). 없으면 within=false 와 함께 아쉽게 안 맞는 가장 가까운 3곳
     window.findForDay = function (clubs, pickups, q) {
+        if (!q.list.length) return { items: [], fits: 0, within: false }; // 출발지를 모른다
         var gaps = window.placeGaps(q.list, q.me.rows, q.day);
         var fit = [], miss = [], unknown = [];
         function legs(gap, doc) {
@@ -220,6 +223,50 @@
             items: (fit.length ? fit.sort(order) : miss.sort(near).slice(0, 3)).concat(unknown.sort(near)),
             fits: fit.length, within: fit.length > 0
         };
+    };
+
+    // ── 식단표 ──
+    // 그날 막혀 있는 내 일정 [{ start, end, row }](분). 자정을 넘긴 일정은 다음 날로 나눈다
+    window.placeBusy = function (rows, day) {
+        var before = window.PLACE_DAYS[(window.PLACE_DAYS.indexOf(day) + 6) % 7], out = [];
+        rows.forEach(function (r) {
+            var a = clock(r.start), b = clock(r.end);
+            if (r.days.indexOf(day) !== -1) out.push({ start: a, end: b > a ? b : 1440, row: r });
+            if (b > 0 && b <= a && r.days.indexOf(before) !== -1) out.push({ start: 0, end: b, row: r });
+        });
+        return out;
+    };
+    // 하루의 추천을 식단표 칸으로: 시간이 겹치는 곳끼리 한 칸 [{ start, end, count }](분).
+    // found = findForDay 의 답, taken = 그날 이미 담은 팀의 시간들. 겹치는 곳은 빼서, 담으면 그 칸이 비켜난다
+    window.placeCells = function (found, taken) {
+        if (!found.within) return [];
+        var cells = [];
+        found.items.map(function (it) { return it.trip; }).filter(function (t) {
+            return t && !taken.some(function (x) { return t.start < x.end && t.end > x.start; });
+        }).sort(function (a, b) { return a.start - b.start; }).forEach(function (t) {
+            var last = cells[cells.length - 1];
+            if (last && t.start < last.end) {
+                last.end = Math.max(last.end, t.end);
+                last.count++;
+            } else {
+                cells.push({ start: t.start, end: t.end, count: 1 });
+            }
+        });
+        return cells;
+    };
+    // '직접 담기'로 적어 둔 것(이름과 시간 글)을 장소 없는 일정 줄로. 시간을 못 읽으면 빈 목록
+    window.placeRowsOf = function (name, slots) {
+        var rows = [];
+        function two(n) { return ('0' + n % 24).slice(-2); }
+        window.PLACE_DAYS.forEach(function (d) {
+            (slots[d] || []).forEach(function (s) {
+                var start = two(s.startH) + ':' + ('0' + s.startM).slice(-2), end = two(s.endH) + ':' + ('0' + s.endM).slice(-2);
+                var same = rows.filter(function (r) { return r.start === start && r.end === end; })[0];
+                if (same) { if (same.days.indexOf(d) === -1) same.days.push(d); return; }
+                rows.push({ place: -1, days: [d], start: start, end: end, name: String(name || '').slice(0, 40) });
+            });
+        });
+        return rows;
     };
 
     // 카카오맵 길찾기. 장소 이름('집')은 넘기지 않는다. to 가 있으면 팀을 들러 간다 —

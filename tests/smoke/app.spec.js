@@ -606,7 +606,7 @@ test('밥친구 2단계: 보일 팀 확인 · 겹쳐 보기 · 눈 스위치', a
     // 도시락 편집: 채운 칸마다 눈 스위치
     await page.evaluate(() => { window.toggleProfileCard(); window.openLunchbox(); window.toggleEditMode(); });
     const eyes = page.locator('#lunchboxGrid .lb-eye');
-    await expect(eyes).toHaveCount(2);
+    await expect(eyes).toHaveCount(1); // 직접 담은 '회사팀'은 내 일정으로 옮겨져 밥친구에게 보일 것이 아니다
     await eyes.first().click();
     await expect.poll(() => page.evaluate(() => window._hid)).toEqual(['t1', true]);
 });
@@ -1325,4 +1325,68 @@ test('내 일정: 일정 줄과 운동할 요일을 정하면 요일마다 시�
     await page.locator('#plMine .pl-del').last().click();
     await page.locator('.nz-btn-danger').click();
     expect(await page.evaluate(() => JSON.parse(window.localStorage.getItem('nulloong_places')).me.rows[0].place)).toBe(-1);
+});
+
+test('식단표: 내 일정·담은 팀·추천이 함께 보이고, 추천을 눌러 담고 돌아오면 담은 칸이 된다', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(() => {
+        if (window.localStorage.getItem('nulloong_places')) return;
+        window.localStorage.setItem('nulloong_places', JSON.stringify({
+            list: [{ name: '집', addr: '', lat: 37.4843, lng: 126.9296 }, { name: '회사', addr: '', lat: 37.4979, lng: 127.0276 }], mode: 'transit', minutes: 60,
+            me: { rows: [{ place: 1, days: ['월', '화', '수', '목', '금'], start: '09:00', end: '17:00' }], play: ['월', '수'], gender: '' }
+        }));
+        window.localStorage.setItem('nulloong_custom_teams', JSON.stringify({
+            custom_1: { id: 'custom_1', name: '개인운동', schedule: '금 19:00~21:00', isCustom: true },
+            custom_2: { id: 'custom_2', name: '아무 때나', schedule: '저녁에', isCustom: true }
+        }));
+        window.localStorage.setItem('nulloong_bookmarks', JSON.stringify(['custom_1', 'custom_2', 'two', null, null]));
+    });
+    await page.goto('/');
+    await page.evaluate(() => {
+        const at = { lat: 37.4979, lng: 127.0276, address: '서울 강남구', target: '성인' };
+        const clubs = [
+            { id: 'a', name: '저녁팀', schedule: '월 19:00~21:00', ...at },
+            { id: 'b', name: '다른팀', schedule: '월 20:00~22:00', ...at },
+            { id: 'two', name: '두타임팀', schedule: '일 15:00~16:30, 일 16:30~18:00', ...at }
+        ];
+        ['clubs', 'allClubs'].forEach((k) => Object.defineProperty(window, k, { get: () => clubs, set() {}, configurable: true }));
+        window.pickupGames = [];
+    });
+    await page.locator('#fabLunchbox').click();
+    // 예전 '직접 담기'는 내 일정으로 옮긴다. 시간을 못 읽는 것은 도시락에 남는다
+    const saved = () => page.evaluate(() => [JSON.parse(window.localStorage.getItem('nulloong_bookmarks')), JSON.parse(window.localStorage.getItem('nulloong_places')).me.rows]);
+    expect(await saved()).toEqual([[null, 'custom_2', 'two', null, null], [
+        { place: 1, days: ['월', '화', '수', '목', '금'], start: '09:00', end: '17:00' },
+        { place: -1, days: ['금'], start: '19:00', end: '21:00', name: '개인운동' }
+    ]]);
+    await page.locator('#dietToggleBtn').click();
+    await expect(page.locator('.diet-mine')).toHaveCount(6);
+    await expect(page.locator('.diet-mine .evt-title')).toHaveText('개인운동');
+    await expect(page.locator('.diet-event')).toHaveCount(2); // 하루 두 타임 모두
+    const cell = page.locator('.diet-cell');
+    await expect(cell).toHaveText(['2']); // 월요일 저녁. 수요일은 맞는 곳이 없어 비어 있다
+
+    // 칸 → 그 요일의 지도 → 뒤로가기 → 펼친 식단표
+    await cell.click();
+    await expect(page.locator('#routePanel')).toBeVisible();
+    await expect(page.locator('#plDays [aria-pressed="true"]')).toContainText('2');
+    await page.evaluate(() => window.bookmarkTeam('a'));
+    await page.goBack();
+    await expect(page.locator('#routePanel')).toBeHidden();
+    await expect(page.locator('#dietPlanContainer')).toHaveClass(/open/);
+    await expect(page.locator('.diet-event')).toHaveCount(3);
+    await expect(cell).toHaveCount(0);
+
+    // 내 일정 단추 → 저장 → 식단표. 닫기도 같은 자리로
+    await page.locator('.lb-add-btn').click();
+    await expect(page.locator('#lunchboxOverlay')).toBeHidden();
+    await page.locator('#wkRows .wk-del').nth(1).click();
+    await page.locator('#wkSave').click();
+    await expect(page.locator('.diet-mine')).toHaveCount(5);
+    await expect(page.locator('#routePanel')).toBeHidden();
+    await page.locator('.diet-mine').first().click();
+    await page.goBack();
+    await expect(page.locator('.diet-mine')).toHaveCount(5);
+    await page.goBack();
+    await expect(page.locator('#lunchboxOverlay')).toBeHidden();
 });

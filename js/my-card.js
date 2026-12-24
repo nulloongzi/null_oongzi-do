@@ -114,19 +114,20 @@
             var team = window.findClub ? window.findClub(id) : null;
             if (!team) { names.push(window.t('deleted_team') || '삭제된 팀'); continue; }
             names.push(team.name || '');
-            if (window.parseScheduleText) {
-                var map = window.parseScheduleText(team.schedule) || {};
+            if (window.parseScheduleSlots) {
+                var map = window.parseScheduleSlots(team.schedule) || {};
                 for (var day in map) {
                     if (!Object.prototype.hasOwnProperty.call(map, day)) continue;
-                    var d = map[day];
                     var di = DAYS.indexOf(day);
                     if (di < 0) continue;
-                    events.push({
-                        day: di,
-                        start: d.startH + (d.startM || 0) / 60,
-                        end: d.endH + (d.endM || 0) / 60,
-                        slot: i,
-                        name: team.name || ''
+                    map[day].forEach(function (d) {
+                        events.push({
+                            day: di,
+                            start: d.startH + (d.startM || 0) / 60,
+                            end: d.endH + (d.endM || 0) / 60,
+                            slot: i,
+                            name: team.name || ''
+                        });
                     });
                 }
             }

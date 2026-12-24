@@ -136,6 +136,35 @@ describe('내 일정', () => {
     });
 });
 
+describe('식단표', () => {
+    const row = (days, start, end) => ({ place: -1, days, start, end });
+    test('막힌 시간: 자정을 넘긴 일정은 다음 날로 나눈다', () => {
+        const rows = [row(['일'], '22:00', '02:00'), row(['월'], '09:00', '17:00'), row(['월'], '18:00', '00:00')];
+        const at = (d) => plain(W.placeBusy(rows, d)).map((b) => [b.start, b.end]);
+        assert.deepStrictEqual(at('월'), [[0, 120], [540, 1020], [1080, 1440]]);
+        assert.deepStrictEqual(at('일'), [[1320, 1440]]);
+        assert.deepStrictEqual(at('화'), []);
+    });
+    test('추천 칸: 겹치는 곳끼리 묶어 세고, 담은 팀과 겹치면 비켜난다', () => {
+        const trip = (start, end) => ({ trip: { start, end } });
+        const found = { within: true, items: [trip(1200, 1320), trip(1140, 1260), trip(600, 720), { gap: {} }] };
+        assert.deepStrictEqual(plain(W.placeCells(found, [])), [{ start: 600, end: 720, count: 1 }, { start: 1140, end: 1320, count: 2 }]);
+        assert.deepStrictEqual(plain(W.placeCells(found, [{ start: 1140, end: 1260 }])), [{ start: 600, end: 720, count: 1 }]);
+        assert.deepStrictEqual(plain(W.placeCells({ within: false, items: [trip(600, 720)] }, [])), []);
+    });
+    test('직접 담은 것을 일정 줄로: 같은 시간은 한 줄, 시간을 못 읽으면 없음', () => {
+        const s = { startH: 19, startM: 0, endH: 21, endM: 30 };
+        assert.deepStrictEqual(plain(W.placeRowsOf('개인운동', { 월: [s], 수: [s, { startH: 22, startM: 5, endH: 24, endM: 0 }] })), [
+            { place: -1, days: ['월', '수'], start: '19:00', end: '21:30', name: '개인운동' },
+            { place: -1, days: ['수'], start: '22:05', end: '00:00', name: '개인운동' }
+        ]);
+        assert.deepStrictEqual(plain(W.placeRowsOf('모임', {})), []);
+    });
+    test('장소가 없으면 추천하지 않는다', () => {
+        assert.deepStrictEqual(plain(W.findForDay([], [], { list: [], me: { rows: [], play: ['월'], gender: '' }, day: '월', mode: 'transit' })), { items: [], fits: 0, within: false });
+    });
+});
+
 describe('저장과 길찾기', () => {
     beforeEach(() => { delete store.nulloong_places; });
     test('없거나 깨졌으면 기본값, 이상한 장소는 버리고 5곳까지', () => {

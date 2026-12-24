@@ -87,7 +87,7 @@ window.getHourLabel = function (h) {
 };
 
 window.renderTimetables = function (scheduleText) {
-    var scheduleData = window.parseScheduleText(scheduleText);
+    var scheduleData = window.parseScheduleSlots(scheduleText); // 하루 두 타임이면 둘 다
     var days = ['월', '화', '수', '목', '금', '토', '일'];
     var dayIndices = { '일': 0, '월': 1, '화': 2, '수': 3, '목': 4, '금': 5, '토': 6 };
     var todayIndex = new Date().getDay();
@@ -102,9 +102,10 @@ window.renderTimetables = function (scheduleText) {
 
     var values = Object.keys(scheduleData);
     for (var v = 0; v < values.length; v++) {
-        var data = scheduleData[values[v]];
-        if (data.startH < minH) minH = data.startH;
-        if (data.endH > maxH) maxH = data.endH;
+        scheduleData[values[v]].forEach(function (data) {
+            if (data.startH < minH) minH = data.startH;
+            if (data.endH > maxH) maxH = data.endH;
+        });
         hasData = true;
     }
 
@@ -123,14 +124,13 @@ window.renderTimetables = function (scheduleText) {
     summaryContainer.innerHTML = '';
     var hasActive = false;
     days.forEach(function (day) {
-        var d = scheduleData[day];
-        if (d) {
+        (scheduleData[day] || []).forEach(function (d) {
             hasActive = true;
             var item = document.createElement('div');
             item.className = 'st-bubble active';
             item.innerHTML = '<div class="st-day-text">' + window.i18nDay(day) + window.t('day_suffix') + '</div><div class="st-time-text">' + d.text + '</div>';
             summaryContainer.appendChild(item);
-        }
+        });
     });
     if (!hasActive) {
         summaryContainer.innerHTML = '<div class="st-bubble"><div class="st-day-text">' + window.t('schedule') + '</div><div class="st-time-text">' + window.t('no_info') + '</div></div>';
@@ -185,8 +185,7 @@ window.renderTimetables = function (scheduleText) {
             dayCol.appendChild(gridLine);
         }
 
-        var dd = scheduleData[d];
-        if (dd) {
+        (scheduleData[d] || []).forEach(function (dd) {
             var startTotalHours = dd.startH + (dd.startM / 60) - displayStart;
             var durationHours = (dd.endH + (dd.endM / 60)) - (dd.startH + (dd.startM / 60));
 
@@ -205,7 +204,7 @@ window.renderTimetables = function (scheduleText) {
                     '<div style="font-size:10px; opacity:0.8; margin-top:2px;">(' + durationStr + 'h)</div>';
                 dayCol.appendChild(block);
             }
-        }
+        });
         bodyRow.appendChild(dayCol);
     });
 

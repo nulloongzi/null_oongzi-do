@@ -64,12 +64,6 @@
         cd_delete_btn: { ko: '팀 지우기', en: 'Delete team' },
         cd_urgent_title: { ko: '🔥 게스트 급구 올리기', en: '🔥 Post a guest call' },
         cd_urgent_btn: { ko: '급구 올리기', en: 'Post' },
-        lb_add_title: { ko: '🍙 직접 담기', en: '🍙 Pack your own' },
-        lb_add_name_label: { ko: '팀·일정 이름', en: 'Team or session name' },
-        lb_add_time_label: { ko: '시간', en: 'Time' },
-        lb_add_btn: { ko: '도시락에 담기', en: 'Pack it' },
-        lb_add_name_empty: { ko: '이름을 적어 주세요', en: 'Enter a name.' },
-        lb_add_time_empty: { ko: '시간을 적어 주세요 (예: 월 19:00~21:00)', en: 'Enter a time (e.g. 월 19:00~21:00).' },
         lb_removed: { ko: '도시락에서 뺐어요', en: 'Removed from lunchbox' },
         undo: { ko: '되돌리기', en: 'Undo' },
         pk_delete_btn: { ko: '게임 지우기', en: 'Delete game' },
@@ -89,7 +83,6 @@
 
         // 도시락(북마크) — 밥/도시락/식단 메타포 유지
         lb_title: { ko: '도시락 🍱', en: 'Lunchbox 🍱' },
-        lb_add: { ko: '🍙 직접추가', en: '🍙 Add team' },
         lb_edit: { ko: '🍽 편집', en: '🍽 Edit' },
         lb_diet: { ko: '📅 식단표 (스케줄 확인)', en: '📅 Weekly menu' },
 
@@ -205,15 +198,9 @@
         lb_slot_side3: { ko: '반찬3🥢', en: 'Side 3 🥢' },
         lb_done: { ko: '✅ 완료', en: '✅ Done' },
         lb_diet_collapse: { ko: '📅 식단표 접기', en: '📅 Hide weekly menu' },
-        lb_add_prompt: { ko: '🍙 추가할 팀/일정 이름을 입력하세요', en: '🍙 Name the team or session to pack' },
-        lb_add_default: { ko: '개인운동', en: 'Solo practice' },
-        lb_time_prompt: { ko: '시간을 입력하세요 (예: 월 19:00~21:00)', en: 'Enter the time (e.g. 월 19:00~21:00)' },
-        lb_time_default: { ko: '월 19:00~21:00', en: '월 19:00~21:00' },
-        lb_custom_target: { ko: '나만의 메뉴', en: 'My own menu' },
-        lb_custom_addr: { ko: '사용자 추가', en: 'Added by you' },
         lb_already: { ko: '이미 도시락에 있어요', en: 'Already in your lunchbox' },
         lb_full: { ko: '도시락이 꽉 찼어요(5칸). 한 팀을 빼면 담을 수 있어요', en: 'Your lunchbox is full (5). Take one out to add another.' },
-        lb_added_custom: { ko: '나만의 메뉴를 담았어요 🍙', en: 'Packed into your menu 🍙' },
+        lb_moved: { ko: '직접 담은 일정을 내 일정으로 옮겼어요', en: 'Moved your own items to My schedule' },
         lb_added_team: { ko: '도시락에 담았어요 🍱', en: 'Packed into your lunchbox 🍱' },
         lb_bookmark_fail: { ko: '도시락에 담지 못했어요. 잠시 후 다시 해 주세요.', en: 'Couldn\'t pack it. Please try again in a moment.' },
         lb_deleted_team: { ko: '삭제된 팀', en: 'Deleted team' },
@@ -510,6 +497,7 @@
         wk_f: { ko: '여성', en: 'Women' },
         wk_m: { ko: '남성', en: 'Men' },
         wk_save: { ko: '지도에서 보기', en: 'See on the map' },
+        wk_keep: { ko: '저장', en: 'Save' },
         wk_private: { ko: '이 기기에만 저장해요.', en: 'Saved on this device only.' },
 
         // 🍚 여기 자리 있어요?(키 tw_*) — 7일 안에 가서 뛸 수 있는 곳(픽업 · 게스트 급구 · 맛보기 환영 팀)
