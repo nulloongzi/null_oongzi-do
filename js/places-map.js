@@ -16,16 +16,15 @@
     // ── 경로 ──
     // q = { from, via, to, mode } (via·to 중 하나는 없을 수 있다) → { seconds, segs, straight }
     // 못 받으면(한도 초과·끊김) 직선 어림으로 대신한다 — 화면은 '약'과 점선으로 구분한다.
+    window.straightPlaceRoute = function (q) {
+        var stops = [q.from, q.via, q.to].filter(Boolean), min = 0;
+        for (var i = 1; i < stops.length; i++) min += window.placeMinutes(stops[i - 1], stops[i], q.mode);
+        return {
+            seconds: min * 60, straight: true,
+            segs: [{ kind: 'straight', name: '', path: stops.map(function (p) { return [p.lng, p.lat]; }) }]
+        };
+    };
     window.loadPlaceRoute = function (q) {
-        var stops = [q.from, q.via, q.to].filter(Boolean);
-        function straight() {
-            var min = 0;
-            for (var i = 1; i < stops.length; i++) min += window.placeMinutes(stops[i - 1], stops[i], q.mode);
-            return {
-                seconds: min * 60, straight: true,
-                segs: [{ kind: 'straight', name: '', path: stops.map(function (p) { return [p.lng, p.lat]; }) }]
-            };
-        }
         function at(p) { return { lat: p.lat, lng: p.lng }; } // 이름·주소는 보내지 않는다
         return Promise.resolve().then(window.ensureUid).then(function () {
             var data = { from: at(q.from), to: at(q.to || q.via), mode: q.mode };
@@ -33,7 +32,7 @@
             return window.firebaseCallable('placeRoute')(data);
         }).then(function (res) { return res.data; }).catch(function (e) {
             console.warn('경로를 못 받음:', e && e.message);
-            return straight();
+            return window.straightPlaceRoute(q);
         });
     };
 
@@ -61,7 +60,7 @@
     function overlay(p, el, yAnchor, z) {
         return new kakao.maps.CustomOverlay({ map: window.map, position: latlng(p), content: el, xAnchor: 0.5, yAnchor: yAnchor, zIndex: z, clickable: true });
     }
-    // list = [{ id, name, minutes, label, at }] — minutes 는 핀 위에 적을 짧은 글, label 은 화면 읽기용
+    // list = [{ id, name, minutes, label, at, late }] — minutes 는 핀 위에 적을 짧은 글, label 은 화면 읽기용
     window.drawPlacePins = function (list, onPick) {
         if (!ready()) return;
         clear(pins);
@@ -86,6 +85,7 @@
             var on = p.id === id;
             p.el.classList.toggle('on', on);
             p.el.setAttribute('aria-pressed', on ? 'true' : 'false');
+            p.tag.classList.toggle('late', !on && !!p.item.late);
             p.tag.textContent = on ? p.item.name : p.item.minutes;
             p.img.src = on ? PIN_ON : PIN;
             p.overlay.setZIndex(on ? 30 : 10);

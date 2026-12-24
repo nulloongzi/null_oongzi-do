@@ -1,12 +1,14 @@
 // places-ui.js — 내 장소에서 찾기: 지도 위에서 출발·도착과 들를 곳을 고른다.
 //   · 위쪽 줄(#routeTop): 출발 ⇄ 도착, 장소 고치기 / 아래 시트(#routePanel): 이동수단, 시간·요일, 갈 수 있는 곳 카드
 //   · 지도: 들를 곳은 갈색 핀(고른 곳만 진하게). 핀이나 카드를 고르면 그곳을 들러 가는 길로 경로가 바뀐다(places-map.js)
+//   · 내 일정(places-week.js)을 정했으면 시간·요일 칩 대신 운동할 요일 줄이 나오고, 출발지와 시각은 일정이 정한다.
+//     카드에는 나서는 시각 → 도착 → 운동 → 돌아온 시각을 한 줄로 그린다
 //   · 장소 더하기·고치기·지우기는 places-pick.js. 담은 곳이 없으면 그 창부터 연다
 // 검색 창(돋보기)의 '내 장소에서 찾기'로 연다. 계산과 저장은 places.js.
-// Depends on: places.js, places-map.js, places-pick.js, i18n.js, this-week-ui.js(openPlayRef), top-bar.js, back-nav.js
+// Depends on: places.js, places-map.js, places-pick.js, places-week.js, club-detail.js(parseScheduleSlots), i18n.js, this-week-ui.js(openPlayRef), top-bar.js, back-nav.js
 (function () {
     var MODES = ['transit', 'car', 'walk'], MORE = ['bike', 'pm']; // 자주 쓰는 것만 펼치고 나머지는 더보기(2026-12-23)
-    var DAYS = ['월', '화', '수', '목', '금', '토', '일'];
+    var DAYS = window.PLACE_DAYS;
 
     var data = window.loadPlaces();
     var from = 0;
@@ -46,6 +48,15 @@
     function save() {
         if (!window.savePlaces(data)) window.showToast(window.t('pl_save_fail'));
     }
+    function planned() { return !!(data.me && data.me.play.length); }
+    function late(it) { return !!it.trip && it.trip.spare < 0; }
+    function span(min) { // 95 → 1시간 35분
+        var h = Math.floor(min / 60), m = min % 60;
+        return [h && window.tf('pl_h', { n: h }), (m || !h) && window.tf('pl_exact', { n: m })].filter(Boolean).join(' ');
+    }
+    function spareText(trip) {
+        return window.tf(trip.spare < 0 ? 'pl_late' : 'pl_spare', { t: span(Math.abs(trip.spare)) });
+    }
     function key(it) { return it.type + ':' + it.doc.id; }
     function docName(it) { return it.doc.name || it.doc.title || ''; }
 
@@ -56,6 +67,7 @@
         options($('plTo'), [[-1, window.t('pl_around')]].concat(list.map(function (p, i) {
             return [i, p.name];
         }).filter(function (o) { return o[0] !== from; })), to);
+        $('plFrom').disabled = $('plTo').disabled = $('plSwap').disabled = planned(); // 일정이 정한다
         $('plSwap').hidden = to === -1;
         var more = el('select', MORE.indexOf(data.mode) !== -1 ? 'on' : '');
         more.id = 'plMore';
@@ -74,6 +86,23 @@
             b.setAttribute('aria-pressed', m === data.mode ? 'true' : 'false');
             return b;
         }).concat(more));
+        $('plDays').hidden = !planned();
+        $('plTime').hidden = $('plDay').hidden = planned();
+        if (planned()) {
+            fill($('plDays'), DAYS.map(function (d) {
+                var mine = data.me.play.indexOf(d) !== -1;
+                var b = button('wk-day', window.i18nDay(d), function () {
+                    day = d;
+                    $('plList').scrollLeft = 0;
+                    changed();
+                });
+                b.setAttribute('aria-pressed', d === day ? 'true' : 'false');
+                b.disabled = !mine;
+                if (mine) b.appendChild(el('span', '', d === day ? found.fits : findOn(d).fits)); // 그날 갈 수 있는 곳 수
+                return b;
+            }));
+            return;
+        }
         options($('plTime'), window.PLACE_TIMES.map(function (n) {
             return [n, window.tf(to === -1 ? 'pl_within' : 'pl_detour', { n: n })];
         }), data.minutes);
@@ -81,16 +110,50 @@
         $('plDay').classList.toggle('selected', !!day);
     }
 
-    function minuteText(it) { return window.tf(to === -1 ? 'pl_min' : 'pl_min_more', { n: it.minutes }); }
+    // 일정으로 찾은 곳은 빈 시간마다 출발·도착이 다르다
+    function ends(it) { return it.gap ? { from: it.gap.from, to: it.gap.from === it.gap.to ? -1 : it.gap.to } : { from: from, to: to }; }
+    function minuteText(it) { return window.tf(ends(it).to === -1 ? 'pl_min' : 'pl_min_more', { n: it.minutes }); }
+    function minLine(it, on) {
+        return [
+            on && real ? real : minuteText(it),
+            it.trip ? (it.trip.spare ? spareText(it.trip) : '') : it.gap ? window.t('pl_no_time') : '',
+            it.type === 'pickup' ? window.t('tw_kind_pickup') : ''
+        ].filter(Boolean).join(' · ');
+    }
+
+    function stop(i, min) {
+        var s = el('span', 'rt-stop');
+        s.appendChild(window.placeIcon(data.list[i].name));
+        s.appendChild(document.createTextNode(window.placeClock(min)));
+        return s;
+    }
+    // 나서는 시각 ─ 도착 ┄ [운동] ─ 집. 시각만 적고 나머지는 그림으로
+    function tripLine(it) {
+        var p = it.trip, at = window.placeClock, box = el('span', 'rt-trip');
+        box.setAttribute('role', 'img');
+        box.setAttribute('aria-label', window.tf('pl_trip', {
+            leave: at(p.leave), arrive: at(p.arrive), start: at(p.start), end: at(p.end), back: at(p.back)
+        }));
+        box.appendChild(stop(it.gap.from, p.leave));
+        box.appendChild(el('span', 'rt-go'));
+        if (p.spare > 0) {
+            box.appendChild(el('span', '', at(p.arrive)));
+            box.appendChild(el('span', 'rt-wait'));
+        }
+        box.appendChild(el('span', 'rt-play', at(p.start) + '~' + at(p.end)));
+        box.appendChild(el('span', 'rt-go'));
+        box.appendChild(stop(it.gap.to, p.back));
+        return box;
+    }
 
     function card(it) {
         var on = it === chosen, d = it.doc;
         var li = el('li', 'rt-card' + (on ? ' on' : ''));
         var main = button('rt-card-main', null, function () { choose(it); });
         main.setAttribute('aria-pressed', on ? 'true' : 'false');
-        main.appendChild(el('span', 'rt-min', (on && real ? real : minuteText(it)) + (it.type === 'pickup' ? ' · ' + window.t('tw_kind_pickup') : '')));
+        main.appendChild(el('span', 'rt-min' + (late(it) ? ' late' : ''), minLine(it, on)));
         main.appendChild(el('span', 'rt-name', docName(it)));
-        main.appendChild(el('span', '', [window.twShortPlace(d.address), d.schedule || d.schedule_text].filter(Boolean).join(' · ')));
+        main.appendChild(it.trip ? tripLine(it) : el('span', '', [window.twShortPlace(d.address), d.schedule || d.schedule_text].filter(Boolean).join(' · ')));
         li.appendChild(main);
         var row = el('div', 'rt-card-do');
         row.appendChild(button('btn', window.t('pl_see'), function () {
@@ -99,7 +162,7 @@
             window.openPlayRef(it.type, d.id);
         }));
         var a = el('a', 'btn btn-way', window.t('btn_way'));
-        a.href = window.placeRouteUrl(data.list[from], d, data.mode, { start: window.t('pl_start'), end: window.t('pl_end') }, data.list[to]);
+        a.href = window.placeRouteUrl(data.list[ends(it).from], d, data.mode, { start: window.t('pl_start'), end: window.t('pl_end') }, data.list[ends(it).to]);
         a.target = '_blank';
         a.rel = 'noopener noreferrer';
         row.appendChild(a);
@@ -122,6 +185,15 @@
         var sub = found.items.length ? window.t(to === -1 ? 'pl_hint_near' : 'pl_hint') : '';
         if (route === 'loading') {
             now = window.t('pl_loading');
+        } else if (planned()) {
+            sub = '';
+            if (chosen && chosen.trip) {
+                now = chosen.gap.leave === null ? window.tf('pl_go_at', { time: window.placeClock(chosen.trip.leave) })
+                    : window.tf('pl_arrive', { time: window.placeClock(chosen.trip.arrive) }) + (chosen.trip.spare ? ', ' + spareText(chosen.trip) : '');
+            } else {
+                now = window.i18nDay(day) + ' · ' + (found.within ? window.tf('pl_found', { n: found.fits })
+                    : window.t(found.items.length ? 'pl_none_day' : 'pl_none'));
+            }
         } else if (route && chosen) {
             now = to === -1 ? window.tf('pl_reach', { name: docName(chosen), time: timeText(route, route.seconds) })
                 : window.tf('pl_via', {
@@ -137,10 +209,25 @@
     }
 
     // ── 찾기와 경로 ──
+    function findOn(d) {
+        return window.findForDay(window.clubs, window.pickupGames, {
+            list: data.list, me: data.me, day: d, mode: data.mode, parse: window.parseScheduleSlots
+        });
+    }
     function find() {
+        if (planned()) {
+            if (data.me.play.indexOf(day) === -1) day = nextPlayDay();
+            found = findOn(day);
+            return;
+        }
         found = window.findFromPlace(window.clubs, window.pickupGames, {
             from: data.list[from], to: data.list[to], mode: data.mode, minutes: data.minutes, day: day
         });
+    }
+    // 오늘부터 세어 가장 가까운 운동할 요일
+    function nextPlayDay() {
+        var today = (new Date().getDay() + 6) % 7;
+        for (var i = 0; i < 7; i++) if (data.me.play.indexOf(DAYS[(today + i) % 7]) !== -1) return DAYS[(today + i) % 7];
     }
     function fit(route) {
         var points = [data.list[from], data.list[to]].filter(Boolean);
@@ -161,6 +248,7 @@
             return;
         }
         real = '';
+        if (planned()) { showTrip(mine); return; }
         renderStatus('loading');
         var jobs = [window.loadPlaceRoute({ from: a, via: via, to: b, mode: data.mode })];
         if (b && via && !direct) jobs.push(window.loadPlaceRoute({ from: a, to: b, mode: data.mode }));
@@ -186,6 +274,45 @@
         fit(route);
     }
 
+    // 일정으로 고른 곳: 가는 길과 돌아가는 길을 따로 받아야 도착 시각을 안다. 받으면 어림한 시각들을 실제로 바꾼다
+    async function showTrip(mine) {
+        var it = chosen;
+        if (!it) { // 고르기 전까지는 길이 없다
+            window.drawPlaceRoute(null);
+            renderStatus(null);
+            fit(null);
+            return;
+        }
+        var a = data.list[from], b = data.list[to];
+        // 어림한 시각과 직선을 먼저 보이고, 실제 길이 오면 바꾼다
+        var guess = window.straightPlaceRoute({ from: a, via: it.doc, to: b, mode: data.mode });
+        window.drawPlaceRoute(guess);
+        renderStatus(null);
+        fit(guess);
+        var legs = await Promise.all([[a, it.doc], [it.doc, b]].filter(function (l) { return l[1]; }).map(function (l) {
+            return window.loadPlaceRoute({ from: l[0], to: l[1], mode: data.mode });
+        }));
+        if (mine !== turn) return;
+        var min = legs.map(function (l) { return l.seconds / 60; });
+        if (it.trip) it.trip = window.placeTrip(it.slot, it.gap.leave, min[0], b ? min[1] : min[0]);
+        var route = {
+            seconds: 60 * min.reduce(function (s, m) { return s + m; }, 0),
+            straight: legs.some(function (l) { return l.straight; }),
+            segs: legs.reduce(function (s, l) { return s.concat(l.segs); }, [])
+        };
+        window.drawPlaceRoute(route);
+        renderStatus(route);
+        renderCards();
+        fit(route);
+    }
+    // 위쪽 줄의 출발·도착을 고른 곳(없으면 맨 앞에 놓인 곳)의 빈 시간에 맞춘다
+    function setEnds() {
+        if (!planned()) return;
+        var gaps = window.placeGaps(data.list, data.me.rows, day);
+        var e = ends(chosen || found.items[0] || { gap: gaps[gaps.length - 1] });
+        from = e.from; to = e.to;
+    }
+
     // 조건이 바뀌면 후보부터 다시. 고른 곳이 아직 후보면 그대로 둔다
     function refresh() {
         if (from >= data.list.length) from = 0;
@@ -195,19 +322,25 @@
         chosen = found.items.filter(function (it) { return key(it) === before; })[0] || null;
         direct = null;
         real = '';
+        setEnds();
         renderControls();
         renderCards();
-        window.drawPlaceEnds([data.list[from], data.list[to]].filter(Boolean));
+        drawEnds();
         window.drawPlacePins(found.items.map(function (it) {
-            return { id: key(it), name: docName(it), label: minuteText(it), minutes: window.tf(to === -1 ? 'pl_pin' : 'pl_pin_more', { n: it.minutes }), at: it.doc };
+            return {
+                id: key(it), name: docName(it), label: minLine(it), at: it.doc, late: late(it),
+                minutes: late(it) ? spareText(it.trip) : window.tf(ends(it).to === -1 ? 'pl_pin' : 'pl_pin_more', { n: it.minutes })
+            };
         }), function (id) { choose(found.items.filter(function (it) { return key(it) === id; })[0]); });
         window.selectPlacePin(chosen && key(chosen));
         showRoute();
     }
+    function drawEnds() { window.drawPlaceEnds([data.list[from], data.list[to]].filter(Boolean)); }
     // 같은 곳을 다시 누르면 들르지 않는 길로 돌아간다
     function choose(it) {
         chosen = it === chosen ? null : it;
         real = '';
+        if (planned()) { setEnds(); renderControls(); drawEnds(); }
         renderCards();
         window.selectPlacePin(chosen && key(chosen));
         showRoute();
@@ -222,7 +355,7 @@
     function track() {
         if (!window.track) return;
         window.track('places_find', {
-            mode: data.mode, minutes: data.minutes, on_way: to === -1 ? 0 : 1, results: found.within ? found.items.length : 0
+            mode: data.mode, minutes: data.minutes, on_way: to === -1 ? 0 : 1, week: planned() ? 1 : 0, results: planned() ? found.fits : found.within ? found.items.length : 0
         });
     }
 
@@ -243,6 +376,31 @@
             }
             if (to === from || to >= n || from >= n) { from = 0; to = n > 1 ? 1 : -1; }
             showMap();
+            if (!data.me) openWeek();
+        });
+    }
+    // 내 일정. 새 장소는 그 자리에서 담고 돌아온다. 한 번 닫으면 저절로 다시 묻지 않는다
+    function openWeek() {
+        window.editPlaceWeek(data, {
+            save: save,
+            count: function (me, d) {
+                return window.findForDay(window.clubs, window.pickupGames, { list: data.list, me: me, day: d, mode: data.mode, parse: window.parseScheduleSlots }).fits;
+            },
+            addPlace: function (back) {
+                turn++;
+                showPanel(false);
+                window.clearPlaceDraw();
+                window.pickPlace(data, save, function (added) {
+                    if (!data.list.length) { close(); return; }
+                    showPanel(true);
+                    back(added);
+                });
+            },
+            done: function () {
+                chosen = null;
+                if (!planned()) day = '';
+                changed();
+            }
         });
     }
     function showPanel(on) { $('routePanel').hidden = $('routeTop').hidden = !on; }
@@ -272,7 +430,10 @@
         data = window.loadPlaces();
         from = 0;
         to = data.list.length > 1 ? 1 : -1;
-        if (data.list.length) showMap(); else openForm();
+        day = '';
+        if (!data.list.length) { openForm(); return; }
+        showMap();
+        if (!data.me) openWeek();
     };
 
     $('plOpen').addEventListener('click', window.openPlaces);
@@ -306,6 +467,7 @@
         bar.addEventListener('pointercancel', end);
     })();
     $('plEdit').addEventListener('click', openForm);
+    $('plWeek').addEventListener('click', openWeek);
     $('plSwap').addEventListener('click', function () { var x = from; from = to; to = x; changed(); });
     $('plFrom').addEventListener('change', function () { var x = from; from = +this.value; if (to === from) to = x; changed(); });
     $('plTo').addEventListener('change', function () { to = +this.value; changed(); });

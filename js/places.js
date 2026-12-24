@@ -18,6 +18,9 @@
     window.PLACE_MODES = Object.keys(MODES);
     window.PLACE_TIMES = [15, 30, 45, 60, 90];
     window.PLACES_MAX = 5;
+    window.PLACE_DAYS = ['월', '화', '수', '목', '금', '토', '일'];
+    var LATE_PART = 1 / 3;  // 그 팀 운동 시간의 이만큼까지 늦는 곳은 '늦음'으로 밝히고 남긴다(2026-12-24 Sungwon)
+    var FAR_MIN = 90, FAR_HOME = 120; // 내 일정으로 찾을 때 한도: 가는 길에 더 걸리는 시간, 집에서 다녀올 때 가는 시간. 전국이 나오지 않게
 
     function hasSpot(o) { return !!o && typeof o.lat === 'number' && typeof o.lng === 'number' && isFinite(o.lat) && isFinite(o.lng); }
 
@@ -31,9 +34,24 @@
                 return hasSpot(p) && typeof p.name === 'string' && p.name;
             }).slice(0, window.PLACES_MAX),
             mode: window.PLACE_MODES.indexOf(d.mode) !== -1 ? d.mode : 'transit',
-            minutes: window.PLACE_TIMES.indexOf(d.minutes) !== -1 ? d.minutes : 60
+            minutes: window.PLACE_TIMES.indexOf(d.minutes) !== -1 ? d.minutes : 60,
+            me: cleanMe(d.me)
         };
     };
+    // 내 일정: { rows: [{ place(장소 번호, 없으면 -1), days: ['월'], start: '09:00', end: '17:00' }], play: ['월'](운동할 요일), gender: '' | 'f' | 'm' }
+    // 아직 묻지 않았으면 null. 장소와 같이 기기에만 둔다
+    function cleanMe(m) {
+        if (!m || typeof m !== 'object') return null;
+        function days(list) { return window.PLACE_DAYS.filter(function (d) { return Array.isArray(list) && list.indexOf(d) !== -1; }); }
+        function time(t) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(t); }
+        return {
+            rows: (Array.isArray(m.rows) ? m.rows : []).filter(function (r) { return r && time(r.start) && time(r.end); }).map(function (r) {
+                return { place: typeof r.place === 'number' ? r.place : -1, days: days(r.days), start: r.start, end: r.end };
+            }),
+            play: days(m.play),
+            gender: m.gender === 'f' || m.gender === 'm' ? m.gender : ''
+        };
+    }
     window.savePlaces = function (d) {
         try { localStorage.setItem(KEY, JSON.stringify(d)); return true; } catch (e) { return false; }
     };
@@ -78,25 +96,130 @@
         return text.indexOf('매일') !== -1 || text.indexOf(day) !== -1;
     }
 
+    // ── 내 일정 ──
+    function clock(text) { return +text.slice(0, 2) * 60 + +text.slice(3); }
+    window.placeClock = function (min) {
+        min = (min + 2880) % 1440;
+        return ('0' + Math.floor(min / 60)).slice(-2) + ':' + ('0' + min % 60).slice(-2);
+    };
+    // 집: 이름으로 찾고, 없으면 일정에 안 쓴 첫 장소. 장소가 없으면 -1
+    window.placeHome = function (list, rows) {
+        function first(ok) {
+            for (var i = 0; i < list.length; i++) if (ok(list[i], i)) return i;
+            return -1;
+        }
+        var home = first(function (p) { return ['집', 'Home', '본가', 'Family home'].indexOf(p.name) !== -1; });
+        if (home === -1) home = first(function (p, i) { return !(rows || []).some(function (r) { return r.place === i; }); });
+        return home === -1 && list.length ? 0 : home;
+    };
+    // 그날의 빈 시간들 [{ from, to, leave, until }]. 출발지는 바로 앞 일정의 장소, 돌아갈 곳은 바로 뒤 일정의 장소, 없으면 집.
+    // leave·until 은 분, 앞뒤에 일정이 없으면 null. 장소 없는 일정은 시간만 막는다
+    window.placeGaps = function (list, rows, day) {
+        var home = window.placeHome(list, rows);
+        var before = window.PLACE_DAYS[(window.PLACE_DAYS.indexOf(day) + 6) % 7];
+        var blocks = [];
+        rows.forEach(function (r) {
+            var a = clock(r.start), b = clock(r.end), place = list[r.place] ? r.place : -1;
+            function add(x, y) { if (y > x) blocks.push({ start: x, end: y, place: place }); }
+            if (r.days.indexOf(day) !== -1) add(a, b > a ? b : 1440);
+            if (b <= a && r.days.indexOf(before) !== -1) add(0, b); // 자정을 넘긴 일정의 나머지
+        });
+        blocks.sort(function (x, y) { return x.start - y.start || x.end - y.end; });
+        var gaps = [], now = { from: home, leave: null };
+        blocks.forEach(function (b) {
+            if (now.leave === null ? b.start > 0 : b.start > now.leave) {
+                gaps.push({ from: now.from, to: b.place === -1 ? home : b.place, leave: now.leave, until: b.start });
+            }
+            if (now.leave === null || b.end >= now.leave) now = { from: b.place === -1 ? now.from : b.place, leave: b.end };
+        });
+        if (now.leave === null || now.leave < 1440) gaps.push({ from: now.from, to: home, leave: now.leave, until: null });
+        return gaps;
+    };
+
+    // 한 번 다녀오는 시각들(분). go·back = 가는·돌아오는 분. 어림이라 5분 단위로, 늦는 쪽으로 맞춘다.
+    // leave 가 없으면(앞 일정 없음) 시작에 맞춰 나갈 시각을 거꾸로 센다. spare = 시작까지 남는 분(음수면 늦음)
+    window.placeTrip = function (slot, leave, go, back) {
+        var start = slot.startH * 60 + slot.startM, end = slot.endH * 60 + slot.endM;
+        if (end <= start) end += 1440;
+        var arrive = leave === null ? start : Math.ceil((leave + go) / 5) * 5;
+        return {
+            leave: leave === null ? Math.floor((start - go) / 5) * 5 : leave,
+            arrive: arrive, start: start, end: end, spare: start - arrive, back: Math.ceil((end + back) / 5) * 5
+        };
+    };
+
+    // 내가 못 가는 성별 전용 팀. 팀이 '대상'에 전용이라고 적은 것만 본다(이름으로 넘겨짚지 않는다)
+    function shut(doc, gender) {
+        var only = gender === 'm' ? '여성전용' : gender === 'f' ? '남성전용' : '';
+        return !!only && String(doc.target || '').replace(/\s/g, '').indexOf(only) !== -1;
+    }
+
     // q = { from, to(가는 길일 때), mode, minutes, day } → { items, within }
     // items 는 가까운 순 [{ type, doc, minutes }]. 가는 길이면 minutes = 들렀다 가느라 더 걸리는 시간.
     // 시간 안에 없으면 within=false 와 함께 가장 가까운 3곳을 준다.
     window.findFromPlace = function (clubs, pickups, q) {
         var direct = q.to ? window.placeMinutes(q.from, q.to, q.mode) : 0;
         var all = [];
-        function add(type, docs) {
-            (docs || []).forEach(function (doc) {
-                if (!hasSpot(doc) || !playsOn(doc, q.day)) return;
-                var min = window.placeMinutes(q.from, doc, q.mode);
-                if (q.to) min = Math.max(0, min + window.placeMinutes(doc, q.to, q.mode) - direct);
-                all.push({ type: type, doc: doc, minutes: Math.max(1, Math.round(min)) });
-            });
-        }
-        add('club', clubs);
-        add('pickup', pickups);
+        each(clubs, pickups, function (type, doc) {
+            if (!playsOn(doc, q.day)) return;
+            var min = window.placeMinutes(q.from, doc, q.mode);
+            if (q.to) min = Math.max(0, min + window.placeMinutes(doc, q.to, q.mode) - direct);
+            all.push({ type: type, doc: doc, minutes: Math.max(1, Math.round(min)) });
+        });
         all.sort(function (a, b) { return a.minutes - b.minutes; });
         var hit = all.filter(function (x) { return x.minutes <= q.minutes; });
         return { items: hit.length ? hit : all.slice(0, 3), within: hit.length > 0 };
+    };
+    function each(clubs, pickups, run) {
+        [['club', clubs], ['pickup', pickups]].forEach(function (g) {
+            (g[1] || []).forEach(function (doc) { if (hasSpot(doc)) run(g[0], doc); });
+        });
+    }
+
+    // 내 일정으로 하루 찾기. q = { list, me, day, mode, parse(시간표 글 → { 월: [slot] }) } → { items, fits, within }
+    // items: 제시간 → 늦음 → 시각을 모르는 곳, 그 안에서는 덜 돌아가는 순. trip 과 gap(어느 빈 시간에 가는지)이 붙는다.
+    // fits = 갈 수 있는 곳 수(시각 모름 빼고). 없으면 within=false 와 함께 아쉽게 안 맞는 가장 가까운 3곳
+    window.findForDay = function (clubs, pickups, q) {
+        var gaps = window.placeGaps(q.list, q.me.rows, q.day);
+        var fit = [], miss = [], unknown = [];
+        function legs(gap, doc) {
+            var from = q.list[gap.from], to = q.list[gap.to];
+            var go = window.placeMinutes(from, doc, q.mode), back = window.placeMinutes(doc, to, q.mode);
+            var extra = gap.from === gap.to ? go : go + back - window.placeMinutes(from, to, q.mode);
+            return { go: go, back: back, minutes: Math.max(1, Math.round(extra)) };
+        }
+        function reach(l, gap) { return l.minutes <= (gap.from === gap.to ? FAR_HOME : FAR_MIN); }
+        each(clubs, pickups, function (type, doc) {
+            if (shut(doc, q.me.gender)) return;
+            var slots = q.parse(doc.schedule || doc.schedule_text);
+            if (!Object.keys(slots).length) {
+                var g = gaps[gaps.length - 1], l = g && legs(g, doc);
+                if (l && reach(l, g)) unknown.push({ type: type, doc: doc, gap: g, minutes: l.minutes });
+                return;
+            }
+            var best = null;
+            (slots[q.day] || []).forEach(function (slot) {
+                gaps.forEach(function (gap) {
+                    var l = legs(gap, doc), trip = window.placeTrip(slot, gap.leave, l.go, l.back);
+                    var late = Math.max(0, -trip.spare), long = trip.end - trip.start;
+                    if (late >= long || (gap.until !== null && trip.back > gap.until)) return; // 끝난 뒤 도착하거나 뒤 일정에 못 맞춘다
+                    var it = {
+                        type: type, doc: doc, slot: slot, gap: gap, trip: trip, minutes: l.minutes,
+                        ok: late <= long * LATE_PART && reach(l, gap)
+                    };
+                    if (!best || order(it, best) < 0) best = it;
+                });
+            });
+            if (best) (best.ok ? fit : miss).push(best);
+        });
+        function order(a, b) {
+            return b.ok - a.ok || (a.trip.spare < 0) - (b.trip.spare < 0) || a.minutes - b.minutes;
+        }
+        function near(a, b) { return a.minutes - b.minutes; }
+        return {
+            items: (fit.length ? fit.sort(order) : miss.sort(near).slice(0, 3)).concat(unknown.sort(near)),
+            fits: fit.length, within: fit.length > 0
+        };
     };
 
     // 카카오맵 길찾기. 장소 이름('집')은 넘기지 않는다. to 가 있으면 팀을 들러 간다 —

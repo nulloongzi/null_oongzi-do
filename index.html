@@ -32,7 +32,7 @@
          dynamic-subset 이면 아직 안 받은 글자가 카드에 대체 폰트로 찍힌다. 규칙: docs/design-system.md §1 -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable.css">
     <!-- ?v=N: JS/CSS 수정 후 배포할 때마다 버전을 올려 캐시 무효화 (returning user 혼합버전 방지) -->
-    <link rel="stylesheet" href="css/main.css?v=53">
+    <link rel="stylesheet" href="css/main.css?v=54">
 
     <!-- Firebase compat SDK -->
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
@@ -656,6 +656,25 @@
         </section>
     </div>
 
+    <!-- 내 일정: 일정 줄, 운동할 요일, 성별 (js/places-week.js) -->
+    <div id="weekOverlay" class="reg-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="wkTitle">
+        <div class="reg-modal-content pl-modal">
+            <div class="reg-modal-header">
+                <h3 id="wkTitle" data-i18n="wk_title">내 일정</h3>
+                <button type="button" id="wkClose" class="reg-modal-close" aria-label="닫기" data-i18n-aria="dlg_close">×</button>
+            </div>
+            <div class="reg-modal-body wk-body">
+                <ul id="wkRows" class="pl-list"></ul>
+                <button type="button" id="wkAdd" class="wk-add" data-i18n="wk_add">+ 일정</button>
+                <div class="wk-head"><b id="wkPlayLabel" data-i18n="wk_play">운동할 요일</b></div>
+                <div id="wkPlay" class="wk-days" role="group" aria-labelledby="wkPlayLabel"></div>
+                <div class="wk-head"><b id="wkGenderLabel" data-i18n="wk_gender">성별</b><div id="wkGender" class="wk-chips" role="group" aria-labelledby="wkGenderLabel"></div></div>
+                <button type="button" id="wkSave" class="reg-submit-btn" data-i18n="wk_save">지도에서 보기</button>
+                <p class="tb-sub" data-i18n="wk_private">이 기기에만 저장해요.</p>
+            </div>
+        </div>
+    </div>
+
     <!-- 내 장소 지도: 경로와 들를 곳 핀은 지도 위에(places-map.js), 고르는 칸은 아래에(places-ui.js) -->
     <div id="routeTop" class="top-bar route-top" hidden>
         <button type="button" id="rtClose" class="tb-icon" aria-label="닫기" data-i18n-aria="dlg_close">
@@ -664,7 +683,7 @@
         <div class="tab-bar rt-ends">
             <select id="plFrom" aria-label="출발" data-i18n-aria="pl_from_label"></select>
             <button type="button" id="plSwap" class="rt-swap" aria-label="출발과 도착 바꾸기" data-i18n-aria="pl_swap">
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8.5h15l-4-4M20 15.5H5l4 4"/></svg>
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8.5h15l-4-4"/><path class="back" d="M20 15.5H5l4 4"/></svg>
             </button>
             <select id="plTo" aria-label="주변 또는 가는 길" data-i18n-aria="pl_to_label"></select>
         </div>
@@ -676,11 +695,15 @@
         <!-- 손잡이: 팀 상세 시트와 같다. 손가락으론 쓸어내려 닫기, 키보드·화면 낭독기로는 누르면 닫기 -->
         <button type="button" class="sheet-handle-area" id="rtHandle" aria-label="닫기" data-i18n-aria="sheet_close"><span class="sheet-handle"></span></button>
         <div class="rt-status" role="status"><b id="rtNow"></b><span id="rtSub"></span></div>
-        <div id="plModes" class="rt-modes"></div>
         <div class="rt-opts">
+            <div id="plDays" class="wk-days" role="group" aria-label="요일" data-i18n-aria="pl_day_label" hidden></div>
             <select id="plTime" class="chip" aria-label="걸리는 시간" data-i18n-aria="pl_time_label"></select>
             <select id="plDay" class="chip" aria-label="요일" data-i18n-aria="pl_day_label"></select>
+            <button type="button" id="plWeek" aria-label="내 일정" data-i18n-aria="wk_title">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.5 6.5h15v13h-15zM4.5 10.5h15M8.5 4v4M15.5 4v4M9 15h6"/></svg>
+            </button>
         </div>
+        <div id="plModes" class="rt-modes"></div>
         <ul id="plList" class="rt-cards"></ul>
     </section>
 
@@ -707,7 +730,7 @@
     <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js"></script>
 
     <!-- App modules (순서 중요) -->
-    <script src="js/i18n.js?v=74"></script>
+    <script src="js/i18n.js?v=75"></script>
     <script src="js/data.js?v=73"></script>
     <script src="js/pickup-filter.js?v=73"></script>
     <script src="js/pickup-data.js?v=73"></script>
@@ -725,9 +748,9 @@
     <script src="js/support-receipts.js?v=73"></script>
     <script src="js/support-push.js?v=73"></script>
     <script src="js/data-trust.js?v=73"></script>
-    <script src="js/club-detail.js?v=73"></script>
+    <script src="js/club-detail.js?v=75"></script>
     <script src="js/filters.js?v=73"></script>
-    <script src="js/registration.js?v=73"></script>
+    <script src="js/registration.js?v=75"></script>
     <script src="js/verification.js?v=73"></script>
     <script src="js/pickup-ui.js?v=73"></script>
     <script src="js/tabs.js?v=73"></script>
@@ -738,10 +761,11 @@
     <script src="js/top-bar.js?v=73"></script>
     <script src="js/top-panels.js?v=73"></script>
     <script src="js/this-week-ui.js?v=73"></script>
-    <script src="js/places.js?v=74"></script>
-    <script src="js/places-map.js?v=74"></script>
-    <script src="js/places-pick.js?v=74"></script>
-    <script src="js/places-ui.js?v=74"></script>
+    <script src="js/places.js?v=75"></script>
+    <script src="js/places-map.js?v=75"></script>
+    <script src="js/places-pick.js?v=75"></script>
+    <script src="js/places-week.js?v=75"></script>
+    <script src="js/places-ui.js?v=75"></script>
     <script src="js/app.js?v=73"></script>
     <script src="js/app-banner.js?v=73"></script>
 </body>

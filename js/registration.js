@@ -126,28 +126,28 @@ window.getRegTargetValue = function () {
 // 기존 target 문자열 → 칩 프리셀렉트 (부분일치). 잔여 표현은 메모로 복원 못 하므로 비움.
 // schedule 텍스트 → 폼 블록. schedule_raw 가 없는 문서(구글시트 접수분)용.
 //
-// club-detail.js 의 parseScheduleText 를 그대로 쓴다 — 상세 시간표가 보여주는
+// club-detail.js 의 parseScheduleSlots 를 그대로 쓴다 — 상세 시간표가 보여주는
 // 것과 폼이 보여주는 것이 어긋나면 안 된다. 같은 (시작~종료)끼리 묶어 한
 // 블록에 여러 요일 칩으로 복원한다(schedule_raw 경로와 같은 모양).
 window.scheduleBlocksFromText = function (text) {
-    if (!text || !window.parseScheduleText) return [];
-    var map = window.parseScheduleText(text) || {};
+    if (!text || !window.parseScheduleSlots) return [];
+    var map = window.parseScheduleSlots(text);
     var DAYS = ['월', '화', '수', '목', '금', '토', '일'];
     function hhmm(h, m) {
         return (h < 10 ? '0' + h : '' + h) + ':' + (m < 10 ? '0' + m : '' + m);
     }
     var groups = [], index = {};
     DAYS.forEach(function (day) {
-        var d = map[day];
-        if (!d) return;
-        var start = hhmm(d.startH, d.startM || 0);
-        var end = hhmm(d.endH, d.endM || 0);
-        var key = start + '|' + end;
-        if (!Object.prototype.hasOwnProperty.call(index, key)) {
-            index[key] = groups.length;
-            groups.push({ start: start, end: end, days: [] });
-        }
-        groups[index[key]].days.push(day);
+        (map[day] || []).forEach(function (d) { // 하루 두 타임도 그대로 되살린다
+            var start = hhmm(d.startH, d.startM || 0);
+            var end = hhmm(d.endH, d.endM || 0);
+            var key = start + '|' + end;
+            if (!Object.prototype.hasOwnProperty.call(index, key)) {
+                index[key] = groups.length;
+                groups.push({ start: start, end: end, days: [] });
+            }
+            groups[index[key]].days.push(day);
+        });
     });
     return groups;
 };

@@ -2112,6 +2112,33 @@
         .pl-modal :focus-visible:not(input) { outline: 3px solid var(--nurungji-dark); outline-offset: -2px; border-radius: 8px; }
         #plNote { margin-top: 14px; }
 
+        /* 내 일정: 요일 칩은 지도 시트(#plDays)와 같이 쓴다 */
+        .pl-modal .wk-body { height: auto; max-height: 74vh; padding-top: 0; }
+        .wk-row.wk-row { display: block; padding: 10px 0 12px; }
+        .wk-top { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; font-weight: 700; }
+        .wk-top select {
+            height: 44px; padding: 0 4px; border: 0; background: none; color: var(--nurungji-dark); font: inherit; font-size: 16px; font-weight: 700;
+            font-variant-numeric: tabular-nums; -webkit-appearance: none; appearance: none; cursor: pointer;
+        }
+        .wk-top .pl-ic + select { flex: 1; min-width: 0; padding-left: 8px; font-weight: 800; text-overflow: ellipsis; }
+        .wk-del { flex: none; width: 36px; height: 44px; margin-right: -10px; padding: 0; border: 0; background: none; color: var(--nurungji-brown); font: inherit; font-size: 20px; cursor: pointer; }
+        .wk-add { min-height: 44px; padding: 0; border: 0; background: none; color: var(--nurungji-dark); font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
+        .wk-head { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin-top: 6px; }
+        .wk-head b { font-size: 15px; font-weight: 800; }
+        .wk-head .chip { min-height: 40px; padding: 0 16px; font-weight: 700; }
+        .wk-chips { display: flex; gap: 8px; }
+        .wk-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+        .wk-days.eight { grid-template-columns: 1.35fr repeat(7, 1fr); }
+        .wk-day {
+            display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; min-width: 0; height: 44px; padding: 0; border: 0;
+            border-radius: 14px; background: var(--chip-bg); color: var(--chip-fg); font: inherit; font-size: 14px; font-weight: 700; line-height: 1.2; cursor: pointer;
+        }
+        .wk-day span { font-size: 12px; font-weight: 600; }
+        .wk-day[aria-pressed="true"] { background: var(--nurungji-yellow); color: var(--nurungji-dark); font-weight: 800; }
+        .wk-day:disabled { background: none; font-weight: 500; opacity: 0.55; cursor: default; }
+        #wkSave { width: 100%; margin-top: 12px; }
+        .wk-body .tb-sub { margin: 10px 0 0; text-align: center; }
+
         /* 자리 확인: 핀은 화면에 서 있고 지도가 움직인다 */
         #placeSpot[hidden], #placeSpot [hidden] { display: none; }
         #spPin { position: fixed; left: 50%; z-index: 99; width: 43px; height: 57px; margin: -54px 0 0 -21.5px; pointer-events: none; filter: drop-shadow(0 5px 4px rgba(93, 64, 55, 0.35)); }
@@ -2152,13 +2179,16 @@
             position: relative; flex: none; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%;
             background: var(--nurungji-yellow); color: var(--nurungji-dark); display: grid; place-items: center; cursor: pointer;
         }
+        .rt-swap:disabled { background: none; cursor: default; }
+        .rt-swap:disabled .back { display: none; } /* 일정이 정한 길은 한 방향 */
+        .rt-ends select:disabled { opacity: 1; cursor: default; }
         .rt-swap::before { content: ''; position: absolute; inset: -6px; } /* 누르는 곳 44 */
         .rt-swap svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
         .rt-ends select:focus-visible, .rt-swap:focus-visible, .route-panel :focus-visible { outline: 3px solid var(--nurungji-dark); outline-offset: 2px; }
-        .rt-status { min-height: 44px; margin: 0 20px 12px; }
+        .rt-status { margin: 0 20px 12px; }
         .rt-status b { display: block; font-size: 19px; font-weight: 800; line-height: 1.3; word-break: keep-all; }
         .rt-status span { font-size: 13px; color: var(--nurungji-brown); }
-        .rt-modes { display: flex; margin: 0 20px 10px; padding: 4px; border-radius: 999px; background: var(--chip-bg); }
+        .rt-modes { display: flex; margin: 0 20px 14px; padding: 4px; border-radius: 999px; background: var(--chip-bg); }
         .rt-modes button, .rt-modes select {
             position: relative; flex: 1 1 auto; min-width: 0; height: 34px; padding: 0 4px; border: 0; border-radius: 999px;
             background: none; color: var(--chip-fg); font: inherit; font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer;
@@ -2169,7 +2199,11 @@
             padding: 0 24px 0 12px; text-align: center; text-align-last: center; -webkit-appearance: none; appearance: none;
             background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6' fill='none' stroke='%2384675D' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 12px center / 9px 6px;
         }
-        .rt-opts { display: flex; gap: 8px; margin: 0 20px 14px; }
+        .rt-opts { display: flex; align-items: center; gap: 8px; margin: 0 14px 10px 20px; }
+        .rt-opts [hidden] { display: none; }
+        #plWeek { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-left: auto; padding: 0; border: 0; background: none; cursor: pointer; }
+        #plWeek svg { width: 23px; height: 23px; fill: none; stroke: var(--nurungji-dark); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+        #plDays { flex: 1; }
         .rt-opts .chip {
             min-height: 40px; padding: 0 32px 0 16px; -webkit-appearance: none; appearance: none;
             background: var(--white) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6' fill='none' stroke='%2384675D' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 14px center / 10px 6px;
@@ -2181,11 +2215,22 @@
             flex: 0 0 224px; min-width: 0; scroll-snap-align: start; display: flex; flex-direction: column;
             background: var(--white); border: 2px solid var(--chip-bg); border-radius: var(--radius-input);
         }
+        .rt-card:has(.rt-trip) { flex-basis: 288px; }
         .rt-card.on { border-color: var(--nurungji-yellow); }
         .rt-card-main { padding: 10px 12px 8px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
         .rt-card-main span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 1.45; color: var(--nurungji-brown); }
         .rt-card-main .rt-name { font-size: 15px; font-weight: 800; color: var(--nurungji-dark); }
         .rt-card-main .rt-min { font-weight: 700; }
+        /* 하루 한 줄: 나서는 시각 ─ 도착 ┄ 운동 ─ 돌아온 시각 */
+        .rt-card-main .rt-trip { display: flex; align-items: center; gap: 4px; height: 38px; margin-top: 2px; color: var(--nurungji-dark); font-weight: 700; font-variant-numeric: tabular-nums; }
+        .rt-card-main .rt-trip span { flex: none; overflow: visible; color: inherit; }
+        .rt-card-main .rt-trip .rt-stop { line-height: 1.2; text-align: center; }
+        .rt-card-main .rt-stop .pl-ic { display: block; width: auto; height: 17px; background: none; }
+        .rt-stop .pl-ic svg { width: 16px; height: 16px; stroke-width: 2; }
+        .rt-card-main .rt-trip .rt-go, .rt-card-main .rt-trip .rt-wait { flex: 1 1 6px; height: 0; border-top: 2px solid var(--nurungji-dark); }
+        .rt-card-main .rt-trip .rt-wait { border-top-style: dotted; }
+        .rt-card-main .rt-trip .rt-play { padding: 4px 8px; border-radius: 999px; background: var(--nurungji-yellow); font-weight: 800; }
+        .rt-card-main .rt-min.late, .rt-pin span.late { color: var(--urgent-ink); }
         .rt-card-do { display: flex; gap: 8px; padding: 0 10px 10px; }
         .rt-card-do .btn { font-family: inherit; }
         .rt-card .btn:not(.btn-way), .rt-card:not(.on) .btn-way { background: var(--chip-bg); color: var(--nurungji-dark); box-shadow: none; } /* 노랑은 고른 곳에만 */

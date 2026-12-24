@@ -61,10 +61,85 @@ describe('찾기', () => {
     });
 });
 
+describe('내 일정', () => {
+    const LIST = [{ name: '집', ...SUWON }, { name: '회사', ...GANGNAM }, { name: '알바', ...JAMSIL }];
+    const row = (place, days, start, end) => ({ place, days: [...days], start, end });
+    const gaps = (rows, day, list = LIST) => plain(W.placeGaps(list, rows, day));
+    const slot = (t) => { const m = t.match(/\d+/g).map(Number); return { startH: m[0], startM: m[1], endH: m[2], endM: m[3] }; };
+    // '월 19:00~21:00/일 …' 만 읽는 대역(진짜는 schedule-parse.test.js)
+    const parse = (text) => {
+        const o = {};
+        String(text || '').split('/').filter(Boolean).forEach((p) => { (o[p[0]] = o[p[0]] || []).push(slot(p)); });
+        return o;
+    };
+    const club = (id, schedule, more) => ({ id, name: id, lat: 37.4979, lng: 127.0276, schedule, ...more }); // 회사 바로 옆
+    const find = (clubs, rows, day, o) => W.findForDay(clubs, [], { list: LIST, me: { rows, play: [day], gender: '', ...o }, day, mode: 'transit', parse });
+    const names = (r) => plain(r.items.map((i) => i.doc.id));
+    const WORK = [row(1, '월화수목금', '09:00', '17:00')];
+
+    test('빈 시간: 회사원 · 일정 없는 날 · 수업과 알바 사이 · 장소 없는 일정 · 자정을 넘긴 일정', () => {
+        assert.deepStrictEqual(gaps(WORK, '월'), [{ from: 0, to: 1, leave: null, until: 540 }, { from: 1, to: 0, leave: 1020, until: null }]);
+        assert.deepStrictEqual(gaps(WORK, '토'), [{ from: 0, to: 0, leave: null, until: null }]);
+        const both = [row(2, '화목', '18:00', '22:00'), row(1, '월화수목', '09:00', '16:00')];
+        assert.deepStrictEqual(gaps(both, '화')[1], { from: 1, to: 2, leave: 960, until: 1080 });
+        assert.deepStrictEqual(gaps(both, '화')[2], { from: 2, to: 0, leave: 1320, until: null });
+        // 회사에서 나와 장소 없는 약속까지 있으면, 약속이 끝난 뒤에도 회사에서 나선다고 본다
+        assert.deepStrictEqual(gaps(WORK.concat(row(-1, '월', '17:00', '19:00')), '월')[1], { from: 1, to: 0, leave: 1140, until: null });
+        assert.deepStrictEqual(gaps([row(1, '월', '22:00', '06:00')], '화'), [{ from: 1, to: 0, leave: 360, until: null }]);
+        assert.strictEqual(gaps([row(1, '월', '22:00', '06:00')], '월').length, 1);
+        // 겹친 일정은 하나로
+        assert.strictEqual(gaps([row(1, '월', '09:00', '18:00'), row(2, '월', '10:00', '12:00')], '월')[1].leave, 1080);
+    });
+    test('집: 이름이 먼저, 없으면 일정에 안 쓴 첫 장소', () => {
+        assert.strictEqual(W.placeHome([{ name: '회사' }, { name: '자취방' }], [row(0, '월', '09:00', '17:00')]), 1);
+        assert.strictEqual(W.placeHome([{ name: '회사' }], [row(0, '월', '09:00', '17:00')]), 0);
+        assert.strictEqual(W.placeHome([], []), -1);
+    });
+    test('도착: 시작 전이면 맞음, 운동 시간의 1/3 까지는 늦음으로 뒤에, 넘으면 뺀다', () => {
+        // 회사 옆이라 대중교통 준비 15분 → 17:15 도착
+        const r = find([club('late40', '월 16:35~18:35'), club('late45', '월 16:30~18:30'), club('ok', '월 19:00~21:00'), club('gone', '월 10:00~12:00')], WORK, '월');
+        assert.deepStrictEqual(names(r), ['ok', 'late40']);
+        assert.deepStrictEqual(plain(r.items.map((i) => i.trip.spare)), [105, -40]);
+        assert.deepStrictEqual([r.fits, r.within], [2, true]);
+    });
+    test('시간이 맞는 곳이 없으면 아쉽게 늦는 곳을, 이미 끝난 곳은 그래도 안 보인다', () => {
+        const r = find([club('late45', '월 16:30~18:30'), club('gone', '월 10:00~12:00')], WORK, '월');
+        assert.deepStrictEqual(names(r), ['late45']);
+        assert.deepStrictEqual([r.fits, r.within], [0, false]);
+    });
+    test('뒤 일정에 못 맞추면 뺀다. 일정 앞의 빈 시간에도 갈 수 있다', () => {
+        const sat = [row(2, '토', '13:00', '18:00')];
+        assert.deepStrictEqual(names(find([club('am', '토 09:00~11:00'), club('noon', '토 11:00~13:00'), club('pm', '토 20:00~22:00')], sat, '토')), ['am', 'pm']);
+        const r = find([club('am', '토 09:00~11:00')], sat, '토').items[0];
+        assert.deepStrictEqual(plain(r.gap), { from: 0, to: 2, leave: null, until: 780 });
+        assert.strictEqual(r.trip.spare, 0);
+    });
+    test('하루 두 타임이면 맞는 쪽을 고른다', () => {
+        assert.strictEqual(find([club('two', '월 14:00~16:00/월 19:00~21:00')], WORK, '월').items[0].trip.start, 1140);
+    });
+    test('성별 전용은 반대쪽만 빼고, 안 정했으면 그대로. 이름으로 넘겨짚지 않는다', () => {
+        const list = [club('f', '월 19:00~21:00', { target: '성인, 여성전용 (초보환영)' }), club('m', '월 19:00~21:00', { target: '무관, 남성전용' }),
+            club('구리남자', '월 19:00~21:00', { target: '성인' })];
+        assert.deepStrictEqual(names(find(list, WORK, '월', { gender: 'm' })), ['m', '구리남자']);
+        assert.deepStrictEqual(names(find(list, WORK, '월', { gender: 'f' })), ['f', '구리남자']);
+        assert.strictEqual(find(list, WORK, '월').fits, 3);
+    });
+    test('시각을 모르는 팀은 맨 뒤에, 수에는 넣지 않는다. 너무 먼 곳은 일정 없는 날에도 뺀다', () => {
+        const r = find([club('blank', ''), club('ok', '토 14:00~17:00'), club('busan', '토 14:00~17:00', { lat: 35.16, lng: 129.06 })], WORK, '토');
+        assert.deepStrictEqual(names(r), ['ok', 'blank']);
+        assert.strictEqual(r.fits, 1);
+    });
+    test('저장: 이상한 줄은 버리고 요일은 순서대로', () => {
+        W.savePlaces({ list: [], me: { rows: [{ place: 'x', days: ['수', '월', '?'], start: '09:00', end: '17:00' }, { start: '25:00', end: '1' }, null], play: ['일', '월'], gender: 'z' } });
+        assert.deepStrictEqual(plain(W.loadPlaces().me), { rows: [{ place: -1, days: ['월', '수'], start: '09:00', end: '17:00' }], play: ['월', '일'], gender: '' });
+        delete store.nulloong_places;
+    });
+});
+
 describe('저장과 길찾기', () => {
     beforeEach(() => { delete store.nulloong_places; });
     test('없거나 깨졌으면 기본값, 이상한 장소는 버리고 5곳까지', () => {
-        const base = { list: [], mode: 'transit', minutes: 60 };
+        const base = { list: [], mode: 'transit', minutes: 60, me: null };
         assert.deepStrictEqual(plain(W.loadPlaces()), base);
         store.nulloong_places = '{깨짐';
         assert.deepStrictEqual(plain(W.loadPlaces()), base);
