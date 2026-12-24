@@ -52,5 +52,10 @@ test('픽업 주소에 쓰는 지역·레벨 값이 코드와 같다', () => {
 
 test('robots.txt 와 첫 화면이 llms.txt 를 가리킨다', () => {
     assert.ok(read('robots.txt').includes(SITE + 'llms.txt'));
-    assert.match(read('index.html'), /href="\/llms\.txt"/);
+    assert.match(read('index.html'), /<link[^>]+href="\/llms\.txt"/);
+});
+
+test('첫 화면에서 맨 먼저 읽히는 것이 안내 링크다', () => {
+    const body = read('index.html').split('<body>')[1].replace(/<!--[\s\S]*?-->/g, '').trim();
+    assert.match(body, /^<a class="ai-guide" href="\/llms\.txt" tabindex="-1">[^<]+<\/a>/);
 });

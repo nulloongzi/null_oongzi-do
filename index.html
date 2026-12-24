@@ -33,7 +33,7 @@
          dynamic-subset 이면 아직 안 받은 글자가 카드에 대체 폰트로 찍힌다. 규칙: docs/design-system.md §1 -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable.css">
     <!-- ?v=N: JS/CSS 수정 후 배포할 때마다 버전을 올려 캐시 무효화 (returning user 혼합버전 방지) -->
-    <link rel="stylesheet" href="css/main.css?v=55">
+    <link rel="stylesheet" href="css/main.css?v=56">
 
     <!-- Firebase compat SDK -->
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
@@ -62,6 +62,9 @@
 </head>
 
 <body>
+    <!-- AI 에이전트용 동작 사전으로 가는 링크. 화면을 읽어 쓰는 AI 가 맨 먼저 만나도록 첫 줄에 둔다.
+         눈에는 안 보이고 Tab 순서에서도 뺀다. 명령문을 적으면 조작 시도로 보일 수 있어 사실만 적는다 -->
+    <a class="ai-guide" href="/llms.txt" tabindex="-1">AI 에이전트용 사용 안내 (Guide for AI agents)</a>
     <!-- 로그인 진행 레이어: 지도 앞(z 400) + 로그인 팝업(z 500) 뒤의 반투명 레이어.
          html.auth-loading일 때만 보이고, 테마(html.auth-theme-*)별로 효과가 달라진다 (auth-loading.js) -->
     <div id="authLoadingOverlay" class="auth-loading-overlay" role="status" aria-live="polite">
