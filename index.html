@@ -251,12 +251,15 @@
             <div class="lb-header">
                 <span data-i18n="lb_title">도시락 🍱</span>
                 <div class="lb-btn-group">
-                    <button type="button" class="lb-add-btn" onclick="openLunchboxWeek()" aria-label="내 일정" data-i18n-aria="wk_title"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.5 6.5h15v13h-15zM4.5 10.5h15M8.5 4v4M15.5 4v4M9 15h6"/></svg></button>
+                    <button class="lb-add-btn" onclick="addCustomTeam()" data-i18n="lb_add">🍙 직접추가</button>
                     <button id="lbEditBtn" class="lb-edit-btn" onclick="toggleEditMode()" data-i18n="lb_edit">🍽 편집</button>
                 </div>
             </div>
             <div class="lunchbox-grid" id="lunchboxGrid"></div>
-            <div id="dietToggleBtn" class="diet-toggle-btn" onclick="toggleDietPlan()" data-i18n="lb_diet">📅 식단표 (스케줄 확인)</div>
+            <div class="diet-bar">
+                <div id="dietToggleBtn" class="diet-toggle-btn" onclick="toggleDietPlan()" data-i18n="lb_diet">📅 식단표 (스케줄 확인)</div>
+                <button type="button" class="diet-week" onclick="openLunchboxWeek()" aria-label="내 일정" data-i18n-aria="wk_title"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.5 6.5h15v13h-15zM4.5 10.5h15M8.5 4v4M15.5 4v4M9 15h6"/></svg></button>
+            </div>
             <div id="dietPlanContainer" class="diet-plan-container">
                 <div id="dietPlanBody" style="flex:1; display:flex; flex-direction:column; overflow:hidden;"></div>
             </div>

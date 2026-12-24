@@ -152,14 +152,6 @@ describe('식단표', () => {
         assert.deepStrictEqual(plain(W.placeCells(found, [{ start: 1140, end: 1260 }])), [{ start: 600, end: 720, count: 1 }]);
         assert.deepStrictEqual(plain(W.placeCells({ within: false, items: [trip(600, 720)] }, [])), []);
     });
-    test('직접 담은 것을 일정 줄로: 같은 시간은 한 줄, 시간을 못 읽으면 없음', () => {
-        const s = { startH: 19, startM: 0, endH: 21, endM: 30 };
-        assert.deepStrictEqual(plain(W.placeRowsOf('개인운동', { 월: [s], 수: [s, { startH: 22, startM: 5, endH: 24, endM: 0 }] })), [
-            { place: -1, days: ['월', '수'], start: '19:00', end: '21:30', name: '개인운동' },
-            { place: -1, days: ['수'], start: '22:05', end: '00:00', name: '개인운동' }
-        ]);
-        assert.deepStrictEqual(plain(W.placeRowsOf('모임', {})), []);
-    });
     test('장소가 없으면 추천하지 않는다', () => {
         assert.deepStrictEqual(plain(W.findForDay([], [], { list: [], me: { rows: [], play: ['월'], gender: '' }, day: '월', mode: 'transit' })), { items: [], fits: 0, within: false });
     });

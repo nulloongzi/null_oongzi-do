@@ -74,6 +74,7 @@ function getEffectiveCustomTeams() {
 // ═══════════════════════════════════════════
 
 var localTempSlots = [null, null, null, null, null];
+var localCustomTeams = {};
 
 function getTempSlots() {
     if (window.currentProfileData) {
@@ -143,6 +144,52 @@ window.toggleDietPlan = function () {
     }
 };
 
+window.addCustomTeam = async function () {
+    // 이름·시간을 팝업 하나에서 받는다(예전엔 prompt 두 번)
+    var v = await window.nzPrompt({
+        title: window.t('lb_add_title'),
+        fields: [
+            { name: 'name', label: window.t('lb_add_name_label'), value: window.t('lb_add_default'), select: true },
+            { name: 'time', label: window.t('lb_add_time_label'), placeholder: window.t('lb_time_default') }
+        ],
+        confirm: window.t('lb_add_btn'),
+        validate: function (x) {
+            var e = {};
+            if (!x.name) e.name = window.t('lb_add_name_empty');
+            if (!x.time) e.time = window.t('lb_add_time_empty');
+            return (e.name || e.time) ? e : null;
+        }
+    });
+    if (!v) return;
+    var name = v.name;
+    var schedule = v.time;
+
+    var newId = "custom_" + Date.now();
+    var newTeam = {
+        id: newId,
+        name: name,
+        schedule: schedule,
+        schedule_raw: schedule,
+        isCustom: true,
+        target: window.t('lb_custom_target'),
+        address: window.t('lb_custom_addr'),
+        lat: null,
+        lng: null
+    };
+
+    if (window.currentProfileData) {
+        if (!window.currentProfileData.customTeams) window.currentProfileData.customTeams = {};
+        window.currentProfileData.customTeams[newId] = newTeam;
+    } else {
+        var teams = getLocalCustomTeams();
+        teams[newId] = newTeam;
+        setLocalCustomTeams(teams);
+        localCustomTeams = teams;
+    }
+
+    await window.bookmarkTeam(newId);
+};
+
 // 내 일정(js/places-week.js)을 고치고 식단표로 돌아온다
 function backToDiet() { window.openLunchbox(true); }
 window.openLunchboxWeek = function () {
@@ -153,27 +200,6 @@ function openDietDay(day) {
     if (window.track) window.track('diet_day');
     window.closeLunchbox();
     window.openPlaces(day, backToDiet);
-}
-
-// 예전 '직접 담기'로 넣은 것은 내 일정으로 옮긴다: 기기에만 두고 밥친구에게 보이지 않는다(2026-12-24 Sungwon).
-// 시간을 읽을 수 없는 것은 잃어버리지 않게 도시락에 그대로 둔다. 계정의 customTeams 글은 지우지 않는다.
-function moveCustomTeams() {
-    var slots = getTempSlots(), rows = [], moved = [];
-    slots.forEach(function (id, i) {
-        var team = id && window.findClub(id);
-        if (!team || !team.isCustom) return;
-        var more = window.placeRowsOf(team.name, window.parseScheduleSlots(String(team.schedule || '')));
-        if (more.length) { rows = rows.concat(more); moved.push(i); }
-    });
-    if (!moved.length) return;
-    var data = window.loadPlaces();
-    data.me = data.me || { rows: [], play: [], gender: '' };
-    data.me.rows = data.me.rows.concat(rows);
-    if (!window.savePlaces(data)) return; // 기기에 못 적었으면 도시락에서 빼지 않는다
-    moved.forEach(function (i) { slots[i] = null; });
-    setTempSlots(slots);
-    saveLunchboxToDB();
-    window.showToast(window.t('lb_moved'));
 }
 
 function saveLunchboxToDB() {
@@ -223,7 +249,9 @@ window.bookmarkTeam = async function (teamId) {
             // [Optimistic UI] 즉시 로컬 메모리에 반영
             window.currentProfileData.bookmarks = slots;
 
-            window.showToast(window.t('lb_added_team'));
+            var team = window.findClub(teamId);
+            var msg = team && team.isCustom ? window.t('lb_added_custom') : window.t('lb_added_team');
+            window.showToast(msg);
 
             if (typeof window.renderProfileCard === 'function') window.renderProfileCard();
 
@@ -238,7 +266,9 @@ window.bookmarkTeam = async function (teamId) {
         } else {
             // localStorage fallback
             setLocalBookmarks(slots);
-            window.showToast(window.t('lb_added_team'));
+            var team2 = window.findClub(teamId);
+            var msg2 = team2 && team2.isCustom ? window.t('lb_added_custom') : window.t('lb_added_team');
+            window.showToast(msg2);
         }
 
         // 도시락 오버레이가 열려 있으면 tempSlots에도 반영
@@ -277,7 +307,6 @@ window.openLunchbox = function (diet) {
     }
 
     setTempSlots(normalized);
-    moveCustomTeams();
     renderLunchboxGrid();
     overlay.style.display = 'flex';
     window.popIn(overlay, 'fabLunchbox');
@@ -396,18 +425,11 @@ function dietButton(cls, label, onClick) {
     return b;
 }
 function dietTime(evt) { return window.i18nDay(evt.day) + ' ' + window.placeClock(evt.start) + '~' + window.placeClock(evt.end); }
-// 내 일정: 장소 그림만(이름을 붙여 둔 일정은 이름). 누르면 고친다
+// 내 일정: 장소 그림만. 누르면 고친다
 function mineBlock(evt, list) {
-    var spot = list[evt.row.place], name = spot ? spot.name : evt.row.name || '';
+    var spot = list[evt.row.place], name = spot ? spot.name : '';
     var b = dietButton('diet-mine', [name || window.t('wk_title'), dietTime(evt)].join(' '), window.openLunchboxWeek);
-    if (spot) {
-        b.appendChild(window.placeIcon(spot.name));
-    } else if (name) {
-        var s = document.createElement('span');
-        s.className = 'evt-title';
-        s.textContent = name; // 이용자가 쓴 글은 글자로만
-        b.appendChild(s);
-    }
+    if (spot) b.appendChild(window.placeIcon(spot.name));
     return b;
 }
 // 추천: 그 시간에 갈 수 있는 곳의 수. 누르면 그 요일의 지도
@@ -425,7 +447,7 @@ function renderCombinedSchedule() {
     var allEvents = [];
     var DAYS = window.PLACE_DAYS;
 
-    // 세 겹: 내 일정(회색) · 담은 팀(칸 색) · 갈 수 있는 곳의 수(연한 칸). 시각은 분
+    // 세 겹: 내 일정(회색) · 담은 팀과 직접 추가한 운동(칸 색) · 갈 수 있는 곳의 수(연한 칸). 시각은 분
     slots.forEach(function (teamId, idx) {
         var team = teamId !== null && window.findClub(teamId);
         if (!team) return;

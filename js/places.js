@@ -38,7 +38,7 @@
             me: cleanMe(d.me)
         };
     };
-    // 내 일정: { rows: [{ place(장소 번호, 없으면 -1), days: ['월'], start: '09:00', end: '17:00', name(없을 수 있다) }], play: ['월'](운동할 요일), gender: '' | 'f' | 'm' }
+    // 내 일정: { rows: [{ place(장소 번호, 없으면 -1), days: ['월'], start: '09:00', end: '17:00' }], play: ['월'](운동할 요일), gender: '' | 'f' | 'm' }
     // 아직 묻지 않았으면 null. 장소와 같이 기기에만 둔다
     function cleanMe(m) {
         if (!m || typeof m !== 'object') return null;
@@ -46,9 +46,7 @@
         function time(t) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(t); }
         return {
             rows: (Array.isArray(m.rows) ? m.rows : []).filter(function (r) { return r && time(r.start) && time(r.end); }).map(function (r) {
-                var row = { place: typeof r.place === 'number' ? r.place : -1, days: days(r.days), start: r.start, end: r.end };
-                if (typeof r.name === 'string' && r.name) row.name = r.name.slice(0, 40); // 도시락에서 옮겨 온 일정의 이름
-                return row;
+                return { place: typeof r.place === 'number' ? r.place : -1, days: days(r.days), start: r.start, end: r.end };
             }),
             play: days(m.play),
             gender: m.gender === 'f' || m.gender === 'm' ? m.gender : ''
@@ -253,20 +251,6 @@
             }
         });
         return cells;
-    };
-    // '직접 담기'로 적어 둔 것(이름과 시간 글)을 장소 없는 일정 줄로. 시간을 못 읽으면 빈 목록
-    window.placeRowsOf = function (name, slots) {
-        var rows = [];
-        function two(n) { return ('0' + n % 24).slice(-2); }
-        window.PLACE_DAYS.forEach(function (d) {
-            (slots[d] || []).forEach(function (s) {
-                var start = two(s.startH) + ':' + ('0' + s.startM).slice(-2), end = two(s.endH) + ':' + ('0' + s.endM).slice(-2);
-                var same = rows.filter(function (r) { return r.start === start && r.end === end; })[0];
-                if (same) { if (same.days.indexOf(d) === -1) same.days.push(d); return; }
-                rows.push({ place: -1, days: [d], start: start, end: end, name: String(name || '').slice(0, 40) });
-            });
-        });
-        return rows;
     };
 
     // 카카오맵 길찾기. 장소 이름('집')은 넘기지 않는다. to 가 있으면 팀을 들러 간다 —

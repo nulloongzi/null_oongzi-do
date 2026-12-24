@@ -57,7 +57,7 @@
         var li = el('li', 'wk-row'), top = el('div', 'wk-top');
         var place = data.list[r.place];
         top.appendChild(window.placeIcon(place ? place.name : ''));
-        var places = data.list.map(function (p, i) { return [i, p.name]; }).concat([[-1, r.name || window.t('wk_no_place')]]);
+        var places = data.list.map(function (p, i) { return [i, p.name]; }).concat([[-1, window.t('wk_no_place')]]);
         if (data.list.length < window.PLACES_MAX) places.push(['new', window.t('wk_new_place')]);
         top.appendChild(select(window.t('pl_name_label'), places, place ? r.place : -1, function (v) {
             if (v === 'new') { addPlace(r); return; }
