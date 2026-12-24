@@ -1084,6 +1084,8 @@ describe('도착 시각 · 하루치 한꺼번에 뽑기', () => {
         box.sport = 'v6'; box.POS = box.POS_BY_SPORT.v6; box.tactic = '5-1';
         box.mode = mode; box.prio = 'custom'; box.nGames = 3; box.flexSlots = null; box.useTags = tags;
         box.allowed = ['mb1li'];
+        /* 다시 뽑기를 5초에서 끊지 않는다. 느린 CI 에서는 한 벌에 5초가 넘어, 드물게 고르지 않은 첫 벌이 그대로 나왔다 */
+        box.DAY_MS = Infinity;
         box.schedule = { start: '13:00', warmup: '14:00', end: '17:00', perGame: 15, rest: 0 };
         box.stat = {}; box.round = 1; box.pastRounds = [];
         box.players = people.map((p) => box.normalizePlayer(p));
