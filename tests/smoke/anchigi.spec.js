@@ -87,8 +87,18 @@ test('명단: 붙여넣기로 여러 명 + 자리 미지정은 어디든', async
     await expect(first.locator('.ptoggle button').first()).toHaveAttribute('data-tier', 'main');
 
     // 📌 고정 — 주 자리에 걸린다
-    await first.locator('.pinbtn').click();
-    await expect(first.locator('.pinbtn')).toHaveAttribute('aria-pressed', 'true');
+    await first.locator('[data-dlg="more"]').click();
+    const pin = page.getByRole('switch', { name: /주 자리로 고정/ });
+    await pin.click();
+    await expect(pin).toHaveAttribute('aria-checked', 'true');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(first.locator('.flag')).toHaveText('📌');
+
+    // 다른 자리를 길게 누르면 그 자리가 주로, 원래 주는 가능으로
+    await first.locator('.ptoggle button').nth(1).click({ delay: 600 });
+    await expect(first.locator('.ptoggle button').nth(1)).toHaveAttribute('data-tier', 'main');
+    await expect(first.locator('.ptoggle button').first()).toHaveAttribute('data-tier', 'sub');
 });
 
 test('배치: 경기 하나씩 + 하단 고정 바 + 간단히 보기', async ({ page }) => {
@@ -199,6 +209,23 @@ test('확정: 기록에 쌓이고 지난 라운드로 넘어간다', async ({ pa
     await expect(page.locator('#p2 tbody tr')).toHaveCount(12);
     const played = await page.locator('#p2 tbody tr td:nth-child(2)').allInnerTexts();
     expect(played.every((x) => Number(x) > 0)).toBe(true);
+
+    // 경기마다 뛴 자리 · 휴식이 칸으로 — 자리 칩 수가 출전 수와 같다
+    await expect(page.locator('#p2 .rec th.g')).toHaveText(['1-1', '1-2', '1-3']);
+    const chips = await page.locator('#p2 .rec tbody tr').evaluateAll((trs) => trs.map((tr) => tr.querySelectorAll('.g .pos').length));
+    expect(chips).toEqual(played.map(Number));
+});
+
+test('기록: 경기별 배치가 없는 옛 저장본은 합계만 보여준다', async ({ page }) => {
+    await page.goto('/anchigi.html');
+    await seedRoster(page, 12);
+    await page.click('.tab[data-t="0"]');
+    await draw(page);
+    await page.locator('.action-bar #fix').click();
+    await page.evaluate(() => { window.pastRounds = []; window.renderStat(); });
+    await page.click('.tab[data-t="2"]');
+    await expect(page.locator('#p2 .rec')).toHaveCount(0);
+    await expect(page.locator('#p2 tbody tr')).toHaveCount(12);
 });
 
 test('날짜별: 새 날짜는 명단·기록이 따로, 돌아가면 그대로', async ({ page }) => {
@@ -253,7 +280,10 @@ test('이름 바꾸기 ✎: 지난 라운드 이름도 바뀐다', async ({ page
 
     await page.click('.tab[data-t="1"]');
     page.once('dialog', (d) => d.accept('누룽지'));
-    await page.locator('.prow').first().locator('[data-act="rename"]').click();
+    await page.locator('.prow').first().locator('[data-dlg="more"]').click();
+    await page.locator('[data-act="rename"]').click();
+    await page.goBack();                                          // 폰 뒤로가기로 창만 닫힌다
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.locator('.prow').first().locator('.nm')).toHaveText('누룽지');
 
     await page.click('.tab[data-t="0"]');
@@ -262,13 +292,29 @@ test('이름 바꾸기 ✎: 지난 라운드 이름도 바뀐다', async ({ page
     await expect(page.locator('.past-round')).not.toContainText(/선수1(?!\d)/);
 });
 
+test('시계: 도착 · 퇴장을 한 창에서 정하고 명단에 물결표로 보인다', async ({ page }) => {
+    await page.goto('/anchigi.html');
+    await seedRoster(page, 12);
+    const clock = page.locator('.prow').first().locator('[data-dlg="time"]');
+    await clock.click();
+    await page.fill('[data-k="come"]', '15:00');
+    await expect(clock).toContainText('15:00~');
+    await page.fill('[data-k="leave"]', '16:30');
+    await expect(clock).toContainText('15:00~16:30');
+    await page.click('[data-clear="come"]');
+    await expect(clock).toHaveText('~16:30');
+    await page.click('[data-clear="leave"]');
+    await expect(clock).toHaveText('');
+});
+
 test('☕ 첫 경기 쉬기: 첫 경기 대기에 ☕ 로 뜬다', async ({ page }) => {
     await page.goto('/anchigi.html');
     // 13명이면 A · B · C 가 6 · 6 · 1 — ☕ 한 명이 C 코어로 가 첫 경기(A vs B)를 쉰다
     await seedRoster(page, 13);
-    const rest = page.locator('.prow').first().locator('[data-act="rest"]');
-    await rest.click();
-    await expect(rest).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('.prow').first().locator('[data-dlg="more"]').click();
+    await page.getByRole('switch', { name: /첫 경기 쉼/ }).click();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.prow').first().locator('.flag')).toHaveText('☕');
     await page.click('.tab[data-t="0"]');
     await draw(page);
     await expect(page.locator('.game .bench').first()).toContainText('☕ 선수1');
@@ -289,11 +335,11 @@ test('이미지로 저장: 누적표 + 라운드마다 한 장, 저장 · 보내
     await draw(page);
     await page.locator('.action-bar #fix').click();
     // 확정만 하고 아직 안 뽑았어도 지난 라운드를 저장할 수 있다
-    await expect(page.locator('.img-btn')).toHaveCount(1);
+    await expect(page.locator('#p0 .img-btn')).toHaveCount(1);
     await draw(page);
-    await expect(page.locator('.img-btn')).toHaveCount(1);
+    await expect(page.locator('#p0 .img-btn')).toHaveCount(1);
 
-    await page.click('.img-btn');
+    await page.click('#p0 .img-btn');
     await expect(page.locator('.img-pick button')).toHaveText(['누적표', '1R', '2R']);
     await page.locator('.img-pick button').nth(2).click();
     await expect.poll(() => page.locator('.img-view img').evaluate((i) => i.naturalHeight > i.naturalWidth)).toBe(true);
