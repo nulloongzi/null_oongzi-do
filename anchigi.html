@@ -3341,7 +3341,7 @@
        라운드를 하나씩 뽑으면 뒤 라운드에서 앞 라운드의 치우침을 되돌릴 수 없다.
        그래서 남은 라운드를 끝까지 뽑아 본 뒤, 하루 전체를 놓고 점수를 매기며
        사람을 맞바꿔 고르게 만든다(한 경기 안에서, 또는 두 경기에 걸쳐서).
-       출전 수가 고르지 않으면 처음부터 다시 해서 가장 나은 것을 고른다.
+       출전 수가 고르지 않거나 내리 쉬는 사람이 있으면 처음부터 다시 해서 가장 나은 것을 고른다.
          · 바꾸는 건 사람뿐이다 — 포메이션 · 자리 · 팀 이름은 뽑힌 그대로 둔다.
          · A · B · C 는 코어가 섞이면 안 되므로 맞바꾸지 않고, 여러 벌 중에서 고르기만 한다.
        결과는 첫 라운드(current)에 나머지를 next 로 매단 모양. 설정이나 명단을 건드려
@@ -3552,13 +3552,21 @@
           return c;
         }
       }
-      /* 제 몫보다 가장 많이 뛴 사람과 가장 적게 뛴 사람이 두 경기 넘게 벌어졌는가.
+      /* 제 몫보다 가장 많이 뛴 사람과 가장 적게 뛴 사람이 두 경기 가까이 벌어졌는가.
          자리 수가 나누어떨어지지 않으면 한 경기 차이는 어쩔 수 없다 */
       function uneven(state) {
         var n = P.map(function (a) { return a.play0 - a.share; });
         state.forEach(function (x) { x[0].forEach(function (w) { n[w]++; }); });
         var gap = n.filter(function (v, w) { return P[w].here; });
         return Math.max.apply(null, gap) - Math.min.apply(null, gap) > 1.5;
+      }
+      /* 두 경기 내리 쉬는 사람이 남았는가. 드물게(쉰 번에 한 번쯤) 한 명이 남은 채로 끝난다 */
+      function restsTwice(state) {
+        var run = P.map(function (a) { return a.streak; });
+        return state.some(function (x, k) {
+          P.forEach(function (a, w) { if (!a.on[k] || x[0].indexOf(w) >= 0) run[w] = 0; });
+          return x[1].some(function (w) { return ++run[w] > 1; });
+        });
       }
       function keep() { return games.map(function (G) { return [G.seats.map(function (x) { return x.who; }), G.bench.slice()]; }); }
       /* 고른 자리를 경기에 되쓴다 */
@@ -3577,7 +3585,7 @@
           g.fitGap = Math.abs(fit[0] / (cnt[0] || 1) - fit[1] / (cnt[1] || 1));
         });
       }
-      return { total: total, trySwap: trySwap, uneven: uneven, keep: keep, write: write,
+      return { total: total, trySwap: trySwap, uneven: uneven, restsTwice: restsTwice, keep: keep, write: write,
         canSwap: games.some(function (G) { return G.swap; }) };
     }
 
@@ -3625,12 +3633,12 @@
           return bump();
         }
         board.write(lowAt);
-        var fair = board.canSwap && !board.uneven(lowAt);
-        if (low < bestCost) { best = rounds; bestCost = low; }
+        var fair = board.canSwap && !board.uneven(lowAt) && !board.restsTwice(lowAt);
+        if (fair || low < bestCost) { best = rounds; bestCost = low; }
         self.result = best;
         self.cost = bestCost;
         k++; mem = null; rounds = [];
-        /* 출전 수가 고르게 나왔으면 거기서 끝. 아니면 처음부터 다시 */
+        /* 출전 수가 고르고 내리 쉬는 사람이 없으면 거기서 끝. 아니면 처음부터 다시 */
         return fair || k >= tries || Date.now() - from > DAY_MS;
       }
       function bump() {
