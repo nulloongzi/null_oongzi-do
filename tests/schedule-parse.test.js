@@ -114,3 +114,12 @@ describe('parseScheduleText', () => {
         assert.strictEqual(hhmm(r['수']), '19:00~21:00');
     });
 });
+
+test('하루 두 타임: parseScheduleSlots 는 모두, parseScheduleText 는 마지막 하나(예전 그대로)', () => {
+    const text = '월 17:00-18:30 / 일 15:00-16:30 / 일 16:30-18:00';
+    const all = sandbox.window.parseScheduleSlots(text);
+    assert.deepStrictEqual(Array.from(all['일'], hhmm), ['15:00~16:30', '16:30~18:00']);
+    assert.strictEqual(all['월'].length, 1);
+    assert.strictEqual(hhmm(parse(text)['일']), '16:30~18:00');
+    assert.strictEqual(Object.keys(sandbox.window.parseScheduleSlots('비정기')).length, 0);
+});

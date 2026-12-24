@@ -1151,6 +1151,12 @@ test('내 장소: 담으면 지도에 핀과 경로, 핀을 누르면 들러 가
     await page.locator('#plNames .chip').nth(1).click();
     await page.locator('#spSave').click();
 
+    // 처음이면 내 일정을 한 번 묻는다. 닫으면 지금까지의 화면 그대로 쓰고, 다시 묻지 않는다
+    await expect(page.locator('#weekOverlay')).toBeVisible();
+    await expect(page.locator('#wkRows .wk-row')).toHaveCount(1); // 회사는 평일로 채워 둔다
+    await page.locator('#wkClose').click();
+    await expect(page.locator('#weekOverlay')).toBeHidden();
+
     // 한 곳: 주변. 고르기 전에는 길이 없다
     await expect(page.locator('#placesOverlay')).toBeHidden();
     await expect(page.locator('#routePanel')).toBeVisible();
@@ -1250,4 +1256,73 @@ test('내 장소: 담으면 지도에 핀과 경로, 핀을 누르면 들러 가
     await page.locator('.nz-btn-danger').click();
     await expect(page.locator('#plMine .pl-del')).toHaveCount(1);
     expect(await page.evaluate(() => JSON.parse(window.localStorage.getItem('nulloong_places')).list.length)).toBe(1);
+});
+
+test('내 일정: 일정 줄과 운동할 요일을 정하면 요일마다 시간이 맞는 팀만. 성별·일정은 기기에만', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(() => window.localStorage.setItem('nulloong_places', JSON.stringify({
+        list: [{ name: '집', addr: '', lat: 37.4843, lng: 126.9296 }, { name: '회사', addr: '', lat: 37.4979, lng: 127.0276 }], mode: 'transit', minutes: 60
+    })));
+    await page.goto('/');
+    await page.evaluate(() => {
+        const at = { lat: 37.4979, lng: 127.0276, address: '서울 강남구', target: '성인' };
+        const clubs = [
+            { id: 'ok', name: '저녁팀', schedule: '월 19:00~21:00, 수 19:00~21:00', ...at },
+            { id: 'late', name: '늦는팀', schedule: '월 16:45~18:45', ...at },
+            { id: 'day', name: '낮팀', schedule: '월 10:00~12:00', ...at },
+            { id: 'w', name: '여자팀', schedule: '월 19:00~21:00', ...at, target: '성인, 여성전용' }
+        ];
+        ['clubs', 'allClubs'].forEach((k) => Object.defineProperty(window, k, { get: () => clubs, set() {}, configurable: true }));
+        window.pickupGames = [];
+        window.__track = [];
+        window.track = (n, p) => window.__track.push([n, p]);
+        window.__asked = [];
+        window.ensureUid = () => Promise.resolve('u');
+        window.firebaseCallable = () => (q) => {
+            window.__asked.push(q);
+            return Promise.resolve({ data: { seconds: 1800, segs: [{ kind: 'subway', name: '', path: [[127, 37.5], [127.1, 37.5]] }] } });
+        };
+        window.openPlaces();
+    });
+    // 회사가 평일 9~17시로 채워져 있고, 요일마다 갈 수 있는 곳 수가 보인다
+    const play = page.locator('#wkPlay button');
+    await expect(play.nth(0)).toContainText('3');
+    await page.locator('#wkGender button').nth(1).click(); // 남성
+    await expect(play.nth(0)).toContainText('2');
+    await play.nth(0).click();
+    await play.nth(2).click();
+    // 일정 줄을 더하고 지운다. 평일 묶음은 한 번에
+    await page.locator('#wkAdd').click();
+    await page.locator('#wkRows .wk-row').nth(1).locator('.wk-day').first().click();
+    await expect(page.locator('#wkRows .wk-row').nth(1).locator('[aria-pressed="true"]')).toHaveCount(6);
+    await page.locator('#wkRows .wk-del').nth(1).click();
+    await page.locator('#wkSave').click();
+
+    const days = page.locator('#plDays button');
+    await expect(page.locator('#plTime')).toBeHidden();
+    await expect(days.nth(1)).toBeDisabled(); // 운동할 요일만
+    await days.nth(0).click();
+    await expect(page.locator('.rt-name')).toHaveText(['저녁팀', '늦는팀']);
+    await expect(page.locator('.rt-min').nth(1)).toHaveClass(/late/);
+    await days.nth(2).click();
+    await expect(page.locator('.rt-name')).toHaveText(['저녁팀']);
+    // 고르면 가는 길과 오는 길을 따로 받아 도착 시각을 고친다: 17:00 + 30분
+    await page.evaluate(() => { window.__asked = []; });
+    await page.locator('.rt-card-main').click();
+    await expect(page.locator('#rtNow')).toContainText('17:30');
+    await expect(page.locator('.rt-trip')).toContainText('21:30');
+    expect(await page.evaluate(() => window.__asked.length)).toBe(2);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+
+    // 서버와 계측에 일정·성별이 없다. 다시 열면 그대로
+    const out = await page.evaluate(() => JSON.stringify([window.__asked, window.__track]));
+    expect(out).not.toMatch(/gender|rows|play|17:00/);
+    await page.evaluate(() => { document.getElementById('rtClose').click(); window.openPlaces(); });
+    await expect(page.locator('#weekOverlay')).toBeHidden();
+    await expect(days.nth(0)).toBeEnabled();
+    // 장소를 지우면 일정은 장소 없음으로 남는다
+    await page.locator('#plEdit').click();
+    await page.locator('#plMine .pl-del').last().click();
+    await page.locator('.nz-btn-danger').click();
+    expect(await page.evaluate(() => JSON.parse(window.localStorage.getItem('nulloong_places')).me.rows[0].place)).toBe(-1);
 });

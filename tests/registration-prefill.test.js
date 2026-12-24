@@ -16,9 +16,9 @@ const vm = require('node:vm');
 const read = (f) => fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf-8');
 const sandbox = { window: {}, document: { getElementById: () => null }, console };
 vm.createContext(sandbox);
-// parseScheduleText 가 먼저 있어야 scheduleBlocksFromText 가 그걸 쓴다.
+// parseScheduleSlots 가 먼저 있어야 scheduleBlocksFromText 가 그걸 쓴다.
 vm.runInContext(
-    read('club-detail.js').match(/window\.parseScheduleText = function[\s\S]*?\n\};/)[0], sandbox);
+    read('club-detail.js').match(/window\.parseScheduleSlots = function[\s\S]*?\n\};/)[0], sandbox);
 const regSrc = read('registration.js');
 ['window.scheduleBlocksFromText = function', 'window.parseTargetValue = function'].forEach((sig) => {
     const re = new RegExp(sig.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[\\s\\S]*?\\n\\};');

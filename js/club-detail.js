@@ -21,6 +21,12 @@
 // 요일이다. 시간이 하나뿐이면 덩어리 전체에서 요일을 찾는다(요일이 시간
 // 뒤에 오는 `19:00~22:00 월수금` 같은 예전 표기를 그대로 살리기 위해서다).
 window.parseScheduleText = function (text) {
+    var all = window.parseScheduleSlots(text), scheduleMap = {};
+    Object.keys(all).forEach(function (day) { scheduleMap[day] = all[day][all[day].length - 1]; });
+    return scheduleMap;
+};
+// 하루에 두 번 하는 팀까지 모두: { 일: [15:00~16:30, 16:30~18:00] }
+window.parseScheduleSlots = function (text) {
     var scheduleMap = {};
     if (!text) return scheduleMap;
 
@@ -41,11 +47,11 @@ window.parseScheduleText = function (text) {
         var displayTime = format12(startH, startM) + '~' + format12(endH, endM);
         DAYS.forEach(function (day) {
             if (daySource.indexOf(day) !== -1) {
-                scheduleMap[day] = {
+                (scheduleMap[day] = scheduleMap[day] || []).push({
                     startH: startH, startM: startM,
                     endH: endH, endM: endM,
                     text: displayTime
-                };
+                });
             }
         });
     }

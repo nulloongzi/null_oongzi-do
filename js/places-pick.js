@@ -9,6 +9,7 @@
     var ICONS = {
         pl_n_home: 'M4 11.5 12 4.5l8 7M6 10v9.5h12V10',
         pl_n_work: 'M4 8.5h16v11H4zM9 8.5V5.5h6v3M4 13h16',
+        pl_n_school: 'M3 9.5 12 5l9 4.5-9 4.5zM7 12v4.5c3 2 7 2 10 0V12',
         spot: 'M12 20.5s6.5-6 6.5-10.7a6.5 6.5 0 0 0-13 0c0 4.7 6.5 10.7 6.5 10.7zM12 12.2a2.3 2.3 0 1 0 0-4.6 2.3 2.3 0 0 0 0 4.6z'
     };
     var data, save, done;
@@ -35,6 +36,7 @@
         s.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="' + (ICONS[key] || ICONS.spot) + '"/></svg>';
         return s;
     }
+    window.placeIcon = function (name) { return icon(iconOf(name)); }; // 장소 이름에 맞는 그림
     function row(key, title, lines, onClick) {
         var b = el('button', 'pl-row');
         b.type = 'button';
@@ -88,7 +90,10 @@
     async function remove(p) {
         var ok = await window.nzConfirm({ title: window.tf('pl_del_q', { name: p.name }), confirm: window.t('pl_del'), danger: true });
         if (!ok) return;
-        data.list.splice(data.list.indexOf(p), 1);
+        var at = data.list.indexOf(p);
+        data.list.splice(at, 1);
+        // 내 일정은 장소를 번호로 가리킨다
+        if (data.me) data.me.rows.forEach(function (r) { r.place = r.place === at ? -1 : r.place > at ? r.place - 1 : r.place; });
         save();
         renderMine();
     }
