@@ -1320,6 +1320,15 @@ test('내 일정: 일정 줄과 운동할 요일을 정하면 요일마다 시�
     await page.evaluate(() => { document.getElementById('rtClose').click(); window.openPlaces(); });
     await expect(page.locator('#weekOverlay')).toBeHidden();
     await expect(days.nth(0)).toBeEnabled();
+    // 새 장소를 담으러 갔다가 다른 장소(집)를 지워도, 고치던 줄은 회사를 그대로 가리킨다
+    await page.locator('#plWeek').click();
+    const spot = page.locator('#wkRows select').first();
+    await spot.selectOption('new');
+    await page.locator('#plMine .pl-del').first().click();
+    await page.locator('.nz-btn-danger').click();
+    await page.locator('#plClose').click();
+    await expect(spot.locator('option:checked')).toHaveText('회사');
+    await page.locator('#wkSave').click();
     // 장소를 지우면 일정은 장소 없음으로 남는다
     await page.locator('#plEdit').click();
     await page.locator('#plMine .pl-del').last().click();

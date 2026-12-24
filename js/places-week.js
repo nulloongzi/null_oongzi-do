@@ -124,7 +124,10 @@
     function addPlace(r) {
         $('weekOverlay').style.display = 'none';
         if (window.backNav) window.backNav.closed('placesWeek');
+        var spots = draft.rows.map(function (x) { return data.list[x.place]; });
         on.addPlace(function (added) {
+            // 그 창에서 장소를 지웠으면 번호가 밀린다
+            draft.rows.forEach(function (x, i) { x.place = data.list.indexOf(spots[i]); });
             if (added !== undefined) r.place = added;
             show();
         });
