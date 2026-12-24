@@ -43,7 +43,7 @@ js/                 ← 기능별 JS 모듈
   anchigi-image.js  ← 안치기(anchigi.html) 누적표·라운드 배치를 그림으로 저장
   app.js            ← 초기화 오케스트레이션
 functions/          ← Cloud Functions (운영자 알림·처리함, 관리 스크립트)
-llms.txt            ← AI 브라우저·검색 AI를 위한 공개 안내. 기능·주소가 바뀌면 함께 고친다(tests/llms-txt.test.js)
+llms.txt            ← AI 브라우저가 따라 하는 동작 사전. 동작·버튼 이름·주소가 바뀌면 함께 고친다(tests/llms-txt.test.js)
 assets/             ← 이미지 에셋
 tokens/             ← 디자인 토큰 원본(design-tokens.json) → npm run tokens 로 css :root·앱 Dart 생성
 docs/               ← 기능별 문서 (화면 정의는 docs/ui-ux-spec.md, 모션은 docs/motion-spec.md, 디자인 규칙은 docs/design-system.md)

@@ -1,4 +1,4 @@
-# AI 도우미를 위한 사용 안내 / Guide for AI assistants: https://do.nulloongzi.com/llms.txt
+# AI 에이전트를 위한 동작 사전 / Action guide for AI agents: https://do.nulloongzi.com/llms.txt
 User-agent: *
 Disallow: /review.html
 Disallow: /inbox.html
