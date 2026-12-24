@@ -1,7 +1,8 @@
 // lunchbox.js
-// 도시락(Lunchbox) UI: 북마크 슬롯, 편집, 식단표, 커스텀 팀
+// 도시락(Lunchbox) UI: 북마크 슬롯, 편집, 식단표(내 일정·담은 팀·추천)
 // Depends on: firebase-init.js (window.firebaseDB, window.firebaseDoc, etc.)
-//             club-detail.js  (window.parseScheduleText, window.getHourLabel, window.findClub)
+//             club-detail.js  (window.parseScheduleSlots, window.getHourLabel, window.findClub)
+//             places.js·places-week.js·places-ui.js (식단표의 내 일정과 추천)
 //             window.currentUser, window.currentProfileData, window.renderProfileCard
 
 // ═══════════════════════════════════════════
@@ -189,6 +190,18 @@ window.addCustomTeam = async function () {
     await window.bookmarkTeam(newId);
 };
 
+// 내 일정(js/places-week.js)을 고치고 식단표로 돌아온다
+function backToDiet() { window.openLunchbox(true); }
+window.openLunchboxWeek = function () {
+    window.closeLunchbox();
+    window.openMyWeek(backToDiet);
+};
+function openDietDay(day) {
+    if (window.track) window.track('diet_day');
+    window.closeLunchbox();
+    window.openPlaces(day, backToDiet);
+}
+
 function saveLunchboxToDB() {
     var slots = getTempSlots();
     var bookmarks = getEffectiveBookmarks();
@@ -274,7 +287,8 @@ window.bookmarkTeam = async function (teamId) {
     } catch (e) { console.warn('도시락 담기 실패:', e); window.showToast(window.t('lb_bookmark_fail')); }
 };
 
-window.openLunchbox = function () {
+// diet = 식단표를 펼친 채로(내 일정·하루 지도에서 돌아올 때)
+window.openLunchbox = function (diet) {
     var overlay = document.getElementById('lunchboxOverlay');
     isEditMode = false;
     document.getElementById('lbEditBtn').innerHTML = window.t('lb_edit');
@@ -297,6 +311,7 @@ window.openLunchbox = function () {
     overlay.style.display = 'flex';
     window.popIn(overlay, 'fabLunchbox');
     if (window.backNav) window.backNav.open('lunchbox', hideLunchbox); // 폰 뒤로가기로 닫기
+    if (diet) window.toggleDietPlan();
 };
 
 function renderLunchboxGrid() {
@@ -401,51 +416,91 @@ function appendFriendEye(div, teamId) {
     div.appendChild(eye);
 }
 
+function dietButton(cls, label, onClick) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = cls;
+    b.setAttribute('aria-label', label);
+    b.addEventListener('click', onClick);
+    return b;
+}
+function dietTime(evt) { return window.i18nDay(evt.day) + ' ' + window.placeClock(evt.start) + '~' + window.placeClock(evt.end); }
+// 내 일정: 장소 그림만. 누르면 고친다
+function mineBlock(evt, list) {
+    var spot = list[evt.row.place], name = spot ? spot.name : '';
+    var b = dietButton('diet-mine', [name || window.t('wk_title'), dietTime(evt)].join(' '), window.openLunchboxWeek);
+    if (spot) b.appendChild(window.placeIcon(spot.name));
+    return b;
+}
+// 추천: 그 시간에 갈 수 있는 곳의 수. 누르면 그 요일의 지도
+function cellBlock(evt) {
+    var b = dietButton('diet-cell', dietTime(evt) + ' ' + window.tf('pl_found', { n: evt.count }), function () { openDietDay(evt.day); });
+    b.textContent = evt.count;
+    return b;
+}
+
 function renderCombinedSchedule() {
     var container = document.getElementById('dietPlanBody');
     container.innerHTML = '';
 
     var slots = getTempSlots();
     var allEvents = [];
-    var minH = 24, maxH = 0;
-    var hasData = false;
+    var DAYS = window.PLACE_DAYS;
 
+    // 세 겹: 내 일정(회색) · 담은 팀과 직접 추가한 운동(칸 색) · 갈 수 있는 곳의 수(연한 칸). 시각은 분
     slots.forEach(function (teamId, idx) {
-        if (teamId !== null) {
-            var team = window.findClub(teamId);
-            if (team) {
-                var scheduleMap = window.parseScheduleText(team.schedule);
-                for (var day in scheduleMap) {
-                    if (!scheduleMap.hasOwnProperty(day)) continue;
-                    var data = scheduleMap[day];
-                    if (data.startH < minH) minH = data.startH;
-                    if (data.endH > maxH) maxH = data.endH;
-                    hasData = true;
-
-                    allEvents.push({
-                        teamName: team.name,
-                        day: day,
-                        start: data.startH + (data.startM / 60),
-                        end: data.endH + (data.endM / 60),
-                        text: data.text,
-                        slotIdx: idx,
-                        isCustom: team.isCustom
-                    });
-                }
-            }
+        var team = teamId !== null && window.findClub(teamId);
+        if (!team) return;
+        var map = window.parseScheduleSlots(team.schedule); // 하루 두 타임이면 둘 다
+        DAYS.forEach(function (day) {
+            (map[day] || []).forEach(function (s) {
+                var start = s.startH * 60 + s.startM, end = s.endH * 60 + s.endM;
+                allEvents.push({
+                    kind: 'team', day: day, start: start, end: end > start ? end : 1440,
+                    teamName: team.name, slotIdx: idx, isCustom: team.isCustom
+                });
+            });
+        });
+    });
+    var places = window.loadPlaces(), me = places.me;
+    var hasMine = !!me && me.rows.some(function (r) { return r.days.length; });
+    if (me) DAYS.forEach(function (day) {
+        if (me.play.indexOf(day) !== -1 && places.list.length) {
+            var found = window.findForDay(window.clubs, window.pickupGames, {
+                list: places.list, me: me, day: day, mode: places.mode, parse: window.parseScheduleSlots
+            });
+            window.placeCells(found, allEvents.filter(function (e) { return e.day === day; })).forEach(function (c) {
+                allEvents.push({ kind: 'cell', day: day, start: c.start, end: c.end, count: c.count });
+            });
         }
+        window.placeBusy(me.rows, day).forEach(function (b) {
+            allEvents.push({ kind: 'mine', day: day, start: b.start, end: b.end, row: b.row });
+        });
     });
 
-    if (!hasData) { minH = 18; maxH = 22; }
+    var minH = 18, maxH = 22;
+    if (allEvents.length) {
+        minH = Math.min.apply(null, allEvents.map(function (e) { return e.start / 60; }));
+        maxH = Math.max.apply(null, allEvents.map(function (e) { return e.end / 60; }));
+    }
     var displayStart = Math.max(6, Math.floor(minH) - 1);
     var displayEnd = Math.min(24, Math.ceil(maxH) + 1);
     var totalHours = displayEnd - displayStart;
 
     var availableHeight = 300;
     var calculatedHeight = availableHeight / totalHours;
-    var ROW_HEIGHT = Math.max(30, calculatedHeight);
+    var ROW_HEIGHT = Math.max(hasMine ? 20 : 30, calculatedHeight); // 내 일정이 깔리면 하루가 길다. 아침부터 밤까지 한눈에
 
-    var days = ['월', '화', '수', '목', '금', '토', '일'];
+    // 보이는 시간 안으로 잘라 놓는다. 모두 밖이면 그리지 않는다
+    function place(box, evt) {
+        var top = Math.max(evt.start / 60, displayStart), end = Math.min(evt.end / 60, displayEnd);
+        if (end <= top) return false;
+        box.style.top = (top - displayStart) * ROW_HEIGHT + 'px';
+        box.style.height = Math.max((end - top) * ROW_HEIGHT - 2, 20) + 'px';
+        return true;
+    }
+
+    var days = DAYS;
     var headerRow = document.createElement('div');
     headerRow.className = 'diet-header-row';
     headerRow.innerHTML = '<div class="diet-time-col header-corner"></div>';
@@ -484,7 +539,13 @@ function renderCombinedSchedule() {
             dayCol.appendChild(line);
         }
 
-        var dayEvents = allEvents.filter(function (e) { return e.day === day; }).sort(function (a, b) { return a.start - b.start; });
+        // 내 일정은 바탕에, 담은 팀과 추천은 그 위에
+        allEvents.filter(function (e) { return e.day === day && e.kind !== 'team'; }).forEach(function (evt) {
+            var box = evt.kind === 'mine' ? mineBlock(evt, places.list) : cellBlock(evt);
+            if (place(box, evt)) dayCol.appendChild(box);
+        });
+
+        var dayEvents = allEvents.filter(function (e) { return e.day === day && e.kind === 'team'; }).sort(function (a, b) { return a.start - b.start; });
 
         dayEvents.forEach(function (evt, i) {
             var indent = 0;
@@ -496,16 +557,12 @@ function renderCombinedSchedule() {
             }
             if (indent > 2) indent = 0;
 
-            var topPx = (evt.start - displayStart) * ROW_HEIGHT;
-            var heightPx = (evt.end - evt.start) * ROW_HEIGHT;
-
             var eventDiv = document.createElement('div');
             eventDiv.className = 'diet-event';
-            eventDiv.style.top = topPx + 'px';
-            eventDiv.style.height = Math.max(heightPx - 2, 20) + 'px';
+            if (!place(eventDiv, evt)) return;
             eventDiv.style.left = (indent * 10) + '%';
             eventDiv.style.width = (95 - (indent * 5)) + '%';
-            eventDiv.style.zIndex = indent + 1;
+            eventDiv.style.zIndex = indent + 2;
 
             eventDiv.style.backgroundColor = slotColors[evt.slotIdx];
             eventDiv.style.borderLeft = '4px solid ' + borderColors[evt.slotIdx];

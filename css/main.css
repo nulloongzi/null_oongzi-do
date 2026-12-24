@@ -1877,6 +1877,22 @@
             line-height: 1.1;
         }
 
+        /* 식단표의 내 일정(바탕)과 추천(그 시간에 갈 수 있는 곳의 수) */
+        .diet-mine, .diet-cell {
+            position: absolute; left: 0; width: 95%; padding: 0; overflow: hidden; border: 0; border-radius: 6px;
+            display: flex; justify-content: center; align-items: center;
+            font: inherit; font-size: 10px; color: var(--nurungji-brown); cursor: pointer;
+        }
+        .diet-mine { background: #ece7e4; }
+        .diet-mine .pl-ic { width: auto; height: auto; background: none; }
+        .diet-mine .pl-ic svg { width: 15px; height: 15px; stroke: var(--nurungji-brown); }
+        .diet-cell { z-index: 1; border: 1.5px dashed var(--nurungji-yellow); background: var(--nurungji-light); color: var(--nurungji-dark); font-size: 15px; font-weight: 800; }
+        .diet-bar { display: flex; gap: 8px; }
+        .diet-bar .diet-toggle-btn { flex: 1; min-width: 0; }
+        .diet-week { flex: none; display: grid; place-items: center; width: 48px; padding: 0; border: 1px solid rgba(141, 110, 99, 0.2); border-radius: 16px; background: var(--nurungji-light); color: var(--nurungji-dark); cursor: pointer; }
+        .diet-week:active { transform: scale(var(--press)); transition-duration: 0.08s; }
+        .diet-week svg { display: block; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+
         .evt-title {
             font-weight: 800;
             white-space: nowrap;

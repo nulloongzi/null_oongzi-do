@@ -245,9 +245,9 @@
         if (!n) { window.fieldError('plName', window.t('pl_err_name'), { focus: true }); return; }
         if (!spot) return;
         var p = { name: n, addr: addrOf(spot), lat: spot.lat, lng: spot.lng };
-        var i = editing ? data.list.indexOf(editing) : data.list.length;
-        var added = editing ? undefined : i;
-        data.list[i] = p;
+        var added = editing ? undefined : data.list.length;
+        if (editing) Object.assign(editing, p); // 고쳐도 같은 장소다(고치던 일정 줄이 이것으로 다시 찾는다)
+        else data.list.push(p);
         save();
         leaveSpot();
         if (window.backNav) window.backNav.closed('placesSpot');

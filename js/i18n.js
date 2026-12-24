@@ -510,6 +510,7 @@
         wk_f: { ko: '여성', en: 'Women' },
         wk_m: { ko: '남성', en: 'Men' },
         wk_save: { ko: '지도에서 보기', en: 'See on the map' },
+        wk_keep: { ko: '저장', en: 'Save' },
         wk_private: { ko: '이 기기에만 저장해요.', en: 'Saved on this device only.' },
 
         // 🍚 여기 자리 있어요?(키 tw_*) — 7일 안에 가서 뛸 수 있는 곳(픽업 · 게스트 급구 · 맛보기 환영 팀)

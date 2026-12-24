@@ -180,6 +180,7 @@
     // items: 제시간 → 늦음 → 시각을 모르는 곳, 그 안에서는 덜 돌아가는 순. trip 과 gap(어느 빈 시간에 가는지)이 붙는다.
     // fits = 갈 수 있는 곳 수(시각 모름 빼고). 없으면 within=false 와 함께 아쉽게 안 맞는 가장 가까운 3곳
     window.findForDay = function (clubs, pickups, q) {
+        if (!q.list.length) return { items: [], fits: 0, within: false }; // 출발지를 모른다
         var gaps = window.placeGaps(q.list, q.me.rows, q.day);
         var fit = [], miss = [], unknown = [];
         function legs(gap, doc) {
@@ -220,6 +221,36 @@
             items: (fit.length ? fit.sort(order) : miss.sort(near).slice(0, 3)).concat(unknown.sort(near)),
             fits: fit.length, within: fit.length > 0
         };
+    };
+
+    // ── 식단표 ──
+    // 그날 막혀 있는 내 일정 [{ start, end, row }](분). 자정을 넘긴 일정은 다음 날로 나눈다
+    window.placeBusy = function (rows, day) {
+        var before = window.PLACE_DAYS[(window.PLACE_DAYS.indexOf(day) + 6) % 7], out = [];
+        rows.forEach(function (r) {
+            var a = clock(r.start), b = clock(r.end);
+            if (r.days.indexOf(day) !== -1) out.push({ start: a, end: b > a ? b : 1440, row: r });
+            if (b > 0 && b <= a && r.days.indexOf(before) !== -1) out.push({ start: 0, end: b, row: r });
+        });
+        return out;
+    };
+    // 하루의 추천을 식단표 칸으로: 시간이 겹치는 곳끼리 한 칸 [{ start, end, count }](분).
+    // found = findForDay 의 답, taken = 그날 이미 담은 팀의 시간들. 겹치는 곳은 빼서, 담으면 그 칸이 비켜난다
+    window.placeCells = function (found, taken) {
+        if (!found.within) return [];
+        var cells = [];
+        found.items.map(function (it) { return it.trip; }).filter(function (t) {
+            return t && !taken.some(function (x) { return t.start < x.end && t.end > x.start; });
+        }).sort(function (a, b) { return a.start - b.start; }).forEach(function (t) {
+            var last = cells[cells.length - 1];
+            if (last && t.start < last.end) {
+                last.end = Math.max(last.end, t.end);
+                last.count++;
+            } else {
+                cells.push({ start: t.start, end: t.end, count: 1 });
+            }
+        });
+        return cells;
     };
 
     // 카카오맵 길찾기. 장소 이름('집')은 넘기지 않는다. to 가 있으면 팀을 들러 간다 —

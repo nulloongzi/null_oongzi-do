@@ -10,7 +10,7 @@
 //   private.friend_share_ok bool     첫 밥친구 때 '보일 팀' 확인을 마쳤나
 // 확인 전에는 사본을 쓰지 않는다 — 기본이 전부 보이기라, 모르는 사이에 공개되는 일이 없게.
 //
-// Depends on: friends.js (friendState), lunchbox.js, club-detail.js (parseScheduleText),
+// Depends on: friends.js (friendState), lunchbox.js, club-detail.js (parseScheduleSlots),
 //             data.js (findClub), i18n.js
 (function () {
     // ── 순수 규칙 (tests/friends-share.test.js) ──────────────────────
@@ -40,18 +40,19 @@
     }
     // 팀 목록([{name, schedule}]) → 식단표 이벤트 [{day, start, end, name, slot}]
     function scheduleEvents(entries, parse) {
-        parse = parse || window.parseScheduleText;
+        parse = parse || window.parseScheduleSlots;
         var out = [];
         (entries || []).forEach(function (e, i) {
             var m = parse ? parse(e.schedule) || {} : {};
             Object.keys(m).forEach(function (day) {
-                var d = m[day];
-                out.push({
-                    day: day,
-                    start: d.startH + (d.startM || 0) / 60,
-                    end: d.endH + (d.endM || 0) / 60,
-                    name: e.name,
-                    slot: e.slot != null ? e.slot : i
+                [].concat(m[day]).forEach(function (d) { // 하루 두 타임이면 둘 다
+                    out.push({
+                        day: day,
+                        start: d.startH + (d.startM || 0) / 60,
+                        end: d.endH + (d.endM || 0) / 60,
+                        name: e.name,
+                        slot: e.slot != null ? e.slot : i
+                    });
                 });
             });
         });

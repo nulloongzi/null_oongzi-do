@@ -105,20 +105,29 @@
     function show() {
         render();
         $('weekOverlay').style.display = 'flex';
-        if (window.backNav) window.backNav.open('placesWeek', hide);
+        if (window.backNav) window.backNav.open('placesWeek', hideByBack);
     }
     function hide() {
         $('weekOverlay').style.display = 'none';
         if (!data.me) { data.me = { rows: [], play: [], gender: '' }; on.save(); }
     }
+    // 뒤로가기로 닫힐 때는 히스토리가 자리 잡은 다음에 돌아갈 창을 연다
+    function hideByBack() {
+        hide();
+        if (on.closed) setTimeout(on.closed, 0);
+    }
     function close() {
         if (window.backNav) window.backNav.closed('placesWeek');
         hide();
+        if (on.closed) on.closed();
     }
     function addPlace(r) {
         $('weekOverlay').style.display = 'none';
         if (window.backNav) window.backNav.closed('placesWeek');
+        var spots = draft.rows.map(function (x) { return data.list[x.place]; });
         on.addPlace(function (added) {
+            // 그 창에서 장소를 지웠으면 번호가 밀린다
+            draft.rows.forEach(function (x, i) { x.place = data.list.indexOf(spots[i]); });
             if (added !== undefined) r.place = added;
             show();
         });
@@ -129,9 +138,10 @@
             .filter(function (r) { return ['회사', 'Work', '학교', 'School'].indexOf(r.name) !== -1; })
             .map(function (r) { delete r.name; return r; });
     }
-    // d = 장소 데이터(places.js). h = { save, count(me, 요일), addPlace(뒤에 부를 것), done(정하고 닫을 때) }
+    // d = 장소 데이터(places.js). h = { save, count(me, 요일), addPlace(뒤에 부를 것), done(정하고 닫을 때), closed(정하지 않고 닫을 때, 없을 수 있다), label(단추 글) }
     window.editPlaceWeek = function (d, h) {
         data = d; on = h;
+        $('wkSave').textContent = window.t(h.label);
         draft = data.me ? JSON.parse(JSON.stringify(data.me)) : { rows: firstRows(), play: [], gender: '' };
         if (!draft.rows.length && !draft.play.length && data.me) draft.rows = firstRows();
         show();
@@ -148,7 +158,8 @@
             rows: draft.rows.filter(function (r) { return r.days.length; }),
             play: DAYS.filter(function (d) { return draft.play.indexOf(d) !== -1; }), gender: draft.gender
         };
-        close();
+        if (window.backNav) window.backNav.closed('placesWeek');
+        hide();
         on.done();
     });
 })();
