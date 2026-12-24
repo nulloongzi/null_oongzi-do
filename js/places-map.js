@@ -16,14 +16,14 @@
     // ── 경로 ──
     // q = { from, via, to, mode } (via·to 중 하나는 없을 수 있다) → { seconds, segs, straight }
     // 못 받으면(한도 초과·끊김) 직선 어림으로 대신한다 — 화면은 '약'과 점선으로 구분한다.
-    window.straightPlaceRoute = function (q) {
+    function straightRoute(q) {
         var stops = [q.from, q.via, q.to].filter(Boolean), min = 0;
         for (var i = 1; i < stops.length; i++) min += window.placeMinutes(stops[i - 1], stops[i], q.mode);
         return {
             seconds: min * 60, straight: true,
             segs: [{ kind: 'straight', name: '', path: stops.map(function (p) { return [p.lng, p.lat]; }) }]
         };
-    };
+    }
     window.loadPlaceRoute = function (q) {
         function at(p) { return { lat: p.lat, lng: p.lng }; } // 이름·주소는 보내지 않는다
         return Promise.resolve().then(window.ensureUid).then(function () {
@@ -32,7 +32,7 @@
             return window.firebaseCallable('placeRoute')(data);
         }).then(function (res) { return res.data; }).catch(function (e) {
             console.warn('경로를 못 받음:', e && e.message);
-            return window.straightPlaceRoute(q);
+            return straightRoute(q);
         });
     };
 
