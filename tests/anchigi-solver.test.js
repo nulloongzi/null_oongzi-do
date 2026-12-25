@@ -1239,6 +1239,46 @@ describe('도착 시각 · 하루치 한꺼번에 뽑기', () => {
         assert.strictEqual(box.untriedLeft(box.players, games).map((x) => x.n + ':' + x.pos).join(), '');
     });
 
+    /* OH 여섯이 두 번째 MB 를 도전으로 채워 준다. 나머지 OH 셋은 MB 를 안 한다 */
+    function fillers() {
+        const box = trio();
+        let k = 0;
+        box.players.forEach((p, i) => {
+            if (p.tier.OH !== 'main' || i === 3) return;
+            if (k++ < 6) p.tier.MB = 'want'; else delete p.tier.MB;
+        });
+        box.players[3].tier = { OH: 'main' };
+        box.players = box.players.map(box.normalizePlayer);
+        return box;
+    }
+    test('도전 자리는 덤으로: MB 를 채워 줘도 OH 경기가 남들보다 줄지 않는다', () => {
+        const box = fillers();
+        box.wantExtra = true;
+        const oh = {};
+        plan(box).forEach((R) => R.games.forEach((g) => onCourt(g).forEach((x) => {
+            if (x.p === 'OH') oh[x.id] = (oh[x.id] || 0) + 1;
+        })));
+        const avg = (fill) => {
+            const n = box.players.filter((p) => p.tier.OH === 'main' && (p.tier.MB === 'want') === fill).map((p) => oh[p.id] || 0);
+            return n.reduce((a, b) => a + b, 0) / n.length;
+        };
+        /* 끄면 세 경기 차이로 벌어진다 */
+        assert.ok(avg(false) - avg(true) <= 2, '채운 사람 ' + avg(true) + ' · 나머지 ' + avg(false));
+    });
+
+    test('도전 자리는 덤으로: 확정한 기록에서도 덤을 빼고, 끄면 모두 센다', () => {
+        const box = fillers();
+        const p = box.players.find((x) => x.tier.MB === 'want');
+        Object.assign(box.st(p.id), { play: 3, bench: 1 });
+        Object.assign(box.st(p.id).pos, { MB: 2, OH: 1 });
+        assert.strictEqual(box.snapshot(box.players)[p.id].load, 3);
+        box.wantExtra = true;
+        assert.strictEqual(box.snapshot(box.players)[p.id].load, 1);
+        /* 도전 자리만 고른 사람은 그대로 센다 */
+        p.tier = { MB: 'want' };
+        assert.strictEqual(box.snapshot(box.players)[p.id].load, 3);
+    });
+
     test('남자겜의 성별 조건을 하루치에서도 지킨다', () => {
         const people = pickup().map((p, i) => Object.assign(p, { g: i % 3 === 0 ? 'f' : 'm', come: null }));
         const box = setup(people, { tags: true });
