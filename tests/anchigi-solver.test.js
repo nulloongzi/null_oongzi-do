@@ -1197,6 +1197,48 @@ describe('도착 시각 · 하루치 한꺼번에 뽑기', () => {
         });
     });
 
+    /* 21명 · 7인 팀(MB 2 + 리베로): 팀마다 S · OP · MB · 리베로 하나씩에 OH 셋.
+       OH 가 돌아가며 두 번째 MB 를 선다. 3번은 2R 이 끝나면 간다(B 팀 지정) */
+    const TRIO = [T('OH', 'MB'), T('OH', 'MB'), T('MB', 'S', 'OH'), T('OH', 'MB'), T('OH', 'MB'), T('Li'), T('Li'),
+        T('OH', 'MB'), T('OP'), T('MB'), T('OH', 'S', 'MB'), T('OH', 'OP', 'MB'), T('S'), T('S'), T('S'), T('OP'),
+        T('OH', 'OP', 'S', 'MB'), T('OH', 'MB'), T('MB'), T('OP'), T('Li')];
+    function trio(opt) {
+        const box = setup(TRIO.map((tier, i) => ({ name: 'P' + i, tier, here: true,
+            leave: i === 3 ? '12:10' : null, pinTeam: i === 3 ? 1 : null })), opt);
+        box.allowed = ['mb2li'];
+        box.schedule = { start: '10:00', warmup: '10:35', end: '13:00', perGame: 15, rest: 0 };
+        return box;
+    }
+
+    test('A · B · C 하루치: 두 번째 MB 를 OH 들이 고르게 나눠 서고, 두 경기 내리 쉬는 사람이 드물다', () => {
+        const box = trio({ mode: 'abc' });
+        const rounds = plan(box);
+        assert.strictEqual(rounds.length, 3);
+        const mb = {}, run = {};
+        let twice = 0;
+        rounds.forEach((R) => R.games.forEach((g) => {
+            g.teams.forEach((t, tm) => {
+                const lent = t.filter((x) => !g.cores['ABC'.indexOf(g.names[tm].slice(-1))].some((c) => c.id === x.id));
+                assert.ok(lent.length <= 1, '차출은 빈자리만큼만');
+                t.forEach((x) => { if (x.p === 'MB') mb[x.id] = (mb[x.id] || 0) + 1; run[x.id] = 0; });
+            });
+            g.bench.forEach((x) => { run[x.id] = (run[x.id] || 0) + 1; if (run[x.id] === 2) twice++; });
+        }));
+        box.players.forEach((p, i) => {
+            if (p.tier.OH !== 'main') return;
+            const n = mb[p.id] || 0;
+            assert.ok(i === 3 ? n >= 1 && n <= 2 : n >= 1 && n <= 3, p.name + ' MB ' + n + '번');
+        });
+        assert.ok(twice <= 2, '내리 쉰 사람 ' + twice + '명');
+    });
+
+    test('자유 편성 하루치에서도 다 해보기를 켜면 신청한 자리를 모두 선다', () => {
+        const box = trio();
+        box.tryAll = true;
+        const games = [].concat(...plan(box).map((R) => R.games));
+        assert.strictEqual(box.untriedLeft(box.players, games).map((x) => x.n + ':' + x.pos).join(), '');
+    });
+
     test('남자겜의 성별 조건을 하루치에서도 지킨다', () => {
         const people = pickup().map((p, i) => Object.assign(p, { g: i % 3 === 0 ? 'f' : 'm', come: null }));
         const box = setup(people, { tags: true });
