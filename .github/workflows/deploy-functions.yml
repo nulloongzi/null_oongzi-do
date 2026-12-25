@@ -66,10 +66,27 @@ jobs:
           done
           npx firebase-tools functions:delete "${names[@]}" --region us-central1 --project nulloongzi-do --force
 
+      # 옛 배포 이미지를 하루 뒤 지운다. 없으면 이미지가 쌓여 요금이 붙고 아래 배포가 실패로 끝난다.
+      - name: Image cleanup policy (Seoul)
+        run: npx firebase-tools functions:artifacts:setpolicy --location asia-northeast3 --days 1 --force --project nulloongzi-do --non-interactive
+
       # --force 를 일부러 안 준다. 로컬 소스에 없는 함수가 프로젝트에 있으면
       # 삭제 대신 여기서 실패하고 멈춘다 (geocodeAddress 삭제 사고 재발 방지).
       - name: Deploy
         run: npx firebase-tools deploy --only "${{ inputs.target }}" --project nulloongzi-do --non-interactive
+
+      # 카카오가 미국 쪽을 막으면 서울 함수가 대신한다(functions/lib/detour.js).
+      # 틀린 토큰으로 불러 '토큰이 유효하지 않다'가 오면 그 지역에서 카카오까지 닿은 것이다.
+      - name: Check Kakao from both regions
+        run: |
+          for region in us-central1 asia-northeast3; do
+            out=$(curl -sS -m 40 -H 'Content-Type: application/json' -d '{"data":{"accessToken":"deploy-check"}}' \
+              "https://$region-nulloongzi-do.cloudfunctions.net/kakaoCustomToken" || true)
+            echo "$region: $out"
+            if ! grep -q '카카오 토큰이 유효하지 않습니다' <<< "$out"; then
+              echo "::warning::$region 함수가 카카오에 닿지 못했어요"
+            fi
+          done
 
       - name: Cleanup credentials
         if: always()
