@@ -21,7 +21,8 @@ var TIMEOUT_MS = 10000; // 소켓이 물리면 함수 타임아웃(60s)까지 �
 // (카카오는 에러 본문에 error_code를 담아 보내므로 호출부가 읽어야 한다).
 function requestRaw(options, payload) {
     return new Promise(function (resolve, reject) {
-        options.timeout = TIMEOUT_MS;
+        options.timeout = options.timeout || TIMEOUT_MS;
+        var stage = "connect"; // 어디서 멈췄는지: connect → tls → response
         var req = https.request(options, function (res) {
             var chunks = [];
             res.on("data", function (c) { chunks.push(c); });
@@ -32,8 +33,13 @@ function requestRaw(options, payload) {
                 });
             });
         });
+        req.on("socket", function (s) {
+            if (!s.connecting) stage = "response"; // 살아 있는 연결을 다시 쓴 경우
+            s.once("connect", function () { stage = "tls"; });
+            s.once("secureConnect", function () { stage = "response"; });
+        });
         req.on("timeout", function () { req.destroy(new Error("카카오 응답 시간 초과")); });
-        req.on("error", reject);
+        req.on("error", function (e) { e.stage = stage; reject(e); });
         if (payload) req.write(payload);
         req.end();
     });
@@ -60,6 +66,22 @@ function get(host, path, extraHeaders) {
         Object.keys(extraHeaders).forEach(function (k) { headers[k] = extraHeaders[k]; });
     }
     return requestRaw({ host: host, path: path, method: "GET", headers: headers });
+}
+
+// 응답이 아예 없을 때(끊김·시간 초과) 새 연결로 다시 묻는 GET. 찾기·길찾기처럼 여러 번 물어도 되는 곳에만 쓴다
+// (한 번만 쓸 수 있는 로그인 code 교환에는 쓰지 말 것). 4xx/5xx 는 답이 온 것이라 다시 묻지 않는다.
+// 2026-12-24·25: 배포된 함수가 카카오 답을 못 받고 10초씩 실패하는 일이 되풀이됐다(원인 미확정).
+var RETRY_MS = 3500, TRIES = 3;
+async function getRetry(host, path, extraHeaders, send) {
+    var headers = Object.assign({ "Accept": "application/json", "User-Agent": UA }, extraHeaders), last;
+    for (var i = 0; i < TRIES; i++) {
+        try {
+            return await (send || requestRaw)({
+                host: host, path: path, method: "GET", headers: headers, timeout: RETRY_MS, agent: false
+            });
+        } catch (e) { last = e; }
+    }
+    throw last;
 }
 
 // 토큰 없는 GET (네이버 code 교환처럼 쿼리스트링으로 보내는 엔드포인트)
@@ -102,6 +124,7 @@ function secretValue(param) {
 module.exports = {
     postForm: postForm,
     get: get,
+    getRetry: getRetry,
     getJson: getJson,
     isOk: isOk,
     getWithToken: getWithToken,
