@@ -497,3 +497,27 @@ describe('geocodeAddress / nearestStation (복원된 함수)', () => {
         );
     });
 });
+
+test('getRetry: 답이 없으면 새 연결로 다시 묻고, 끝내 없으면 멈춘 곳과 함께 실패한다', async () => {
+    const asked = [];
+    const flaky = (fails) => async (o) => {
+        asked.push(o);
+        if (asked.length <= fails) throw Object.assign(new Error('시간 초과'), { stage: 'connect' });
+        return { status: 200, body: '{}' };
+    };
+    const res = await providerHttp.getRetry('h', '/p', { Authorization: 'K' }, flaky(2));
+    assert.equal(res.status, 200);
+    assert.equal(asked.length, 3);
+    assert.ok(asked.every((o) => o.agent === false && o.headers.Authorization === 'K'));
+
+    asked.length = 0;
+    await assert.rejects(providerHttp.getRetry('h', '/p', {}, flaky(9)), { stage: 'connect' });
+    assert.equal(asked.length, 3);
+});
+
+test('getRetry: 오류 답(4xx/5xx)은 답이 온 것이라 다시 묻지 않는다', async () => {
+    let n = 0;
+    const res = await providerHttp.getRetry('h', '/p', {}, async () => { n++; return { status: 429, body: '' }; });
+    assert.equal(res.status, 429);
+    assert.equal(n, 1);
+});

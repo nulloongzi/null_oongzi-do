@@ -57,16 +57,16 @@ describe('응답', () => {
 
 describe('함수', () => {
     const http = require('../functions/lib/provider-http.js');
-    const keep = { get: http.get, error: console.error };
+    const keep = { getRetry: http.getRetry, error: console.error };
     let fn, calls, logs, reply;
     before(() => {
         process.env.KAKAO_REST_API_KEY = 'k';
         process.env.GCLOUD_PROJECT = process.env.GCLOUD_PROJECT || 'demo';
-        http.get = async (host, path, headers) => { calls.push([host, headers.Authorization]); return reply; };
+        http.getRetry = async (host, path, headers) => { calls.push([host, headers.Authorization]); return reply; };
         console.error = (...a) => logs.push(a.join(' '));
         fn = require('../functions/index.js').placeRoute;
     });
-    after(() => { http.get = keep.get; console.error = keep.error; });
+    after(() => { http.getRetry = keep.getRetry; console.error = keep.error; });
     const run = (data, auth) => { calls = []; logs = []; return fn.run({ data, auth: auth === undefined ? { uid: 'u' } : auth }); };
 
     test('로그인(익명 포함)이 있어야 하고, 카카오 키로 부른다', async () => {

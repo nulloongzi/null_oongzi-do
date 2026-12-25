@@ -1843,13 +1843,15 @@ exports.searchPlaces = onCall(
         var q = placeSearchLib.cleanQuery(request.data);
         if (!q) throw new HttpsError("invalid-argument", "두 글자 이상 적어 주세요.");
         var headers = { Authorization: "KakaoAK " + providerHttp.secretValue(KAKAO_REST_API_KEY) };
+        var stage = null; // 카카오에 못 닿았을 때 멈춘 곳(찾은 말은 담지 않는다)
         async function ask(path) { // 실패하면 null
             try {
-                var res = await providerHttp.get(providerHttp.KAKAO_LOCAL_HOST, path, headers);
+                var res = await providerHttp.getRetry(providerHttp.KAKAO_LOCAL_HOST, path, headers);
                 if (!providerHttp.isOk(res.status)) throw new Error("HTTP " + res.status);
                 return providerHttp.parseJson(res.body).documents || [];
             } catch (e) {
-                console.error("searchPlaces 실패:", e && e.message);
+                stage = (e && e.stage) || null;
+                console.error("searchPlaces 실패:", e && e.message, stage);
                 return null;
             }
         }
@@ -1862,7 +1864,7 @@ exports.searchPlaces = onCall(
             return found;
         }
         var got = await Promise.all([ask(placeSearchLib.addressPath(q)), askPlaces()]);
-        if (!got[0] && !got[1]) throw new HttpsError("unavailable", "검색하지 못했습니다.");
+        if (!got[0] && !got[1]) throw new HttpsError("unavailable", "검색하지 못했습니다.", { stage: stage });
         return { items: placeSearchLib.hits(got[0], got[1]) };
     }
 );
@@ -1883,14 +1885,15 @@ exports.placeRoute = onCall(
         var out = null;
         try {
             var bodies = await Promise.all(placeRouteLib.requests(r).map(async function (q) {
-                var res = await providerHttp.get(q.host, q.path, headers);
+                var res = await providerHttp.getRetry(q.host, q.path, headers);
                 if (!providerHttp.isOk(res.status)) throw new Error("HTTP " + res.status);
                 return providerHttp.parseJson(res.body);
             }));
             out = placeRouteLib.parse(r.mode, bodies);
         } catch (e) {
-            console.error("placeRoute 실패:", r.mode, e && e.message);
-            throw new HttpsError("unavailable", "경로를 불러오지 못했습니다.");
+            var stage = (e && e.stage) || null;
+            console.error("placeRoute 실패:", r.mode, e && e.message, stage);
+            throw new HttpsError("unavailable", "경로를 불러오지 못했습니다.", { stage: stage });
         }
         if (!out) throw new HttpsError("not-found", "경로가 없습니다.");
         return out;

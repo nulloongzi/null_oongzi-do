@@ -41,16 +41,16 @@ describe('고를 목록', () => {
 
 describe('함수', () => {
     const http = require('../functions/lib/provider-http.js');
-    const keep = { get: http.get, error: console.error };
+    const keep = { getRetry: http.getRetry, error: console.error };
     let fn, calls, logs, reply;
     before(() => {
         process.env.KAKAO_REST_API_KEY = 'k';
         process.env.GCLOUD_PROJECT = process.env.GCLOUD_PROJECT || 'demo';
-        http.get = async (host, p) => { calls.push(decodeURIComponent(p)); return reply(decodeURIComponent(p)); };
+        http.getRetry = async (host, p) => { calls.push(decodeURIComponent(p)); return reply(decodeURIComponent(p)); };
         console.error = (...a) => logs.push(a.join(' '));
         fn = require('../functions/index.js').searchPlaces;
     });
-    after(() => { http.get = keep.get; console.error = keep.error; });
+    after(() => { http.getRetry = keep.getRetry; console.error = keep.error; });
     const run = (query, auth) => { calls = []; logs = []; return fn.run({ data: { query }, auth: auth === undefined ? { uid: 'u' } : auth }); };
     const ok = (documents) => ({ status: 200, body: JSON.stringify({ documents }) });
 
