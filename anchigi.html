@@ -4236,7 +4236,7 @@
         var el = document.getElementById(id);
         if (el) el.onchange = function () {
           schedule[['start', 'warmup', 'end'][k]] = this.value;
-          current = null; persist(); renderPlay();
+          current = null; persist(); afterTyping(this, renderPlay);
         };
       });
       var tpEl = document.getElementById('tp');
@@ -4249,6 +4249,35 @@
       };
       applyHL();
     }
+
+    /* 시각 칸은 '10'만 쳐도 change 가 온다. 그때 다시 그리면 칸이 새것으로 바뀌어 커서가 풀리니,
+       글쇠로 치는 동안은 값만 담아 두고 시각 칸을 떠날 때 그린다(시계로 고르면 바로 그린다) */
+    var keyEl = null, pressing = false, lateDraw = null;
+    function afterTyping(el, draw) {
+      if (keyEl === el) { lateDraw = draw; return; }
+      lateDraw = null; draw();
+    }
+    document.addEventListener('keydown', function (e) { keyEl = e.target; }, true);
+    document.addEventListener('pointerdown', function () { keyEl = null; pressing = true; }, true);
+    ['pointerup', 'pointercancel'].forEach(function (t) {
+      document.addEventListener(t, function () { pressing = false; }, true);
+    });
+    document.addEventListener('focusout', function (e) {
+      var to = e.relatedTarget, draw = lateDraw;
+      if (!draw || (to && to.type === 'time')) return;
+      lateDraw = null;
+      function run() {
+        setTimeout(function () {
+          var id = document.activeElement && document.activeElement.id;
+          draw();
+          var back = id && document.getElementById(id);
+          if (back) back.focus();
+        }, 0);
+      }
+      /* 버튼을 누르느라 떠났으면 그 누름이 끝난 뒤에 — 먼저 그리면 버튼이 바뀌어 눌리지 않는다 */
+      if (pressing) document.addEventListener('pointerup', run, { once: true });
+      else run();
+    });
 
     /* ============================================================
        뽑은 배치에서 사람 바꾸기
@@ -4615,7 +4644,7 @@
       };
       el.onchange = function (e) {
         var k = e.target.getAttribute('data-k'), p = personOf(id);
-        if (k) { setTime(k, e.target.value); return; }
+        if (k) { setTime(k, e.target.value, e.target); return; }
         if (!e.target.classList.contains('pinteam')) return;
         p.pinTeam = e.target.value === '' ? null : +e.target.value;
         current = null; persist(); renderRoster(); renderPlay();
@@ -4628,12 +4657,13 @@
       el.querySelector('.img-x').focus();
     }
     function personOf(id) { return players.filter(function (p) { return p.id === id; })[0]; }
-    function setTime(k, v) {
+    function setTime(k, v, input) {
       var p = personOf(personDlg.id);
       if (v) p[k] = v;
       else if (k === 'come') delete p.come;
       else p.leave = null;
-      current = null; persist(); renderRoster(); renderPlay(); drawPerson();
+      current = null; persist(); renderRoster(); renderPlay();
+      if (input) afterTyping(input, drawPerson); else drawPerson();
     }
     function drawPerson() {
       if (!personDlg) return;
