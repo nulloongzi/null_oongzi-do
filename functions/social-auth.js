@@ -15,6 +15,7 @@ var { onCall, HttpsError } = require("firebase-functions/v2/https");
 var { defineString, defineSecret } = require("firebase-functions/params");
 var admin = require("firebase-admin"); // index.js에서 initializeApp() 완료됨
 var providerHttp = require("./lib/provider-http");
+var detour = require("./lib/detour");
 var secretValue = providerHttp.secretValue;
 
 // 카카오 앱의 숫자 app_id (개발자 콘솔 → 앱 설정). 설정 시 위조 토큰 방지 강화.
@@ -88,8 +89,8 @@ async function resolveKakaoAccessToken(data) {
 // ── 카카오 ──
 // data: { accessToken }  (앱 네이티브)  또는  { code, redirectUri }  (웹 리다이렉트)  →  { token }
 exports.kakaoCustomToken = onCall(
-    { secrets: [KAKAO_REST_API_KEY, KAKAO_CLIENT_SECRET] },
-    async function (request) {
+    { secrets: [KAKAO_REST_API_KEY, KAKAO_CLIENT_SECRET], region: detour.REGIONS },
+    detour.withDetour("kakaoCustomToken", async function (request) {
     var accessToken = await resolveKakaoAccessToken(request.data || {});
 
     // 1) 토큰 유효성 + (설정 시) 우리 앱 발급 여부 확인
@@ -117,7 +118,7 @@ exports.kakaoCustomToken = onCall(
 
     var token = await mintToken("kakao:" + me.id, "kakao");
     return { token: token };
-});
+}));
 
 // 네이버 앱의 Client ID/Secret (개발자센터). 웹(code) 교환용. ID는 공개값, Secret은 비밀.
 var NAVER_CLIENT_ID = defineString("NAVER_CLIENT_ID", { default: "41TDNsngcV0J7W6ICtDj" });

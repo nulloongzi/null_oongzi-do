@@ -15,6 +15,7 @@
 var https = require("node:https");
 
 var UA = "nulloongzi-do-functions/1.0";
+var CONNECT_MS = 3000; // 연결은 보통 0.2초. 이보다 길면 막힌 것이다(lib/detour.js)
 var TIMEOUT_MS = 10000; // 소켓이 물리면 함수 타임아웃(60s)까지 끌지 않도록
 
 // 저수준 요청. { status, body(문자열) } 로 resolve. 상태코드가 4xx/5xx여도 reject하지 않는다
@@ -33,6 +34,10 @@ function requestRaw(options, payload) {
                 });
             });
         });
+        var knock = setTimeout(function () {
+            if (stage === "connect") req.destroy(new Error("카카오 연결 시간 초과"));
+        }, CONNECT_MS);
+        req.on("close", function () { clearTimeout(knock); });
         req.on("socket", function (s) {
             if (!s.connecting) stage = "response"; // 살아 있는 연결을 다시 쓴 경우
             s.once("connect", function () { stage = "tls"; });
@@ -70,7 +75,7 @@ function get(host, path, extraHeaders) {
 
 // 응답이 아예 없을 때(끊김·시간 초과) 새 연결로 다시 묻는 GET. 찾기·길찾기처럼 여러 번 물어도 되는 곳에만 쓴다
 // (한 번만 쓸 수 있는 로그인 code 교환에는 쓰지 말 것). 4xx/5xx 는 답이 온 것이라 다시 묻지 않는다.
-// 2026-12-24·25: 배포된 함수가 카카오 답을 못 받고 10초씩 실패하는 일이 되풀이됐다(원인 미확정).
+// 연결 자체가 안 되면 주소가 막힌 것이라 다시 묻지 않고 곧바로 실패한다 → lib/detour.js 가 넘겨받는다.
 var RETRY_MS = 3500, TRIES = 3;
 async function getRetry(host, path, extraHeaders, send) {
     var headers = Object.assign({ "Accept": "application/json", "User-Agent": UA }, extraHeaders), last;
@@ -79,7 +84,10 @@ async function getRetry(host, path, extraHeaders, send) {
             return await (send || requestRaw)({
                 host: host, path: path, method: "GET", headers: headers, timeout: RETRY_MS, agent: false
             });
-        } catch (e) { last = e; }
+        } catch (e) {
+            last = e;
+            if (e && e.stage === "connect") break;
+        }
     }
     throw last;
 }
