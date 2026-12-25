@@ -235,6 +235,7 @@
         if (route) {
             route.segs.forEach(function (s) { s.path.forEach(function (p) { points.push({ lat: p[1], lng: p[0] }); }); });
         }
+        if (!route && chosen) points.push(chosen.doc);
         if (!chosen) points = points.concat(found.items.map(function (it) { return it.doc; }));
         window.fitPlaceMap(points, $('routePanel').offsetHeight);
     }
@@ -285,11 +286,10 @@
             return;
         }
         var a = data.list[from], b = data.list[to];
-        // 어림한 시각과 직선을 먼저 보이고, 실제 길이 오면 바꾼다
-        var guess = window.straightPlaceRoute({ from: a, via: it.doc, to: b, mode: data.mode });
-        window.drawPlaceRoute(guess);
-        renderStatus(null);
-        fit(guess);
+        // 실제 길이 올 때까지 선은 그리지 않는다. 직선이 먼저 뜨면 잘못 찾은 길로 보인다(2026-12-24)
+        window.drawPlaceRoute(null);
+        renderStatus('loading');
+        fit(null);
         var legs = await Promise.all([[a, it.doc], [it.doc, b]].filter(function (l) { return l[1]; }).map(function (l) {
             return window.loadPlaceRoute({ from: l[0], to: l[1], mode: data.mode });
         }));

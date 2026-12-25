@@ -1072,9 +1072,10 @@ test('내 장소: 담으면 지도에 핀과 경로, 핀을 누르면 들러 가
             { id: 'a', name: '강남 배구단', address: '서울 강남구 역삼로 1', schedule: '화 19:00~22:00, 목 19:00~22:00', lat: 37.50, lng: 127.04, target: '성인' },
             { id: 'b', name: '분당 스파이크', address: '경기 성남시 분당구', schedule: '토 14:00~17:00', lat: 37.41, lng: 127.08, target: '성인' }
         ];
-        // 장소를 고르는 사이 늦게 온 실제 팀 목록이 덮지 않게 못 박는다
-        ['clubs', 'allClubs'].forEach((k) => Object.defineProperty(window, k, { get: () => clubs, set() {}, configurable: true }));
-        window.pickupGames = [{ id: 'p', title: '잠실 픽업', address: '서울 송파구 올림픽로', schedule: '일 10:00~13:00', lat: 37.5133, lng: 127.1001 }];
+        // 장소를 고르는 사이 늦게 온 실제 팀·픽업 목록이 덮지 않게 못 박는다
+        const fix = (k, list) => Object.defineProperty(window, k, { get: () => list, set() {}, configurable: true });
+        ['clubs', 'allClubs'].forEach((k) => fix(k, clubs));
+        fix('pickupGames', [{ id: 'p', title: '잠실 픽업', address: '서울 송파구 올림픽로', schedule: '일 10:00~13:00', lat: 37.5133, lng: 127.1001 }]);
         window.__track = [];
         window.track = (n, p) => window.__track.push([n, p]);
         const spots = {
@@ -1280,7 +1281,7 @@ test('내 일정: 일정 줄과 운동할 요일을 정하면 요일마다 시�
         window.ensureUid = () => Promise.resolve('u');
         window.firebaseCallable = () => (q) => {
             window.__asked.push(q);
-            return Promise.resolve({ data: { seconds: 1800, segs: [{ kind: 'subway', name: '', path: [[127, 37.5], [127.1, 37.5]] }] } });
+            return (window.__hold || Promise.resolve()).then(() => ({ data: { seconds: 1800, segs: [{ kind: 'subway', name: '', path: [[127, 37.5], [127.1, 37.5]] }] } }));
         };
         window.openPlaces();
     });
@@ -1307,8 +1308,18 @@ test('내 일정: 일정 줄과 운동할 요일을 정하면 요일마다 시�
     await days.nth(2).click();
     await expect(page.locator('.rt-name')).toHaveText(['저녁팀']);
     // 고르면 가는 길과 오는 길을 따로 받아 도착 시각을 고친다: 17:00 + 30분
-    await page.evaluate(() => { window.__asked = []; });
+    // 길이 오기 전에는 직선을 그리지 않고 찾는 중이라고만 한다
+    await page.evaluate(() => {
+        window.__asked = [];
+        window.__drawn = [];
+        const draw = window.drawPlaceRoute;
+        window.drawPlaceRoute = (route) => { window.__drawn.push(route); draw(route); };
+        window.__hold = new Promise((go) => { window.__go = go; });
+    });
     await page.locator('.rt-card-main').click();
+    await expect(page.locator('#rtNow')).toHaveText(await page.evaluate(() => window.t('pl_loading')));
+    expect(await page.evaluate(() => window.__drawn)).toEqual([null]);
+    await page.evaluate(() => { window.__go(); });
     await expect(page.locator('#rtNow')).toContainText('17:30');
     await expect(page.locator('.rt-trip')).toContainText('21:30');
     expect(await page.evaluate(() => window.__asked.length)).toBe(2);
