@@ -86,6 +86,8 @@ module.exports = [
         Buffer: 'readonly',
         URL: 'readonly',
         process: 'readonly',
+        setTimeout: 'readonly',
+        clearTimeout: 'readonly',
       },
     },
     rules: {

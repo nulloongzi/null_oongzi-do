@@ -1835,10 +1835,11 @@ exports.reverseGeocode = onCall(
 // '내 장소' 주소·장소 찾기(앱). 적는 동안 고를 목록을 준다: 카카오 주소 검색 + 장소 검색.
 // 웹은 카카오 지도 SDK 로 직접 찾는다. 찾은 말은 집 주소일 수 있어 로그에 남기지 않는다.
 // ══════════════════════════════════════════════════════════
+var detour = require("./lib/detour");
 var placeSearchLib = require("./lib/place-search");
 exports.searchPlaces = onCall(
-    { secrets: [KAKAO_REST_API_KEY] },
-    async function (request) {
+    { secrets: [KAKAO_REST_API_KEY], region: detour.REGIONS },
+    detour.withDetour("searchPlaces", async function (request) {
         if (!request.auth) throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
         var q = placeSearchLib.cleanQuery(request.data);
         if (!q) throw new HttpsError("invalid-argument", "두 글자 이상 적어 주세요.");
@@ -1866,7 +1867,7 @@ exports.searchPlaces = onCall(
         var got = await Promise.all([ask(placeSearchLib.addressPath(q)), askPlaces()]);
         if (!got[0] && !got[1]) throw new HttpsError("unavailable", "검색하지 못했습니다.", { stage: stage });
         return { items: placeSearchLib.hits(got[0], got[1]) };
-    }
+    })
 );
 
 // ══════════════════════════════════════════════════════════
@@ -1876,8 +1877,8 @@ exports.searchPlaces = onCall(
 // ══════════════════════════════════════════════════════════
 var placeRouteLib = require("./lib/place-route");
 exports.placeRoute = onCall(
-    { secrets: [KAKAO_REST_API_KEY] },
-    async function (request) {
+    { secrets: [KAKAO_REST_API_KEY], region: detour.REGIONS },
+    detour.withDetour("placeRoute", async function (request) {
         if (!request.auth) throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
         var r = placeRouteLib.cleanRequest(request.data);
         if (!r) throw new HttpsError("invalid-argument", "좌표나 이동수단이 올바르지 않습니다.");
@@ -1897,7 +1898,7 @@ exports.placeRoute = onCall(
         }
         if (!out) throw new HttpsError("not-found", "경로가 없습니다.");
         return out;
-    }
+    })
 );
 
 // ══════════════════════════════════════════════════════════
