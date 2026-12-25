@@ -1716,6 +1716,7 @@
         bulk_btn: '한 번에 추가',
         compact_title: '보기', compact_court: '코트', compact_list: '간단히',
         tryall_btn: '신청 포지션 다 해보기', tryall_sub: '하루에 한 번씩은 꼭',
+        extra_btn: '도전 자리는 덤으로', extra_sub: '출전 수에 안 셈',
         tryall_left: '아직 안 서 본 신청 자리', tryall_done: '참석자 모두 신청한 자리를 한 번씩 서 봤어요(이번 라운드 포함).',
         meet_title: '지난 모임',
         meet_rounds_suf: '개 라운드', meet_del_confirm: '이 모임 기록을 지울까요?',
@@ -1862,6 +1863,7 @@
         bulk_btn: 'Add all',
         compact_title: 'View', compact_court: 'Court', compact_list: 'Compact',
         tryall_btn: 'Try every signed-up seat', tryall_sub: 'each at least once a day',
+        extra_btn: 'Try seats are a bonus', extra_sub: 'not counted as games played',
         tryall_left: 'Signed-up seats not played yet', tryall_done: 'Everyone present has played every seat they signed up for (this round included).',
         meet_title: 'Past meetups',
         meet_rounds_suf: ' rounds', meet_del_confirm: 'Delete this archived meetup?',
@@ -1913,7 +1915,8 @@
           '<p class="muted" style="margin:0 0 8px"><b>Set seats first</b> keeps pins and each player\'s own main seat, so games run smoothly. <b>Variety first</b> hands out seats people have not played yet, and also mixes teams so people who rarely played together end up on the same side.</p>' +
           '<p class="muted" style="margin:0">Neither is a skill grade. Tiers (Main · Can · Want) are what each player picks for themselves, and pins are what the organizer sets — nobody is ranked.</p>' +
           '<p class="muted" style="margin:8px 0 0"><b>Open slots</b> (Advanced) is the number of players per team allowed off their main seat. 0 means main seats only; it opens up automatically if a lineup is otherwise impossible.</p>' +
-          '<p class="muted" style="margin:8px 0 0"><b>Try every signed-up seat</b> makes everyone play each Main and Can seat they picked at least once that day — handy for tryouts. If every team has a setter-only player, nobody else can set in their own team\'s games, so in A · B · C a player from the resting team steps in for one game. Whoever gives up the seat plays one game fewer. While it is on, Can seats do not count toward open slots.</p></div>' +
+          '<p class="muted" style="margin:8px 0 0"><b>Try every signed-up seat</b> makes everyone play each Main and Can seat they picked at least once that day — handy for tryouts. If every team has a setter-only player, nobody else can set in their own team\'s games, so in A · B · C a player from the resting team steps in for one game. Whoever gives up the seat plays one game fewer. While it is on, Can seats do not count toward open slots.</p>' +
+          '<p class="muted" style="margin:8px 0 0"><b>Try seats are a bonus</b> leaves games played in a Try seat out of the count when evening out playing time. If several people take turns covering a short position, set it to Try and covering it will not cost them games in their own seat. People with a single seat may play about one game fewer. The records still show every game played.</p></div>' +
           '<div class="card"><h3>Who plays first (fairness score)</h3>' +
           '<p class="muted" style="margin:0 0 8px">Lower score goes on court first. It combines the confirmed cumulative record with what\'s happened within this round.</p>' +
           '<ul class="muted" style="margin:0;padding-left:18px">' +
@@ -1953,7 +1956,8 @@
         '<p class="muted" style="margin:0 0 8px"><b>맞춘 자리 우선</b>은 고정(📌)과 각자 고른 주 자리를 지켜 게임이 매끄럽게 굴러가게 해요. <b>다양성 우선</b>은 아직 안 해본 자리를 먼저 나눠 주고, 같이 덜 뛰어 본 사람끼리 한 팀이 되게 섞어요.</p>' +
         '<p class="muted" style="margin:0">둘 다 실력 등급이 아니에요. 주 · 가능 · 도전은 본인이 고르는 것이고, 고정은 진행하는 사람이 지정하는 거예요 — 사람에게 순위를 매기지 않아요.</p>' +
         '<p class="muted" style="margin:8px 0 0"><b>실험 자리</b>(고급 설정)는 팀당 몇 명까지 주 자리가 아닌 자리에 설 수 있는지예요. 0이면 전원 주 자리로만 짜고, 그걸로 배치가 안 나오면 자동으로 한 칸씩 열려요.</p>' +
-        '<p class="muted" style="margin:8px 0 0"><b>신청 포지션 다 해보기</b>를 켜면 각자 고른 주 · 가능 자리를 그날 한 번씩은 서 보게 해요. 트라이아웃처럼 다 보여 줘야 하는 날에 써요. 세터만 하는 사람이 팀마다 있으면 다른 사람은 자기 팀 경기에서 세터를 볼 수 없어서, A · B · C 에서는 쉬는 팀 사람이 그 자리로 한 경기 대신 들어가요. 자리를 내준 사람은 그만큼 한 경기 덜 뛰어요. 켜 두면 가능 자리는 실험 자리 수에 넣지 않아요.</p></div>' +
+        '<p class="muted" style="margin:8px 0 0"><b>신청 포지션 다 해보기</b>를 켜면 각자 고른 주 · 가능 자리를 그날 한 번씩은 서 보게 해요. 트라이아웃처럼 다 보여 줘야 하는 날에 써요. 세터만 하는 사람이 팀마다 있으면 다른 사람은 자기 팀 경기에서 세터를 볼 수 없어서, A · B · C 에서는 쉬는 팀 사람이 그 자리로 한 경기 대신 들어가요. 자리를 내준 사람은 그만큼 한 경기 덜 뛰어요. 켜 두면 가능 자리는 실험 자리 수에 넣지 않아요.</p>' +
+        '<p class="muted" style="margin:8px 0 0"><b>도전 자리는 덤으로</b>를 켜면 도전 자리로 뛴 경기는 출전 수를 맞출 때 세지 않아요. 모자란 자리를 여럿이 돌아가며 채워 주는 날, 그 자리를 도전으로 두면 채워 준 만큼 제 자리 경기가 줄지 않아요. 대신 한 자리만 하는 사람은 한 경기쯤 덜 뛸 수 있어요. 기록에는 뛴 경기가 모두 남아요.</p></div>' +
         '<div class="card"><h3>누가 먼저 뛰나 (공정성 점수)</h3>' +
         '<p class="muted" style="margin:0 0 8px">점수가 낮은 사람이 먼저 코트에 들어가요. 확정한 라운드의 누적 기록과 이번 라운드 안의 기록을 합쳐서 봐요.</p>' +
         '<ul class="muted" style="margin:0;padding-left:18px">' +
@@ -2084,6 +2088,15 @@
       return (p.tier && p.tier[pos]) || null;
     }
     function fitOf(p, pos) { var t = tierOf(p, pos); return t ? FIT[t] : 0; }
+    /* 출전 수에 안 세는 덤인가. 도전 자리만 고른 사람은 셀 경기가 없어지니 그대로 센다 */
+    function isExtra(p, pos) {
+      return wantExtra && tierOf(p, pos) === 'want' &&
+        POS.some(function (Q) { return fitOf(p, Q) >= 1; });
+    }
+    function extraPlays(p) {
+      var c = st(p.id).pos;
+      return POS.reduce(function (n, Q) { return n + (isExtra(p, Q) ? c[Q] || 0 : 0); }, 0);
+    }
 
     /* ===== 고정(핀) =====
        진행하는 사람이 "이 사람은 이 자리 / 이 팀" 이라고 직접 지정하는 장치.
@@ -2238,6 +2251,8 @@
     if (typeof flexSlots !== 'number') flexSlots = null;
     /* 신청 포지션 다 해보기 — 각자 고른 주 · 가능 자리를 그날 한 번씩은 서 보게 한다 */
     var tryAll = load(K('tryall'), null) === true;
+    /* 도전 자리는 덤으로 — 도전 자리로 뛴 경기는 출전 수를 맞출 때 세지 않는다 */
+    var wantExtra = load(K('wantextra'), null) === true;
     /* 추가 기능 '성별'. 꺼져 있으면 칸도 안 보이고 배치에도 쓰지 않는다
        (적어 둔 값은 남아 있어 다시 켜면 돌아온다) */
     var useTags = load(K('gtags'), null) === true;
@@ -2351,7 +2366,7 @@
       save(KEY_P, players); save(KEY_H, stat); save(K('round'), round);
       save(K('ngames'), nGames); save(K('mode'), mode); save(K('tpl'), allowed);
       save(K('prio'), prio); save(K('flex'), flexSlots); save(K('tactic'), tactic);
-      save(K('tryall'), tryAll); save(K('gtags'), useTags); save(K('gkinds'), gameKinds); save(K('tsize'), teamSizes);
+      save(K('tryall'), tryAll); save(K('wantextra'), wantExtra); save(K('gtags'), useTags); save(K('gkinds'), gameKinds); save(K('tsize'), teamSizes);
       save(K('sport'), sport); save(K('meets'), meets); save(K('compact'), compact);
       save(K('schedule'), schedule);
       save(K('past'), pastRounds);
@@ -2561,10 +2576,13 @@
       present.forEach(function (p) {
         var s = st(p.id);
         var fit = {}, pc = {};
-        POS.forEach(function (P) { fit[P] = fitOf(p, P); pc[P] = s.pos[P] || 0; });
+        var ex = {};
+        POS.forEach(function (P) { fit[P] = fitOf(p, P); pc[P] = s.pos[P] || 0; ex[P] = isExtra(p, P); });
         var mt = {}, m0 = s.mates || {}, q;
         for (q in m0) mt[q] = m0[q];
         o[p.id] = { play: s.play, bench: s.bench,
+          /* 뛴 경기 중 덤(출전 수에 안 세는 것)의 수 · 어느 자리가 덤인지 */
+          extra: extraPlays(p), isExtra: ex,
           /* 자리에 없던 경기(늦게 옴 · 불참) — refreshAvg 가 남들 뛴 비율로 쳐 준다 */
           missed: Math.max(0, total - s.play - s.bench), load: 0, bload: 0,
           bstreak: benchStreakOf(p.id), early: isEarly(p),
@@ -2603,13 +2621,13 @@
       var play = 0, seen = 0, tot = 0, cnt = 0, n, s, rate;
       for (n in sc) {
         if (n.slice(0, 2) === '__') continue;
-        play += sc[n].play; seen += sc[n].play + sc[n].bench;
+        play += sc[n].play - sc[n].extra; seen += sc[n].play + sc[n].bench;
       }
       rate = seen ? play / seen : 0;
       for (n in sc) {
         if (n.slice(0, 2) === '__') continue;
         s = sc[n];
-        s.load = s.play + s.missed * rate;
+        s.load = s.play - s.extra + s.missed * rate;
         s.bload = s.bench + s.missed * (1 - rate);
         tot += s.load; cnt++;
       }
@@ -3129,7 +3147,7 @@
         });
         t.forEach(function (x) {
           if (x.empty) return;
-          sc[x.id].play++; sc[x.id].pos[x.p]++; sc[x.id].bstreak = 0;
+          sc[x.id].play++; sc[x.id].pos[x.p]++; if (sc[x.id].isExtra[x.p]) sc[x.id].extra++; sc[x.id].bstreak = 0;
         });
       });
       g.bench.forEach(function (b) { sc[b.id].bench++; sc[b.id].bstreak = (sc[b.id].bstreak || 0) + 1; });
@@ -3552,7 +3570,7 @@
       present.forEach(function (p, k) {
         var s = st(p.id);
         idx[p.id] = k;
-        P.push({ p: p, nOpt: p.pos.length, streak: benchStreakOf(p.id), play0: s.play, was0: s.play + s.bench,
+        P.push({ p: p, nOpt: p.pos.length, streak: benchStreakOf(p.id), play0: s.play - extraPlays(p), was0: s.play + s.bench,
           pos0: s.pos, here: 0, tail: 0, share: 0, on: [], at: [] });
       });
       for (i = 0; i < N; i++) {
@@ -3585,7 +3603,7 @@
       /* 각자의 몫 — 있었던 경기 × 평균 출전 비율. 먼저 가는 사람은 남은 경기를 못 뛰니
          하루 몫을 있는 동안 채운다(한 라운드씩 뽑을 때도 먼저 넣는다) */
       P.forEach(function (a) {
-        for (i = 0; i < games.length; i++) if (a.on[i]) { a.here++; a.last = i; if (a.on[i] === 2) seatsAll++; }
+        for (i = 0; i < games.length; i++) if (a.on[i]) { a.here++; a.last = i; if (a.on[i] === 2 && !isExtra(a.p, a.at[i])) seatsAll++; }
         if (a.p.leave && a.here) a.tail = games.length - 1 - a.last;
         seatsAll += a.play0; spotsAll += a.was0 + a.here;
       });
@@ -3603,7 +3621,7 @@
           if (a.on[k] === 1) { if (++run > 1) c += DAY.restTwice * (run - 1); }
           else run = 0;
           if (a.on[k] !== 2) continue;
-          n++; q = a.at[k]; cnt[q] = (cnt[q] || 0) + 1;
+          q = a.at[k]; if (!isExtra(a.p, q)) n++; cnt[q] = (cnt[q] || 0) + 1;
           c += (2 - fitOf(a.p, q)) * f.fitW * 1.5;
           if (games[k].first && a.p.restFirst) c += REST_FIRST_COST * 2;
         }
@@ -3753,7 +3771,9 @@
          자리 수가 나누어떨어지지 않으면 한 경기 차이는 어쩔 수 없다 */
       function uneven(state) {
         var n = P.map(function (a) { return a.play0 - a.share; });
-        state.forEach(function (x) { x[0].forEach(function (w) { n[w]++; }); });
+        state.forEach(function (x, k) {
+          x[0].forEach(function (w, q) { if (!isExtra(P[w].p, games[k].seats[q].pos)) n[w]++; });
+        });
         var gap = n.filter(function (v, w) { return P[w].here; });
         return Math.max.apply(null, gap) - Math.min.apply(null, gap) > 1.5;
       }
@@ -3951,7 +3971,7 @@
         ' <span class="muted">' + L('sport_' + sport) + (sport === 'v6' ? ' ' + L('tactic_' + tactic.replace('-', '')) : '') + ' · ' +
         (mode === 'abc' ? L('mode_abc') : L('mode_free')) +
         (sport === 'v9' && mode === 'free' && teamSizes[0] + teamSizes[1] < 18 ? ' ' + teamSizes.join(' : ') : '') + ' · ' + L('prio_' + (prio === 'variety' ? 'variety2' : 'custom')) +
-        (tryAll ? ' · ' + L('tryall_btn') : '') + (useTags ? ' · ' + L('tags_btn') : '') + '</span></summary>' +
+        (tryAll ? ' · ' + L('tryall_btn') : '') + (wantExtra ? ' · ' + L('extra_btn') : '') + (useTags ? ' · ' + L('tags_btn') : '') + '</span></summary>' +
         '<p class="muted" style="margin:0 0 7px"><b>' + L('sport_title') + '</b></p>' +
         '<div class="seg" id="sport">' + SPORTS.map(function (sp) {
           return '<button type="button" data-s="' + sp + '" aria-pressed="' + (sport === sp) + '">' +
@@ -3992,6 +4012,7 @@
         '</div>' +
         '<div class="tpl" id="tryall" style="margin-top:11px">' +
         '<button type="button" aria-pressed="' + tryAll + '">' + L('tryall_btn') + '<small>' + L('tryall_sub') + '</small></button>' +
+        '<button type="button" id="wantextra" aria-pressed="' + wantExtra + '">' + L('extra_btn') + '<small>' + L('extra_sub') + '</small></button>' +
         '</div>' +
         '<details class="fold-card" style="margin:11px 0 0"><summary>' + L('adv_title') +
         ' <span class="muted">' + L('flex_title') + ' ' + budStart() + ' · ' + L('games_count') + ' ' + nGames + '</span></summary>' +
@@ -4160,7 +4181,12 @@
       var formEl = document.getElementById('form');
       if (formEl) formEl.onclick = function (e) { toggleTpl(e); };
       var tryEl = document.getElementById('tryall');
-      if (tryEl) tryEl.onclick = function () { tryAll = !tryAll; current = null; persist(); renderPlay(); };
+      if (tryEl) tryEl.onclick = function (e) {
+        var b = e.target.closest('button');
+        if (!b) return;
+        if (b.id === 'wantextra') wantExtra = !wantExtra; else tryAll = !tryAll;
+        current = null; persist(); renderPlay();
+      };
       var tagEl = document.getElementById('gtags');
       if (tagEl) tagEl.onclick = function () { useTags = !useTags; current = null; persist(); renderPlay(); renderRoster(); };
       var gkEl = document.getElementById('gkinds');
@@ -4864,7 +4890,7 @@
         players: players, stat: stat, round: round, past: pastRounds, meets: meets,
         days: (syncDay(), days), day: dayId,
         settings: {
-          sport: sport, tactic: tactic, mode: mode, prio: prio, flex: flexSlots, tryAll: tryAll,
+          sport: sport, tactic: tactic, mode: mode, prio: prio, flex: flexSlots, tryAll: tryAll, wantExtra: wantExtra,
           gtags: useTags, gkinds: gameKinds, tsize: teamSizes,
           tpl: allowed, ngames: nGames, compact: compact, schedule: schedule
         }
@@ -4906,6 +4932,7 @@
         if (PRIOS.indexOf(sg.prio) >= 0) prio = sg.prio;
         flexSlots = typeof sg.flex === 'number' ? sg.flex : null;
         tryAll = sg.tryAll === true;
+        wantExtra = sg.wantExtra === true;
         useTags = sg.gtags === true;
         gameKinds = Array.isArray(sg.gkinds) ? sg.gkinds : [];
         teamSizes = cleanSizes(sg.tsize);
