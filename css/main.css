@@ -1805,6 +1805,9 @@
             background: #efebe9;
         }
 
+        .diet-day-col.header { flex-direction: column; line-height: 1.15; }
+        .diet-day-col.header small { font-size: 10px; font-weight: 500; }
+
         .diet-time-col {
             width: 40px;
             flex-shrink: 0;
@@ -2151,7 +2154,24 @@
         }
         .wk-day span { font-size: 12px; font-weight: 600; }
         .wk-day[aria-pressed="true"] { background: var(--nurungji-yellow); color: var(--nurungji-dark); font-weight: 800; }
-        .wk-day:disabled { background: none; font-weight: 500; opacity: 0.55; cursor: default; }
+        #plDays .wk-day { height: 58px; }
+        .wk-day .wk-date { font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; }
+        .wk-day.rest:not([aria-pressed="true"]) { background: none; font-weight: 500; }
+        .wk-busies { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 20px 10px; }
+        .wk-busies[hidden], .wk-busies:empty { display: none; }
+        .wk-busy {
+            display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px 0 8px; border: 0; border-radius: 14px;
+            background: var(--chip-bg); color: var(--nurungji-dark); font: inherit; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer;
+        }
+        .wk-busy .pl-ic { width: 24px; height: 24px; background: none; }
+        .wk-busy s { text-decoration: none; }
+        .wk-busy > span:last-child { color: var(--nurungji-brown); font-size: 17px; }
+        .wk-busy[aria-pressed="false"] { background: none; box-shadow: inset 0 0 0 1.5px var(--chip-bg); color: var(--nurungji-brown); }
+        .wk-busy[aria-pressed="false"] s { text-decoration: line-through; }
+        .wk-off.wk-off { display: flex; align-items: center; gap: 8px; padding: 0 0 6px; }
+        .wk-off input { position: relative; flex: 1; min-width: 0; height: 44px; padding: 0 12px; border: 0; border-radius: 14px; background: var(--chip-bg); color: var(--nurungji-dark); font: inherit; font-size: 16px; font-weight: 700; }
+        .wk-off input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: auto; height: auto; opacity: 0; cursor: pointer; } /* 칸 어디를 눌러도 달력 */
+        #wkOffAdd { width: 44px; margin-right: -10px; font-size: 20px; }
         #wkSave { width: 100%; margin-top: 12px; }
         .wk-body .tb-sub { margin: 10px 0 0; text-align: center; }
 

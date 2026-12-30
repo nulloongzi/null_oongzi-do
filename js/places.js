@@ -38,20 +38,62 @@
             me: cleanMe(d.me)
         };
     };
-    // 내 일정: { rows: [{ place(장소 번호, 없으면 -1), days: ['월'], start: '09:00', end: '17:00' }], play: ['월'](운동할 요일), gender: '' | 'f' | 'm' }
+    // 내 일정: { rows: [{ place(장소 번호, 없으면 -1), days: ['월'], start: '09:00', end: '17:00', off, on }], play: ['월'](운동할 요일), gender: '' | 'f' | 'm',
+    //   off: [{ from: '2027-02-05', to: '2027-02-09' }](일정이 모두 비는 날들) }
+    // 줄의 off·on 은 그날만 빼거나, 모두 비는 날인데도 넣은 날짜들. 지난 날짜는 읽을 때 버린다
     // 아직 묻지 않았으면 null. 장소와 같이 기기에만 둔다
     function cleanMe(m) {
         if (!m || typeof m !== 'object') return null;
         function days(list) { return window.PLACE_DAYS.filter(function (d) { return Array.isArray(list) && list.indexOf(d) !== -1; }); }
         function time(t) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(t); }
+        var today = window.placeWeek()[0].date;
+        function left(d) { return typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) && d >= today; }
+        function dates(list) { return (Array.isArray(list) ? list : []).filter(left); }
         return {
             rows: (Array.isArray(m.rows) ? m.rows : []).filter(function (r) { return r && time(r.start) && time(r.end); }).map(function (r) {
-                return { place: typeof r.place === 'number' ? r.place : -1, days: days(r.days), start: r.start, end: r.end };
+                return { place: typeof r.place === 'number' ? r.place : -1, days: days(r.days), start: r.start, end: r.end, off: dates(r.off), on: dates(r.on) };
             }),
             play: days(m.play),
-            gender: m.gender === 'f' || m.gender === 'm' ? m.gender : ''
+            gender: m.gender === 'f' || m.gender === 'm' ? m.gender : '',
+            off: (Array.isArray(m.off) ? m.off : []).filter(function (o) { return o && left(o.to) && typeof o.from === 'string' && o.from <= o.to; })
+                .map(function (o) { return { from: o.from, to: o.to }; })
         };
     }
+
+    // ── 그날만 다른 일정(휴가·휴강·명절) ──
+    window.placeDate = function (d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); };
+    // 오늘부터 7일 [{ day: '수', date: '2026-12-30' }]
+    window.placeWeek = function (now) {
+        var t = now || new Date();
+        return window.PLACE_DAYS.map(function (x, i) {
+            var d = new Date(t.getFullYear(), t.getMonth(), t.getDate() + i);
+            return { day: window.PLACE_DAYS[(d.getDay() + 6) % 7], date: window.placeDate(d) };
+        });
+    };
+    function has(list, x) { return !!list && list.indexOf(x) !== -1; }
+    function freeOn(me, date) { return (me.off || []).some(function (o) { return o.from <= date && date <= o.to; }); }
+    window.placeRowOn = function (me, row, date) { return !has(row.off, date) && (!freeOn(me, date) || has(row.on, date)); };
+    // 그날만 빼거나 다시 넣는다
+    window.flipPlaceRow = function (me, row, date) {
+        var add = window.placeRowOn(me, row, date) ? 'off' : 'on';
+        ['off', 'on'].forEach(function (k) { row[k] = (row[k] || []).filter(function (d) { return d !== date; }); });
+        if (window.placeRowOn(me, row, date) !== (add === 'on')) row[add].push(date);
+    };
+    // 앞으로 7일의 내 일정: 비는 날을 요일에서 뺀 사본. 아래 계산은 요일만 보면 된다
+    window.placeMeNow = function (me, now) {
+        var week = window.placeWeek(now);
+        return Object.assign({}, me, {
+            rows: me.rows.map(function (r) {
+                return Object.assign({}, r, { days: week.filter(function (w) {
+                    return has(r.days, w.day) && window.placeRowOn(me, r, w.date);
+                }).map(function (w) { return w.day; }) });
+            })
+        });
+    };
+    // 추천할 날: 운동할 요일이거나, 있던 일정이 비어 시간이 난 날
+    window.placePlayOn = function (me, w) {
+        return has(me.play, w.day) || me.rows.some(function (r) { return has(r.days, w.day) && !window.placeRowOn(me, r, w.date); });
+    };
     window.savePlaces = function (d) {
         try { localStorage.setItem(KEY, JSON.stringify(d)); return true; } catch (e) { return false; }
     };

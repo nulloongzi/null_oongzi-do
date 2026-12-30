@@ -1260,6 +1260,7 @@ test('내 장소: 담으면 지도에 핀과 경로, 핀을 누르면 들러 가
 });
 
 test('내 일정: 일정 줄과 운동할 요일을 정하면 요일마다 시간이 맞는 팀만. 성별·일정은 기기에만', async ({ page }) => {
+    await page.clock.setFixedTime(new Date(2027, 0, 4, 8)); // 월요일. 요일 줄은 오늘부터 7일
     await page.setViewportSize({ width: 390, height: 844 });
     await page.addInitScript(() => window.localStorage.setItem('nulloong_places', JSON.stringify({
         list: [{ name: '집', addr: '', lat: 37.4843, lng: 126.9296 }, { name: '회사', addr: '', lat: 37.4979, lng: 127.0276 }], mode: 'transit', minutes: 60
@@ -1301,7 +1302,10 @@ test('내 일정: 일정 줄과 운동할 요일을 정하면 요일마다 시�
 
     const days = page.locator('#plDays button');
     await expect(page.locator('#plTime')).toBeHidden();
-    await expect(days.nth(1)).toBeDisabled(); // 운동할 요일만
+    await expect(days).toContainText(['1/4', '1/5', '1/6', '1/7', '1/8', '1/9', '1/10']);
+    await expect(days.nth(1)).toHaveClass(/rest/); // 운동할 요일만 곳의 수가 있다
+    await expect(days.nth(1).locator('span')).toHaveCount(1);
+    const count = (i) => days.nth(i).locator('span').nth(1);
     await days.nth(0).click();
     await expect(page.locator('.rt-name')).toHaveText(['저녁팀', '늦는팀']);
     await expect(page.locator('.rt-min').nth(1)).toHaveClass(/late/);
@@ -1330,7 +1334,28 @@ test('내 일정: 일정 줄과 운동할 요일을 정하면 요일마다 시�
     expect(out).not.toMatch(/gender|rows|play|17:00/);
     await page.evaluate(() => { document.getElementById('rtClose').click(); window.openPlaces(); });
     await expect(page.locator('#weekOverlay')).toBeHidden();
-    await expect(days.nth(0)).toBeEnabled();
+    await expect(count(0)).toHaveText('2');
+    // 그날만 일정을 빼면(휴가·휴강) 낮에도 갈 수 있고, 다시 누르면 돌아온다. 다른 날은 그대로
+    await days.nth(0).click();
+    const busy = page.locator('.wk-busy');
+    await busy.click();
+    await expect(page.locator('.rt-name')).toHaveCount(3);
+    await expect(busy).toHaveAttribute('aria-pressed', 'false');
+    await expect(count(2)).toHaveText('1');
+    await busy.click();
+    await expect(page.locator('.rt-name')).toHaveCount(2);
+    // 여러 날을 한 번에 비운다. 쉬게 된 화요일도 추천하는 날이 된다
+    await page.locator('#plWeek').click();
+    await page.locator('#wkOffAdd').click();
+    await page.locator('#wkOff input').nth(1).fill('2027-01-05');
+    await page.locator('#wkSave').click();
+    await expect(count(0)).toHaveText('3');
+    await expect(count(1)).toHaveText('0');
+    await busy.click(); // 비는 날에도 하루만 도로 넣을 수 있다
+    await expect(count(0)).toHaveText('2');
+    await page.locator('#plWeek').click();
+    await page.locator('#wkOff .wk-del').click();
+    await page.locator('#wkSave').click();
     // 새 장소를 담으러 갔다가 다른 장소(집)를 지워도, 고치던 줄은 회사를 그대로 가리킨다
     await page.locator('#plWeek').click();
     const spot = page.locator('#wkRows select').first();
@@ -1348,6 +1373,7 @@ test('내 일정: 일정 줄과 운동할 요일을 정하면 요일마다 시�
 });
 
 test('식단표: 내 일정·담은 팀·추천이 함께 보이고, 추천을 눌러 담고 돌아오면 담은 칸이 된다', async ({ page }) => {
+    await page.clock.setFixedTime(new Date(2027, 0, 4, 8)); // 월요일
     await page.setViewportSize({ width: 390, height: 844 });
     // 나가는 요청을 모두 모은다(주소와 본문). 내 일정·성별·장소 이름은 어디에도 없어야 한다
     const sent = [];
@@ -1356,7 +1382,7 @@ test('식단표: 내 일정·담은 팀·추천이 함께 보이고, 추천을 �
         if (window.localStorage.getItem('nulloong_places')) return;
         window.localStorage.setItem('nulloong_places', JSON.stringify({
             list: [{ name: '집', addr: '', lat: 37.4843, lng: 126.9296 }, { name: '비밀회사', addr: '비밀주소', lat: 37.4979, lng: 127.0276 }], mode: 'transit', minutes: 60,
-            me: { rows: [{ place: 1, days: ['월', '화', '수', '목', '금'], start: '09:00', end: '17:00' }], play: ['월', '수'], gender: 'm' }
+            me: { rows: [{ place: 1, days: ['월', '화', '수', '목', '금'], start: '09:00', end: '17:00' }], play: ['월', '수'], gender: 'm', off: [{ from: '2027-01-08', to: '2027-01-08' }] }
         }));
         window.localStorage.setItem('nulloong_custom_teams', JSON.stringify({
             custom_1: { id: 'custom_1', name: '개인운동', schedule: '수 19:00~21:00', isCustom: true }
@@ -1380,7 +1406,8 @@ test('식단표: 내 일정·담은 팀·추천이 함께 보이고, 추천을 �
     });
     await page.locator('#fabLunchbox').click();
     await page.locator('#dietToggleBtn').click();
-    await expect(page.locator('.diet-mine')).toHaveCount(5);
+    await expect(page.locator('.diet-mine')).toHaveCount(4); // 금요일은 휴가
+    await expect(page.locator('.diet-day-col.header').first()).toContainText('1/4');
     await expect(page.locator('.diet-event')).toHaveCount(3); // 직접 추가한 운동, 하루 두 타임 모두
     const cell = page.locator('.diet-cell');
     await expect(cell).toHaveText(['2']); // 월요일 저녁. 수요일 저녁은 직접 추가한 운동이 있어 권하지 않는다
@@ -1411,11 +1438,11 @@ test('식단표: 내 일정·담은 팀·추천이 함께 보이고, 추천을 �
     await expect(page.locator('#lunchboxOverlay')).toBeHidden();
     await page.locator('#wkRows .wk-day').last().click(); // 일요일도
     await page.locator('#wkSave').click();
-    await expect(page.locator('.diet-mine')).toHaveCount(6);
+    await expect(page.locator('.diet-mine')).toHaveCount(5);
     await expect(page.locator('#routePanel')).toBeHidden();
     await page.locator('.diet-mine').first().click();
     await page.goBack();
-    await expect(page.locator('.diet-mine')).toHaveCount(6);
+    await expect(page.locator('.diet-mine')).toHaveCount(5);
     expect(await page.evaluate(() => JSON.parse(window.localStorage.getItem('nulloong_bookmarks'))[0])).toBe('custom_1'); // 직접 추가한 것은 도시락에 그대로
     await page.goBack();
     await expect(page.locator('#lunchboxOverlay')).toBeHidden();
@@ -1423,5 +1450,5 @@ test('식단표: 내 일정·담은 팀·추천이 함께 보이고, 추천을 �
     const out = await page.evaluate(() => window.__out);
     expect(out.map((o) => o[0])).toEqual(expect.arrayContaining(['diet_day', 'places_find', 'placeRoute', 'private']));
     expect(Object.keys(out.find((o) => o[0] === 'private')[1]).sort()).toEqual(['bookmarks', 'customTeams']);
-    expect(JSON.stringify(out) + sent.join('\n')).not.toMatch(/비밀|gender|"rows"|"play"|09:00/);
+    expect(JSON.stringify(out) + sent.join('\n')).not.toMatch(/비밀|gender|"rows"|"play"|"off"|2027-01-08|09:00/);
 });

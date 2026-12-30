@@ -2,6 +2,7 @@
 //   · 위쪽 줄(#routeTop): 출발 ⇄ 도착, 장소 고치기 / 아래 시트(#routePanel): 이동수단, 시간·요일, 갈 수 있는 곳 카드
 //   · 지도: 들를 곳은 갈색 핀(고른 곳만 진하게). 핀이나 카드를 고르면 그곳을 들러 가는 길로 경로가 바뀐다(places-map.js)
 //   · 내 일정(places-week.js)을 정했으면 시간·요일 칩 대신 운동할 요일 줄이 나오고, 출발지와 시각은 일정이 정한다.
+//     요일은 오늘부터 7일이고, 고른 날의 일정을 누르면 그날만 빠진다(휴가·휴강·명절).
 //     카드에는 나서는 시각 → 도착 → 운동 → 돌아온 시각을 한 줄로 그린다
 //   · 장소 더하기·고치기·지우기는 places-pick.js. 담은 곳이 없으면 그 창부터 연다
 // 검색 창(돋보기)의 '내 장소에서 찾기'로 연다. 계산과 저장은 places.js.
@@ -50,6 +51,8 @@
         if (!window.savePlaces(data)) window.showToast(window.t('pl_save_fail'));
     }
     function planned() { return !!(data.me && data.me.play.length); }
+    function week() { return window.placeWeek(); }
+    function open(d) { return week().some(function (w) { return w.day === d && window.placePlayOn(data.me, w); }); }
     function late(it) { return !!it.trip && it.trip.spare < 0; }
     function span(min) { // 95 → 1시간 35분
         var h = Math.floor(min / 60), m = min % 60;
@@ -89,19 +92,21 @@
         }).concat(more));
         $('plDays').hidden = !planned();
         $('plTime').hidden = $('plDay').hidden = planned();
+        $('plBusy').hidden = !planned();
         if (planned()) {
-            fill($('plDays'), DAYS.map(function (d) {
-                var mine = data.me.play.indexOf(d) !== -1;
-                var b = button('wk-day', window.i18nDay(d), function () {
+            fill($('plDays'), week().map(function (w) {
+                var d = w.day, mine = window.placePlayOn(data.me, w);
+                var b = button('wk-day' + (mine ? '' : ' rest'), window.i18nDay(d), function () {
                     day = d;
                     $('plList').scrollLeft = 0;
                     changed();
                 });
                 b.setAttribute('aria-pressed', d === day ? 'true' : 'false');
-                b.disabled = !mine;
-                if (mine) b.appendChild(el('span', '', d === day ? found.fits : findOn(d).fits)); // 그날 갈 수 있는 곳 수
+                b.appendChild(el('span', 'wk-date', +w.date.slice(5, 7) + '/' + +w.date.slice(8)));
+                if (mine || d === day) b.appendChild(el('span', '', window.tf('wk_n', { n: d === day ? found.fits : findOn(d).fits }))); // 그날 갈 수 있는 곳 수
                 return b;
             }));
+            renderBusy();
             return;
         }
         options($('plTime'), window.PLACE_TIMES.map(function (n) {
@@ -109,6 +114,24 @@
         }), data.minutes);
         options($('plDay'), [['', window.t('pl_any_day')]].concat(DAYS.map(function (d) { return [d, window.i18nDay(d)]; })), day);
         $('plDay').classList.toggle('selected', !!day);
+    }
+
+    // 고른 날의 내 일정. 누르면 그날만 빠지고, 다시 누르면 돌아온다
+    function renderBusy() {
+        var w = week().filter(function (x) { return x.day === day; })[0];
+        fill($('plBusy'), data.me.rows.filter(function (r) { return r.days.indexOf(day) !== -1; }).map(function (r) {
+            var on = window.placeRowOn(data.me, r, w.date), name = data.list[r.place] ? data.list[r.place].name : '';
+            var b = button('wk-busy', null, function () {
+                window.flipPlaceRow(data.me, r, w.date);
+                changed();
+            });
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+            b.setAttribute('aria-label', [name, r.start + '~' + r.end, window.t(on ? 'wk_skip' : 'wk_back')].filter(Boolean).join(' '));
+            b.appendChild(window.placeIcon(name));
+            b.appendChild(el('s', '', r.start + '~' + r.end));
+            b.appendChild(el('span', '', on ? '×' : '↺'));
+            return b;
+        }));
     }
 
     // 일정으로 찾은 곳은 빈 시간마다 출발·도착이 다르다
@@ -212,12 +235,12 @@
     // ── 찾기와 경로 ──
     function findOn(d) {
         return window.findForDay(window.clubs, window.pickupGames, {
-            list: data.list, me: data.me, day: d, mode: data.mode, parse: window.parseScheduleSlots
+            list: data.list, me: window.placeMeNow(data.me), day: d, mode: data.mode, parse: window.parseScheduleSlots
         });
     }
     function find() {
         if (planned()) {
-            if (data.me.play.indexOf(day) === -1) day = nextPlayDay();
+            if (!day) day = nextPlayDay();
             found = findOn(day);
             return;
         }
@@ -225,11 +248,8 @@
             from: data.list[from], to: data.list[to], mode: data.mode, minutes: data.minutes, day: day
         });
     }
-    // 오늘부터 세어 가장 가까운 운동할 요일
-    function nextPlayDay() {
-        var today = (new Date().getDay() + 6) % 7;
-        for (var i = 0; i < 7; i++) if (data.me.play.indexOf(DAYS[(today + i) % 7]) !== -1) return DAYS[(today + i) % 7];
-    }
+    // 오늘부터 세어 가장 가까운 운동할 날
+    function nextPlayDay() { return week().filter(function (w) { return open(w.day); })[0].day; }
     function fit(route) {
         var points = [data.list[from], data.list[to]].filter(Boolean);
         if (route) {
@@ -309,7 +329,7 @@
     // 위쪽 줄의 출발·도착을 고른 곳(없으면 맨 앞에 놓인 곳)의 빈 시간에 맞춘다
     function setEnds() {
         if (!planned()) return;
-        var gaps = window.placeGaps(data.list, data.me.rows, day);
+        var gaps = window.placeGaps(data.list, window.placeMeNow(data.me).rows, day);
         var e = ends(chosen || found.items[0] || { gap: gaps[gaps.length - 1] });
         from = e.from; to = e.to;
     }
@@ -398,7 +418,7 @@
             },
             done: function () {
                 chosen = null;
-                if (!planned()) day = '';
+                if (!planned() || !open(day)) day = '';
                 changed();
             }
         });
