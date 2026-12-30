@@ -77,6 +77,32 @@ describe('내 일정', () => {
     const names = (r) => plain(r.items.map((i) => i.doc.id));
     const WORK = [row(1, '월화수목금', '09:00', '17:00')];
 
+    test('그날만 다른 일정: 오늘부터 7일 · 하루 빼기 · 여러 날 비우기 · 비는 날에 하루 넣기 · 지난 날짜는 버린다', () => {
+        const now = new Date(2026, 11, 30, 23, 50); // 수요일
+        const week = plain(W.placeWeek(now));
+        assert.deepStrictEqual([week[0], week[2], week[6]], [{ day: '수', date: '2026-12-30' }, { day: '금', date: '2027-01-01' }, { day: '화', date: '2027-01-05' }]);
+        const me = { rows: [...WORK, row(2, '금', '18:00', '22:00')].map((r) => ({ ...r })), play: ['월'], gender: '', off: [] };
+        const days = () => plain(W.placeMeNow(me, now).rows.map((r) => r.days.join('')));
+        assert.deepStrictEqual(days(), ['수목금월화', '금']);
+        W.flipPlaceRow(me, me.rows[0], '2027-01-01'); // 회사만 쉬고 알바는 간다
+        assert.deepStrictEqual(days(), ['수목월화', '금']);
+        assert.deepStrictEqual(week.filter((w) => W.placePlayOn(me, w)).map((w) => w.day), ['금', '월']);
+        W.flipPlaceRow(me, me.rows[0], '2027-01-01');
+        assert.deepStrictEqual(days(), ['수목금월화', '금']);
+        me.off = [{ from: '2026-12-31', to: '2027-01-04' }];
+        assert.deepStrictEqual(days(), ['수화', '']);
+        W.flipPlaceRow(me, me.rows[0], '2027-01-04');
+        assert.deepStrictEqual(days(), ['수월화', '']);
+        W.flipPlaceRow(me, me.rows[0], '2027-01-04');
+        assert.deepStrictEqual([days(), plain(me.rows[0].off), plain(me.rows[0].on)], [['수화', ''], [], []]);
+        assert.deepStrictEqual(me.rows[0].days.length, 5); // 매주 일정은 그대로
+
+        const old = '2020-01-01', far = '2999-01-01';
+        W.savePlaces({ list: [], me: { rows: [{ days: ['월'], start: '09:00', end: '17:00', off: [old, far, 3], on: 'x' }], off: [{ from: old, to: old }, { from: old, to: far }, { from: far, to: old }, null] } });
+        const got = plain(W.loadPlaces().me);
+        assert.deepStrictEqual([got.rows[0].off, got.rows[0].on, got.off], [[far], [], [{ from: old, to: far }]]);
+    });
+
     test('빈 시간: 회사원 · 일정 없는 날 · 수업과 알바 사이 · 장소 없는 일정 · 자정을 넘긴 일정', () => {
         assert.deepStrictEqual(gaps(WORK, '월'), [{ from: 0, to: 1, leave: null, until: 540 }, { from: 1, to: 0, leave: 1020, until: null }]);
         assert.deepStrictEqual(gaps(WORK, '토'), [{ from: 0, to: 0, leave: null, until: null }]);
@@ -131,7 +157,7 @@ describe('내 일정', () => {
     });
     test('저장: 이상한 줄은 버리고 요일은 순서대로', () => {
         W.savePlaces({ list: [], me: { rows: [{ place: 'x', days: ['수', '월', '?'], start: '09:00', end: '17:00' }, { start: '25:00', end: '1' }, null], play: ['일', '월'], gender: 'z' } });
-        assert.deepStrictEqual(plain(W.loadPlaces().me), { rows: [{ place: -1, days: ['월', '수'], start: '09:00', end: '17:00' }], play: ['월', '일'], gender: '' });
+        assert.deepStrictEqual(plain(W.loadPlaces().me), { rows: [{ place: -1, days: ['월', '수'], start: '09:00', end: '17:00', off: [], on: [] }], play: ['월', '일'], gender: '', off: [] });
         delete store.nulloong_places;
     });
 });

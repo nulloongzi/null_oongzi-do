@@ -1,4 +1,4 @@
-// places-week.js — 내 일정(#weekOverlay): 일정 줄(장소 + 요일들 + 시작~끝), 운동할 요일, 성별.
+// places-week.js — 내 일정(#weekOverlay): 일정 줄(장소 + 요일들 + 시작~끝), 운동할 요일, 일정이 비는 날(휴가·명절·방학), 성별.
 // 회사·수업·알바·학원처럼 종류를 묻지 않고 같은 줄로 받는다. 줄이 여럿이면 하루에 여러 덩어리도 담긴다.
 // 정한 것은 장소와 같이 기기에만 둔다(places.js savePlaces). 빈 시간·도착 계산은 places.js, 결과는 places-ui.js.
 // Depends on: places.js, places-pick.js(placeIcon), i18n.js, back-nav.js
@@ -84,6 +84,26 @@
         li.appendChild(box);
         return li;
     }
+    function dateInput(label, value, onChange) {
+        var i = el('input');
+        i.type = 'date';
+        i.required = true; // 지우기 단추를 없앤다
+        i.min = window.placeWeek()[0].date;
+        i.value = value;
+        i.setAttribute('aria-label', label);
+        i.addEventListener('change', function () { if (i.value) onChange(i.value); render(); });
+        return i;
+    }
+    function offView(o, n) {
+        var li = el('li', 'wk-off');
+        li.appendChild(dateInput(window.t('wk_start'), o.from, function (v) { o.from = v; if (o.to < v) o.to = v; }));
+        li.appendChild(document.createTextNode('~'));
+        li.appendChild(dateInput(window.t('wk_end'), o.to, function (v) { o.to = v; if (o.from > v) o.from = v; }));
+        var del = button('wk-del', '×', function () { draft.off.splice(n, 1); render(); });
+        del.setAttribute('aria-label', window.t('wk_off_del'));
+        li.appendChild(del);
+        return li;
+    }
     function render() {
         fill($('wkRows'), draft.rows.map(rowView));
         fill($('wkPlay'), DAYS.map(function (d) {
@@ -93,6 +113,7 @@
             b.appendChild(n);
             return b;
         }));
+        fill($('wkOff'), draft.off.map(offView));
         fill($('wkGender'), ['f', 'm'].map(function (g) {
             return toggle('chip' + (draft.gender === g ? ' selected' : ''), window.t('wk_' + g), draft.gender === g, function () {
                 draft.gender = draft.gender === g ? '' : g; // 다시 누르면 안 고른 것으로
@@ -109,7 +130,7 @@
     }
     function hide() {
         $('weekOverlay').style.display = 'none';
-        if (!data.me) { data.me = { rows: [], play: [], gender: '' }; on.save(); }
+        if (!data.me) { data.me = { rows: [], play: [], gender: '', off: [] }; on.save(); }
     }
     // 뒤로가기로 닫힐 때는 히스토리가 자리 잡은 다음에 돌아갈 창을 연다
     function hideByBack() {
@@ -142,7 +163,7 @@
     window.editPlaceWeek = function (d, h) {
         data = d; on = h;
         $('wkSave').textContent = window.t(h.label);
-        draft = data.me ? JSON.parse(JSON.stringify(data.me)) : { rows: firstRows(), play: [], gender: '' };
+        draft = data.me ? JSON.parse(JSON.stringify(data.me)) : { rows: firstRows(), play: [], gender: '', off: [] };
         if (!draft.rows.length && !draft.play.length && data.me) draft.rows = firstRows();
         show();
     };
@@ -151,12 +172,17 @@
         draft.rows.push({ place: -1, days: [], start: '09:00', end: '17:00' });
         render();
     });
+    $('wkOffAdd').addEventListener('click', function () {
+        var today = window.placeWeek()[0].date;
+        draft.off.push({ from: today, to: today });
+        render();
+    });
     $('wkClose').addEventListener('click', close);
     $('weekOverlay').addEventListener('click', function (e) { if (e.target === this) close(); });
     $('wkSave').addEventListener('click', function () {
         data.me = {
             rows: draft.rows.filter(function (r) { return r.days.length; }),
-            play: DAYS.filter(function (d) { return draft.play.indexOf(d) !== -1; }), gender: draft.gender
+            play: DAYS.filter(function (d) { return draft.play.indexOf(d) !== -1; }), gender: draft.gender, off: draft.off
         };
         if (window.backNav) window.backNav.closed('placesWeek');
         hide();

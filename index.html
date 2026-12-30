@@ -33,7 +33,7 @@
          dynamic-subset 이면 아직 안 받은 글자가 카드에 대체 폰트로 찍힌다. 규칙: docs/design-system.md §1 -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable.css">
     <!-- ?v=N: JS/CSS 수정 후 배포할 때마다 버전을 올려 캐시 무효화 (returning user 혼합버전 방지) -->
-    <link rel="stylesheet" href="css/main.css?v=56">
+    <link rel="stylesheet" href="css/main.css?v=57">
 
     <!-- Firebase compat SDK -->
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
@@ -675,6 +675,8 @@
                 <button type="button" id="wkAdd" class="wk-add" data-i18n="wk_add">+ 일정</button>
                 <div class="wk-head"><b id="wkPlayLabel" data-i18n="wk_play">운동할 요일</b></div>
                 <div id="wkPlay" class="wk-days" role="group" aria-labelledby="wkPlayLabel"></div>
+                <div class="wk-head"><b id="wkOffLabel" data-i18n="wk_off">일정 비는 날</b><button type="button" id="wkOffAdd" class="wk-add" aria-label="일정 비는 날 더하기" data-i18n-aria="wk_off_add">+</button></div>
+                <ul id="wkOff" class="pl-list" aria-labelledby="wkOffLabel"></ul>
                 <div class="wk-head"><b id="wkGenderLabel" data-i18n="wk_gender">성별</b><div id="wkGender" class="wk-chips" role="group" aria-labelledby="wkGenderLabel"></div></div>
                 <button type="button" id="wkSave" class="reg-submit-btn">지도에서 보기</button>
                 <p class="tb-sub" data-i18n="wk_private">이 기기에만 저장해요.</p>
@@ -710,6 +712,7 @@
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.5 6.5h15v13h-15zM4.5 10.5h15M8.5 4v4M15.5 4v4M9 15h6"/></svg>
             </button>
         </div>
+        <div id="plBusy" class="wk-busies" hidden></div>
         <div id="plModes" class="rt-modes"></div>
         <ul id="plList" class="rt-cards"></ul>
     </section>
@@ -737,7 +740,7 @@
     <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js"></script>
 
     <!-- App modules (순서 중요) -->
-    <script src="js/i18n.js?v=76"></script>
+    <script src="js/i18n.js?v=78"></script>
     <script src="js/data.js?v=73"></script>
     <script src="js/pickup-filter.js?v=73"></script>
     <script src="js/pickup-data.js?v=73"></script>
@@ -747,7 +750,7 @@
     <script src="js/inbox-card.js?v=73"></script>
     <script src="js/auth.js?v=76"></script>
     <script src="js/social-auth.js?v=73"></script>
-    <script src="js/lunchbox.js?v=76"></script>
+    <script src="js/lunchbox.js?v=78"></script>
     <script src="js/share.js?v=73"></script>
     <script src="js/my-card.js?v=76"></script>
     <script src="js/insta-embed.js?v=73"></script>
@@ -768,11 +771,11 @@
     <script src="js/top-bar.js?v=73"></script>
     <script src="js/top-panels.js?v=73"></script>
     <script src="js/this-week-ui.js?v=73"></script>
-    <script src="js/places.js?v=76"></script>
+    <script src="js/places.js?v=78"></script>
     <script src="js/places-map.js?v=77"></script>
     <script src="js/places-pick.js?v=76"></script>
-    <script src="js/places-week.js?v=76"></script>
-    <script src="js/places-ui.js?v=77"></script>
+    <script src="js/places-week.js?v=78"></script>
+    <script src="js/places-ui.js?v=78"></script>
     <script src="js/app.js?v=73"></script>
     <script src="js/app-banner.js?v=73"></script>
 </body>

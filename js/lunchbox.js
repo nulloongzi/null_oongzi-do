@@ -462,10 +462,12 @@ function renderCombinedSchedule() {
             });
         });
     });
-    var places = window.loadPlaces(), me = places.me;
-    var hasMine = !!me && me.rows.some(function (r) { return r.days.length; });
-    if (me) DAYS.forEach(function (day) {
-        if (me.play.indexOf(day) !== -1 && places.list.length) {
+    // 내 일정이 있으면 오늘부터 7일(비는 날은 빠진다), 없으면 늘 월~일
+    var places = window.loadPlaces(), me = places.me && window.placeMeNow(places.me), week = window.placeWeek();
+    var hasMine = !!me && places.me.rows.some(function (r) { return r.days.length; });
+    if (me) week.forEach(function (w) {
+        var day = w.day;
+        if (window.placePlayOn(places.me, w) && places.list.length) {
             var found = window.findForDay(window.clubs, window.pickupGames, {
                 list: places.list, me: me, day: day, mode: places.mode, parse: window.parseScheduleSlots
             });
@@ -500,12 +502,13 @@ function renderCombinedSchedule() {
         return true;
     }
 
-    var days = DAYS;
+    var days = hasMine ? week.map(function (w) { return w.day; }) : DAYS;
     var headerRow = document.createElement('div');
     headerRow.className = 'diet-header-row';
     headerRow.innerHTML = '<div class="diet-time-col header-corner"></div>';
-    days.forEach(function (d) {
-        headerRow.innerHTML += '<div class="diet-day-col header">' + window.i18nDay(d) + '</div>';
+    days.forEach(function (d, i) {
+        headerRow.innerHTML += '<div class="diet-day-col header">' + window.i18nDay(d) +
+            (hasMine ? '<small>' + +week[i].date.slice(5, 7) + '/' + +week[i].date.slice(8) + '</small>' : '') + '</div>';
     });
     container.appendChild(headerRow);
 
