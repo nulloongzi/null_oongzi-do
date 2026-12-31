@@ -266,7 +266,9 @@ window.openEditModal = function (club) {
         // 기본 필드 채우기
         document.getElementById('regName').value = club.name || '';
         window.setRegTargetValue(club.target || '');
-        document.getElementById('regAddress').value = club.address || '';
+        var noAddr = window.isPinPlaceholder(club.address);
+        document.getElementById('regAddress').value = noAddr ? '' : (club.address || '');
+        if (noAddr && window.selectedCoords) window.fillPinAddress('regAddress', window.selectedCoords);
         // 이미 '대략만'인 팀은 체크가 켜진 채로 열려야 한다. 꺼진 채로 열리면
         // 다른 항목만 고쳐 저장해도 정확한 위치로 되돌아간다.
         var areaEl = document.getElementById('regAreaOnly');
@@ -483,6 +485,51 @@ window.confirmLocationOnMap = function (coords, meta) {
     });
 };
 
+// 좌표로 찾은 주소 한 줄: 도로명, 없으면 지번. 카카오는 도로명 앞을 '충청남도'처럼 길게 주는데
+// 지역 필터는 '충남'으로 시작하는지를 보므로 짧은 이름으로 맞춘다.
+// 서버 functions/lib/place-search.js pinAddress 와 같은 규칙.
+window.pinAddress = function (doc) {
+    var a = doc && (doc.road_address || doc.address);
+    if (!a || !a.address_name) return '';
+    return a.region_1depth_name ? a.address_name.replace(/^\S+/, a.region_1depth_name) : a.address_name;
+};
+
+// 예전에 핀 주소를 못 읽었을 때 주소칸에 넣던 문구. 주소가 아니므로 빈칸으로 본다.
+window.isPinPlaceholder = function (address) {
+    return ['지도에서 선택된 위치', 'Location picked on map'].indexOf(String(address || '').trim()) !== -1;
+};
+
+// 핀 위치의 주소를 읽어 주소칸을 채운다. 못 읽으면 한 번 더 묻고, 그래도 안 되면 안내 문구를
+// 주소인 척 넣지 않고 직접 적어 달라고 한다. 이때 적는 주소는 핀을 지우지 않는다(addressTyped).
+window.fillPinAddress = function (inputId, coords, done) {
+    var input = document.getElementById(inputId);
+    var before = input.value;
+    function ask(retry) {
+        new kakao.maps.services.Geocoder().coord2Address(coords.lng, coords.lat, function (result, status) {
+            var St = kakao.maps.services.Status;
+            if (status !== St.OK && status !== St.ZERO_RESULT && retry) { ask(false); return; }
+            var addr = status === St.OK ? window.pinAddress(result[0]) : '';
+            // 묻는 사이 창을 닫았거나 다른 핀을 골랐으면 늦은 답은 버린다
+            var stale = window.selectedCoords !== coords || input.value !== before;
+            if (!stale && addr) input.value = addr;
+            if (done) done();
+            if (!stale && !addr) {
+                window._typedPin = coords;
+                if (window.track) window.track('registration_pin_address_fail');
+                window.fieldError(inputId, window.t('reg_pin_no_addr'));
+            }
+        });
+    }
+    ask(true);
+};
+
+// 주소칸을 직접 고치면 옛 좌표를 버리고 새 주소로 다시 찾는다. 다만 핀 주소를 못 읽어
+// 사람이 대신 적는 중이면 방금 찍은 핀을 지킨다.
+window.addressTyped = function () {
+    if (window.selectedCoords && window._typedPin === window.selectedCoords) return;
+    window.selectedCoords = null;
+};
+
 function finishMapPicker(result) {
     var resolve = window._mpResolve;
     if (window.backNav) window.backNav.closed('mapPicker');
@@ -510,13 +557,7 @@ window.confirmMapPicker = function () {
         return;
     }
 
-    var geocoder = new kakao.maps.services.Geocoder();
-    geocoder.coord2Address(coords.lng, coords.lat, function (result, status) {
-        var detailAddr = window.t('reg_map_loc');
-        if (status === kakao.maps.services.Status.OK && result[0]) {
-            detailAddr = result[0].road_address ? result[0].road_address.address_name : result[0].address.address_name;
-        }
-        document.getElementById(window._mpInput || 'regAddress').value = detailAddr;
+    window.fillPinAddress(window._mpInput || 'regAddress', coords, function () {
         finishMapPicker({ ok: true, coords: coords });
     });
 };

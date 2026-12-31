@@ -110,9 +110,6 @@ before(async () => {
     // 로컬 테스트 프로세스에는 그 주입이 없으므로 직접 세팅한다.
     process.env.NAVER_CLIENT_ID = '41TDNsngcV0J7W6ICtDj';
 
-    process.env.NAVER_MAP_CLIENT_ID = 'ncpid';
-    process.env.NAVER_MAP_CLIENT_SECRET = 'ncpsecret';
-
     providerHttp = require('../functions/lib/provider-http');
     socialAuth = require('../functions/social-auth');
     indexFns = require('../functions/index.js');
@@ -302,10 +299,18 @@ describe('naverCustomToken 핸들러', () => {
 // 이 둘은 main에 없어 전체 배포 때 삭제된 적이 있다. 소스가 여기 고정돼 있고
 // 카카오 호스트로는 fetch가 아닌 providerHttp로 나가는지까지 묶어 둔다.
 describe('geocodeAddress / nearestStation (복원된 함수)', () => {
-    test('geocodeAddress: NCP 헤더로 조회 후 좌표 반환', async () => {
+    const isAddr = (req) => req.url.includes('/search/address.json');
+    const none = { status: 200, body: '{"documents":[]}' };
+
+    test('geocodeAddress: 카카오 주소 검색으로 좌표 반환', async () => {
         reset(() => ({
             status: 200,
-            body: '{"addresses":[{"y":"37.5","x":"127.02","roadAddress":"서울시 강남구 테헤란로 1"}]}'
+            body: JSON.stringify({
+                documents: [{
+                    address_name: '서울 강남구 테헤란로 1', y: '37.5', x: '127.02',
+                    road_address: { address_name: '서울 강남구 테헤란로 1' }, address: null
+                }]
+            })
         }));
         const out = await indexFns.geocodeAddress.run({
             auth: { uid: 'u1' }, data: { address: '테헤란로 1' }
@@ -314,34 +319,51 @@ describe('geocodeAddress / nearestStation (복원된 함수)', () => {
         // 주소칸을 도로명으로 덮는다(사용자가 이름을 쳤다는 뜻이므로).
         assert.deepStrictEqual(out, {
             lat: 37.5, lng: 127.02,
-            roadAddress: '서울시 강남구 테헤란로 1',
+            roadAddress: '서울 강남구 테헤란로 1',
             source: 'address'
         });
-
         const r = received[0];
-        assert.strictEqual(r.host, 'maps.apigw.ntruss.com');
-        assert.strictEqual(r.headers['x-ncp-apigw-api-key-id'], 'ncpid');
-        assert.strictEqual(r.headers['x-ncp-apigw-api-key'], 'ncpsecret');
+        assert.strictEqual(r.host, 'dapi.kakao.com');
+        assert.strictEqual(r.headers.authorization, 'KakaoAK restkey123');
         assert.strictEqual(r.headers['accept-language'], undefined);
-        assert.match(r.url, /query=/);
+        assert.ok(isAddr(r));
     });
 
-    test('geocodeAddress: 첫 게이트웨이가 5xx면 두 번째로 폴백', async () => {
-        reset((req) => (req.headers.host === 'maps.apigw.ntruss.com'
-            ? { status: 500, body: 'boom' }
-            : { status: 200, body: '{"addresses":[{"y":"1","x":"2"}]}' }));
-        const out = await indexFns.geocodeAddress.run({
-            auth: { uid: 'u1' }, data: { address: '어딘가' }
-        });
-        assert.strictEqual(out.lat, 1);
-        assert.deepStrictEqual(received.map((r) => r.host),
-            ['maps.apigw.ntruss.com', 'naveropenapi.apigw.ntruss.com']);
+    // 실제 응답(2026-12-31, PVC 부천 핀). 도로명 앞은 '경기도'로 길게 온다.
+    const PVC = {
+        road_address: { address_name: '경기도 부천시 원미구 계남로 268', region_1depth_name: '경기' },
+        address: { address_name: '경기 부천시 원미구 중동 1074', region_1depth_name: '경기' }
+    };
+    const at = (lat, lng, auth) => indexFns.reverseGeocode.run({
+        auth: auth === undefined ? { uid: 'u1' } : auth, data: { lat, lng }
+    });
+
+    test('reverseGeocode: 핀 좌표의 도로명, 없으면 지번, 바다면 null', async () => {
+        reset(() => ({ status: 200, body: JSON.stringify({ documents: [PVC] }) }));
+        assert.deepStrictEqual(await at(37.505, 126.778), { address: '경기 부천시 원미구 계남로 268' });
+        assert.strictEqual(received[0].host, 'dapi.kakao.com');
+        assert.match(received[0].url, /coord2address\.json\?x=126\.778&y=37\.505$/);
+        reset(() => ({ status: 200, body: JSON.stringify({ documents: [{ road_address: null, address: PVC.address }] }) }));
+        assert.deepStrictEqual(await at(37.505, 126.778), { address: '경기 부천시 원미구 중동 1074' });
+        reset(() => none);
+        assert.deepStrictEqual(await at(37.2, 125.9), { address: null });
+    });
+
+    test('reverseGeocode: 키가 거절되면 못 찾음(null)이 아니라 오류. 비로그인·틀린 좌표는 거부', async () => {
+        reset(() => ({ status: 401, body: '' }));
+        await assert.rejects(at(37.5, 127), { code: 'unavailable' });
+        reset(() => none);
+        await assert.rejects(at(37.5, 127, null), { code: 'unauthenticated' });
+        for (const [a, b] of [[NaN, 127], ['37', 127], [91, 127], [37, 181]]) {
+            await assert.rejects(at(a, b), { code: 'invalid-argument' });
+        }
+        assert.strictEqual(received.length, 0);
     });
 
     // 주소로도 장소로도 못 찾은 경우. 카카오 스텁도 빈 응답이라 폴백이 헛치고
     // 내려온다. throw 가 아니라 null 이어야 호출부가 지도 피커를 연다.
     test('geocodeAddress: 결과 없으면 null (앱은 지도 피커로 폴백)', async () => {
-        reset(() => ({ status: 200, body: '{"addresses":[],"documents":[]}' }));
+        reset(() => ({ status: 200, body: '{"documents":[]}' }));
         const out = await indexFns.geocodeAddress.run({
             auth: { uid: 'u1' }, data: { address: '없는주소' }
         });
@@ -354,8 +376,8 @@ describe('geocodeAddress / nearestStation (복원된 함수)', () => {
     // 주소 지오코더는 장소 이름을 모른다 — 그런데 이 폼의 주소칸에는 체육관·학교
     // 이름이 들어오는 게 자연스럽다. 0건에서 포기하지 말고 장소 검색으로 가야 한다.
     test('geocodeAddress: 주소 0건이면 장소(키워드) 검색으로 폴백', async () => {
-        reset((req) => (req.headers.host.indexOf('ntruss') !== -1
-            ? { status: 200, body: '{"addresses":[]}' }
+        reset((req) => (isAddr(req)
+            ? none
             : {
                 status: 200,
                 body: JSON.stringify({
@@ -375,7 +397,7 @@ describe('geocodeAddress / nearestStation (복원된 함수)', () => {
         assert.ok(Math.abs(out.lat - 37.6099) < 1e-9);
 
         // 카카오 호스트로 나갔는지 + 전역 fetch 가 아니라 providerHttp 경유인지
-        const k = received.find((r) => r.host === 'dapi.kakao.com');
+        const k = received.find((r) => r.url.includes('/search/keyword.json'));
         assert.ok(k, '장소 검색이 카카오로 나가지 않았다');
         assert.match(k.headers.authorization, /^KakaoAK /);
         assert.strictEqual(k.headers['accept-language'], undefined,
@@ -388,8 +410,8 @@ describe('geocodeAddress / nearestStation (복원된 함수)', () => {
     test('geocodeAddress: 첫 질의가 0건이면 시설어를 떼고 재시도한다', async () => {
         const asked = [];
         reset((req) => {
-            if (req.headers.host.indexOf('ntruss') !== -1) {
-                return { status: 200, body: '{"addresses":[]}' };
+            if (isAddr(req)) {
+                return none;
             }
             const q = decodeURIComponent((req.url.match(/query=([^&]*)/) || [])[1] || '');
             asked.push(q);
@@ -422,8 +444,8 @@ describe('geocodeAddress / nearestStation (복원된 함수)', () => {
     // 변형을 전부 물어봐도 없으면 null 이다. 아무거나 찍어주면 잘못된 좌표가
     // 저장되고, 그건 못 찾는 것보다 나쁘다.
     test('geocodeAddress: 모든 변형이 0건이면 null', async () => {
-        reset((req) => (req.headers.host.indexOf('ntruss') !== -1
-            ? { status: 200, body: '{"addresses":[]}' }
+        reset((req) => (isAddr(req)
+            ? none
             : { status: 200, body: '{"documents":[]}' }));
         const out = await indexFns.geocodeAddress.run({
             auth: { uid: 'u1' }, data: { address: '있을 리 없는 체육관' }
@@ -431,10 +453,10 @@ describe('geocodeAddress / nearestStation (복원된 함수)', () => {
         assert.strictEqual(out.lat, null);
     });
 
-    // 네이버가 통째로 죽어도 장소 검색으로 살아남아야 한다. 전엔 여기서
+    // 주소 검색이 죽어도 장소 검색으로 살아남아야 한다. 전엔 여기서
     // unavailable 로 throw 해서 사용자는 아무것도 못 하고 막혔다.
-    test('geocodeAddress: 네이버 게이트웨이가 모두 5xx여도 장소 검색으로 산다', async () => {
-        reset((req) => (req.headers.host.indexOf('ntruss') !== -1
+    test('geocodeAddress: 주소 검색이 5xx여도 장소 검색으로 산다', async () => {
+        reset((req) => (isAddr(req)
             ? { status: 503, body: 'down' }
             : {
                 status: 200,

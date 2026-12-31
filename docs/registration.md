@@ -32,7 +32,9 @@ is_urgent, urgent_msg, metadata{created_at, updated_at, status, submitted_by}
 ## 지도 피커
 - 등록 모달을 닫고 `mapPickerOverlay`를 표시
 - 지도 중심 좌표를 `selectedCoords`에 저장
-- `coord2Address`로 역지오코딩하여 주소 필드 자동 입력
+- `fillPinAddress`가 핀 좌표로 주소를 읽어(`coord2Address`, 앱은 서버 `reverseGeocode`) 주소 필드에 넣음
+- 못 읽으면 안내 문구를 주소로 넣지 않고 칸 아래에 직접 적어 달라고 표시. 이때 적는 주소는 핀을 지우지 않음
+- 예전에 '지도에서 선택된 위치'로 저장된 팀은 수정 창을 열 때 핀으로 주소를 다시 읽음
 
 ## 관련 파일
 - `js/registration.js` - 등록 폼 및 제출 로직

@@ -16,11 +16,6 @@ var KAKAO_REFRESH_TOKEN = defineSecret("KAKAO_REFRESH_TOKEN");
 var KAKAO_REST_API_KEY = defineSecret("KAKAO_REST_API_KEY");
 var KAKAO_CLIENT_SECRET = defineSecret("KAKAO_CLIENT_SECRET");
 var APP_SECRET = defineSecret("WEBHOOK_SECRET");
-// 네이버 클라우드 플랫폼 Maps(지오코딩). 콘솔에서 해당 앱에 'Geocoding' 활성화 필요.
-//   firebase functions:secrets:set NAVER_MAP_CLIENT_ID
-//   firebase functions:secrets:set NAVER_MAP_CLIENT_SECRET
-var NAVER_MAP_CLIENT_ID = defineSecret("NAVER_MAP_CLIENT_ID");
-var NAVER_MAP_CLIENT_SECRET = defineSecret("NAVER_MAP_CLIENT_SECRET");
 
 // 순수 로직(토큰/파싱/템플릿)은 functions/lib/pure.js — 루트 node --test로 검증됨.
 var generateToken = pure.generateToken;
@@ -1640,8 +1635,9 @@ exports.cacheClubReelCovers = instaCover.cacheClubReelCovers;
 exports.cachePickupReelCovers = instaCover.cachePickupReelCovers;
 
 // ══════════════════════════════════════════════════════════
-// 주소 → 좌표 (네이버 클라우드 지오코딩). 앱 등록 폼에서 호출.
-// 시크릿은 함수에만 있고 앱에는 없다. 실패 시 앱은 지도 피커로 폴백한다.
+// 주소 → 좌표 (카카오 로컬). 앱 등록 폼에서 호출. 웹은 카카오 지도 SDK 로 같은 곳에 묻는다.
+// 키는 함수에만 있고 앱에는 없다. 실패 시 앱은 지도 피커로 폴백한다.
+// 예전엔 네이버 클라우드를 썼는데 키가 HTTP 401 로 거절돼(2026-12-31 확인) 주소가 하나도 안 잡혔다.
 //
 // 이 두 함수는 원래 main에 머지되지 않은 브랜치에서만 배포돼 있어서, main 기준으로
 // 전체 배포할 때마다 "로컬 소스에 없는 함수"로 삭제됐다. 소스를 여기로 옮겨 고정한다.
@@ -1683,9 +1679,28 @@ async function kakaoPlaceSearch(query) {
     return null;
 }
 
+var detour = require("./lib/detour");
+var placeSearchLib = require("./lib/place-search");
+
+// 카카오 로컬에 물어 documents 를 받는다. 못 받으면 unavailable(연결이 막혔으면 detour 가 서울로 넘긴다).
+// 주소·좌표는 이용자의 집일 수 있어 로그에 남기지 않는다.
+async function kakaoDocs(name, path) {
+    try {
+        var res = await providerHttp.getRetry(providerHttp.KAKAO_LOCAL_HOST, path, {
+            Authorization: "KakaoAK " + providerHttp.secretValue(KAKAO_REST_API_KEY)
+        });
+        if (!providerHttp.isOk(res.status)) throw new Error("HTTP " + res.status);
+        return providerHttp.parseJson(res.body).documents || [];
+    } catch (e) {
+        var stage = (e && e.stage) || null;
+        console.error(name + " 실패:", e && e.message, stage);
+        throw new HttpsError("unavailable", "주소를 불러오지 못했습니다.", { stage: stage });
+    }
+}
+
 exports.geocodeAddress = onCall(
-    { secrets: [NAVER_MAP_CLIENT_ID, NAVER_MAP_CLIENT_SECRET, KAKAO_REST_API_KEY] },
-    async function (request) {
+    { secrets: [KAKAO_REST_API_KEY], region: detour.REGIONS },
+    detour.withDetour("geocodeAddress", async function (request) {
         if (!request.auth) {
             throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
         }
@@ -1697,46 +1712,23 @@ exports.geocodeAddress = onCall(
             throw new HttpsError("invalid-argument", "주소가 너무 깁니다.");
         }
 
-        var keyId = providerHttp.secretValue(NAVER_MAP_CLIENT_ID);
-        var key = providerHttp.secretValue(NAVER_MAP_CLIENT_SECRET);
-        if (!keyId || !key) {
-            throw new HttpsError("failed-precondition", "지오코딩 키가 설정되지 않았습니다.");
+        var found = [];
+        try {
+            found = placeSearchLib.hits(await kakaoDocs("geocodeAddress", placeSearchLib.addressPath(address)), null);
+        } catch (e) {
+            // 연결 자체가 막혔으면 서울로 넘긴다. 답이 이상한 것뿐이면 장소 검색이라도 해 본다.
+            if (e.details && e.details.stage === "connect") throw e;
+        }
+        if (found.length) {
+            return {
+                lat: found[0].lat,
+                lng: found[0].lng,
+                roadAddress: found[0].road || found[0].jibun || address,
+                source: "address"
+            };
         }
 
-        // 구/신 게이트웨이 호스트 순서대로 시도
-        var hosts = ["maps.apigw.ntruss.com", "naveropenapi.apigw.ntruss.com"];
-        var headers = {
-            "x-ncp-apigw-api-key-id": keyId,
-            "x-ncp-apigw-api-key": key
-        };
-        var lastErr = "";
-        for (var i = 0; i < hosts.length; i++) {
-            try {
-                var path = "/map-geocode/v2/geocode?query=" + encodeURIComponent(address);
-                var res = await providerHttp.get(hosts[i], path, headers);
-                if (!providerHttp.isOk(res.status)) { lastErr = "HTTP " + res.status; continue; }
-                var data = providerHttp.parseJson(res.body);
-                var list = data && data.addresses;
-                if (list && list.length > 0) {
-                    var a = list[0];
-                    return {
-                        lat: parseFloat(a.y),
-                        lng: parseFloat(a.x),
-                        roadAddress: a.roadAddress || a.jibunAddress || address,
-                        source: "address"
-                    };
-                }
-                // 200인데 결과 0건. 여기서 포기하면 '석관중' 같은 **장소 이름**이
-                // 영영 안 잡힌다 — 체육관 이름으로 찾는 게 이 폼에선 자연스러운
-                // 입력인데도. 장소 검색으로 한 번 더 간다.
-                lastErr = "주소 결과 0건";
-                break;
-            } catch (e) {
-                lastErr = (e && e.message) || String(e);
-            }
-        }
-
-        // 폴백: 장소(키워드) 검색. 네이버가 죽어 있을 때도 여기로 내려온다.
+        // 주소가 아니라 '석관중' 같은 **장소 이름**이면 장소(키워드) 검색으로 한 번 더 간다.
         var place = await kakaoPlaceSearch(address);
         if (place) {
             return {
@@ -1749,94 +1741,36 @@ exports.geocodeAddress = onCall(
         }
 
         // 주소로도 장소로도 못 찾음. 예외가 아니라 '못 찾음'으로 돌려준다 —
-        // 호출부(앱·웹)는 이때 지도 피커를 연다.
-        console.log("지오코딩·장소검색 모두 실패:", lastErr);
+        // 호출부(앱)는 이때 지도 피커를 연다.
         return { lat: null, lng: null, roadAddress: null, source: null };
-    }
+    })
 );
 
-// 네이버 리버스 지오코딩 result 하나를 한 줄 주소 문자열로.
-// roadaddr(도로명)엔 법정동을 넣지 않는다(읍·면만 유지). addr(지번)은 동·리까지.
-function formatReverseAddress(r) {
-    var region = r.region || {};
-    var land = r.land || {};
-    function areaName(k) { return (region[k] && region[k].name) || ""; }
-    var parts = [areaName("area1"), areaName("area2")];
-    if (r.name === "roadaddr") {
-        if (/[읍면]$/.test(areaName("area3"))) parts.push(areaName("area3"));
-        parts.push(land.name || "");
-    } else {
-        parts.push(areaName("area3"), areaName("area4"));
-    }
-    var num = land.number1 || "";
-    if (num && land.number2) num += "-" + land.number2;
-    // 지번(addr)에서 land.type '2'는 산 지번 — '산 12-3'처럼 접두 (카카오 표기와 동일)
-    if (num && r.name !== "roadaddr" && land.type === "2") num = "산 " + num;
-    parts.push(num);
-    return parts.filter(Boolean).join(" ");
-}
-
 // ══════════════════════════════════════════════════════════
-// 좌표 → 주소 (네이버 클라우드 리버스 지오코딩). 앱 지도 피커 확정 시 주소칸 자동 채움.
-// 웹 등록 폼의 kakao coord2Address 대응. 결과 없거나 오류면 {address:null} → 앱은 직접 입력 유지.
+// 좌표 → 주소 (카카오 로컬). 앱 지도 피커 확정 시 주소칸 자동 채움.
+// 웹 등록 폼의 kakao coord2Address 와 같은 답을 준다. 그 자리에 주소가 없으면(바다 등) {address:null}.
 // ══════════════════════════════════════════════════════════
 exports.reverseGeocode = onCall(
-    { secrets: [NAVER_MAP_CLIENT_ID, NAVER_MAP_CLIENT_SECRET] },
-    async function (request) {
+    { secrets: [KAKAO_REST_API_KEY], region: detour.REGIONS },
+    detour.withDetour("reverseGeocode", async function (request) {
         if (!request.auth) {
             throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
         }
         var lat = request.data && request.data.lat;
         var lng = request.data && request.data.lng;
         if (typeof lat !== "number" || typeof lng !== "number"
-            || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+            || !(lat >= -90 && lat <= 90) || !(lng >= -180 && lng <= 180)) {
             throw new HttpsError("invalid-argument", "좌표가 필요합니다.");
         }
-
-        var keyId = providerHttp.secretValue(NAVER_MAP_CLIENT_ID);
-        var key = providerHttp.secretValue(NAVER_MAP_CLIENT_SECRET);
-        if (!keyId || !key) {
-            throw new HttpsError("failed-precondition", "지오코딩 키가 설정되지 않았습니다.");
-        }
-
-        // geocodeAddress와 동일하게 구/신 게이트웨이 호스트 순서대로 시도
-        var hosts = ["maps.apigw.ntruss.com", "naveropenapi.apigw.ntruss.com"];
-        var headers = {
-            "x-ncp-apigw-api-key-id": keyId,
-            "x-ncp-apigw-api-key": key
-        };
-        var lastErr = "";
-        for (var i = 0; i < hosts.length; i++) {
-            try {
-                var path = "/map-reversegeocode/v2/gc?coords="
-                    + encodeURIComponent(lng + "," + lat)
-                    + "&orders=roadaddr,addr&output=json";
-                var res = await providerHttp.get(hosts[i], path, headers);
-                if (!providerHttp.isOk(res.status)) { lastErr = "HTTP " + res.status; continue; }
-                var data = providerHttp.parseJson(res.body);
-                var results = (data && data.results) || [];
-                // roadaddr 우선(도로명), 없으면 addr(지번) — 웹 coord2Address와 같은 우선순위
-                var best = null;
-                for (var j = 0; j < results.length; j++) {
-                    if (results[j].name === "roadaddr") { best = results[j]; break; }
-                    if (!best) best = results[j];
-                }
-                if (!best) return { address: null };
-                return { address: formatReverseAddress(best) || null };
-            } catch (e) {
-                lastErr = (e && e.message) || String(e);
-            }
-        }
-        throw new HttpsError("unavailable", "리버스 지오코딩 실패: " + lastErr);
-    }
+        var docs = await kakaoDocs("reverseGeocode", placeSearchLib.coordPath(lat, lng));
+        return { address: placeSearchLib.pinAddress(docs[0]) || null };
+    })
 );
 
 // ══════════════════════════════════════════════════════════
 // '내 장소' 주소·장소 찾기(앱). 적는 동안 고를 목록을 준다: 카카오 주소 검색 + 장소 검색.
 // 웹은 카카오 지도 SDK 로 직접 찾는다. 찾은 말은 집 주소일 수 있어 로그에 남기지 않는다.
 // ══════════════════════════════════════════════════════════
-var detour = require("./lib/detour");
-var placeSearchLib = require("./lib/place-search");
 exports.searchPlaces = onCall(
     { secrets: [KAKAO_REST_API_KEY], region: detour.REGIONS },
     detour.withDetour("searchPlaces", async function (request) {

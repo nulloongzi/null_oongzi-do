@@ -1466,7 +1466,7 @@ flowchart TD
    - 웹 라벨 "주소 (필수) - 실제 체육관 주소", placeholder "예: 서울 송파구 올림픽로 424"
    - 웹 버튼: [지도에서 찾기](`reg_addr_find`)
    - 앱 버튼: [🔍 주소로 검색](`f_addr_search`) [🗺 지도에서](`f_addr_map`). 좌표가 정해지면 ✔ "위치 선택됨 (lat, lng)"(`f_loc_set`)이 표시됨
-   - 주소를 직접 고치면 좌표가 무효화됨 (웹 `oninput selectedCoords=null`, 앱 `onChanged`)
+   - 주소를 직접 고치면 좌표가 무효화됨 (웹 `addressTyped`, 앱 `onChanged`). 핀 주소를 못 읽어 대신 적는 동안은 핀을 지킴
 7. **☐ 대략적인 위치만 공개**(`reg_area_only`)
    - 설명(`reg_area_only_desc`): "지도에 정확한 핀 대신 동네 범위로 표시하고, 주소는 시·군·구까지만 보여요. 체육관 이름과 상세 주소는 저장하지 않아요. …"
    - 웹은 설명이 항상 보이고, 앱은 체크했을 때만 펼쳐짐
@@ -1536,7 +1536,7 @@ flowchart TD
   - 수정할 때 `schedule_raw`가 없으면 텍스트를 파싱해 블록으로 복원
   - 근거: 웹 `registration.js:47-108,132-153`, 앱 `widgets/schedule_editor.dart`, `models/schedule_block.dart:9-20`
 - **지도 피커**
-  - 웹: 지도 위 반투명 노랑 마커 + 하단 [이 위치로 주소 설정](`mp_confirm`) [취소]. 확정하면 역지오코딩한 주소로 칸을 채움 (실패하면 "지도에서 선택된 위치"). 폼은 숨겼다가 다시 보여줌 (`index.html:576-590`, `registration.js:441-514`)
+  - 웹: 지도 위 반투명 노랑 마커 + 하단 [이 위치로 주소 설정](`mp_confirm`) [취소]. 확정하면 역지오코딩한 주소로 칸을 채움 (실패하면 칸 아래에 "핀 위치의 주소를 찾지 못했어요. 주소를 적어 주세요"). 폼은 숨겼다가 다시 보여줌 (`index.html:576-590`, `registration.js:441-514`)
   - 앱: 전체화면 `MapPickerScreen`. AppBar "위치 선택"(`map_pick_title`), 가운데 teal 핀, 하단 버튼 "이 위치로 설정"(`map_pick_set`). 뒤로가기는 취소. 역지오코딩은 사용자가 그새 주소칸을 고치지 않았을 때만 채움 (`widgets/map_picker.dart`, `club_form_screen.dart:401-427`)
 - **칩 선택** (앱 `chip_select.dart`): `SingleChoiceChips` / `MultiChoiceChips`
   - 선택 = 노랑 + w800, 미선택 = `chipBg` + w600, Stadium 모양, 체크 표시 없음
