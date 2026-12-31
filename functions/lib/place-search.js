@@ -10,6 +10,16 @@ function cleanQuery(data) {
 function addressPath(q) { return "/v2/local/search/address.json?size=5&query=" + encodeURIComponent(q); }
 function placePath(q) { return "/v2/local/search/keyword.json?size=" + MAX + "&query=" + encodeURIComponent(q); }
 
+function coordPath(lat, lng) { return "/v2/local/geo/coord2address.json?x=" + lng + "&y=" + lat; }
+
+// 좌표로 찾은 주소 한 줄: 도로명, 없으면 지번. 카카오는 여기서만 도로명 앞을 '충청남도'처럼 길게 주는데
+// 지역 필터는 '충남'으로 시작하는지를 보므로 짧은 이름으로 맞춘다. 웹 js/registration.js pinAddress 와 같은 규칙.
+function pinAddress(doc) {
+    var a = doc && (doc.road_address || doc.address);
+    if (!a || !a.address_name) return "";
+    return a.region_1depth_name ? a.address_name.replace(/^\S+/, a.region_1depth_name) : a.address_name;
+}
+
 // 주소 검색이 먼저, 장소 이름이 다음. 같은 이름·같은 주소는 한 번만
 function hits(addrs, places) {
     var seen = new Set();
@@ -29,4 +39,4 @@ function hits(addrs, places) {
     }).slice(0, MAX);
 }
 
-module.exports = { cleanQuery: cleanQuery, addressPath: addressPath, placePath: placePath, hits: hits };
+module.exports = { cleanQuery: cleanQuery, addressPath: addressPath, placePath: placePath, coordPath: coordPath, pinAddress: pinAddress, hits: hits };

@@ -99,7 +99,8 @@
         document.getElementById('pkSubmitBtn').innerText = window.t('pk_save_submit');
         setVal('pkTitle', spot.title);
         setVal('pkVenue', spot.venue_name);
-        setVal('pkAddress', spot.address);
+        var noAddr = window.isPinPlaceholder(spot.address);
+        setVal('pkAddress', noAddr ? '' : spot.address);
         setVal('pkSchedule', spot.schedule_text);
         setVal('pkThisWeek', spot.this_week);
         setVal('pkFee', spot.fee_info);
@@ -126,6 +127,7 @@
             (spot.coordinates && spot.coordinates.lat != null && spot.coordinates.lng != null)
                 ? { lat: spot.coordinates.lat, lng: spot.coordinates.lng }
                 : null;
+        if (noAddr && window.selectedCoords) window.fillPinAddress('pkAddress', window.selectedCoords);
 
         // 구조화 일정 복원: 같은 (시작~종료) 시간대끼리 묶어 한 블록에 여러 요일 칩으로 (동호회 편집과 동일)
         var sc = document.getElementById('pkScheduleContainer');

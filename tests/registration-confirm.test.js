@@ -18,7 +18,7 @@ const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'registration.js'),
 // Map picker 섹션만 떼어 낸다 — 나머지는 DOM/Firebase 에 깊이 얽혀 있다.
 const section = src.slice(src.indexOf('// ── Map picker ──'), src.indexOf('// ── Submit registration ──'));
 
-let els, sandbox, mapCenter, mapLevel, coord2AddressResult;
+let els, sandbox, mapCenter, mapLevel, coord2AddressResult, statuses, errors;
 
 function makeEl() { return { style: {}, value: '', textContent: '' }; }
 
@@ -32,8 +32,12 @@ beforeEach(() => {
     mapLevel = 8;
     coord2AddressResult = [{ road_address: { address_name: '서울 광진구 아차산로 452' } }];
 
+    statuses = []; // 비면 OK
+    errors = [];
+
     sandbox = {
         window: {
+            fieldError: (id, msg) => errors.push([id, msg]),
             t: (k) => k,
             tf: (k, p) => k + ':' + JSON.stringify(p),
             map: {
@@ -48,9 +52,12 @@ beforeEach(() => {
             maps: {
                 LatLng: function (lat, lng) { this.lat = lat; this.lng = lng; },
                 services: {
-                    Status: { OK: 'OK' },
+                    Status: { OK: 'OK', ZERO_RESULT: 'ZERO_RESULT', ERROR: 'ERROR' },
                     Geocoder: function () {
-                        this.coord2Address = (lng, lat, cb) => cb(coord2AddressResult, 'OK');
+                        this.coord2Address = (lng, lat, cb) => {
+                            const st = statuses.length ? statuses.shift() : 'OK';
+                            cb(st === 'OK' ? coord2AddressResult : [], st);
+                        };
                     }
                 }
             }
@@ -150,5 +157,59 @@ describe('확인 모드는 주소칸을 건드리지 않는다', () => {
         assert.strictEqual(els.mpConfirmPanel.style.display, 'none');
         w().confirmMapPicker();
         assert.strictEqual(els.regAddress.value, '서울 광진구 아차산로 452');
+    });
+});
+
+// 2026-12-31: PVC 부천의 주소가 '지도에서 선택된 위치'로 저장돼 목록에 '지도에서 선택된'으로 떴다.
+describe('핀 위치의 주소', () => {
+    const pick = () => { w().startMapPicker(); w().confirmMapPicker(); };
+
+    test('도로명 앞의 긴 시·도 이름은 필터가 보는 짧은 이름으로', () => {
+        coord2AddressResult = [{ road_address: { address_name: '충청남도 천안시 동남구 만남로 1', region_1depth_name: '충남' } }];
+        pick();
+        assert.strictEqual(els.regAddress.value, '충남 천안시 동남구 만남로 1');
+    });
+
+    test('한 번 실패하면 다시 묻는다', () => {
+        statuses = ['ERROR', 'OK'];
+        pick();
+        assert.strictEqual(els.regAddress.value, '서울 광진구 아차산로 452');
+        assert.deepStrictEqual(errors, []);
+    });
+
+    test('못 찾으면 문구를 주소로 넣지 않고 그 칸에 알린다. 이때 적는 주소는 핀을 지우지 않는다', () => {
+        statuses = ['ERROR', 'ERROR'];
+        pick();
+        assert.strictEqual(els.regAddress.value, '');
+        assert.deepStrictEqual(errors, [['regAddress', 'reg_pin_no_addr']]);
+        assert.strictEqual(els.regModalOverlay.style.display, 'flex');
+        w().addressTyped();
+        assert.deepStrictEqual(plain(w().selectedCoords), { lat: 37.5, lng: 127.0 });
+    });
+
+    test('주소가 잡힌 뒤 직접 고치면 전처럼 좌표를 버린다', () => {
+        pick();
+        w().addressTyped();
+        assert.strictEqual(w().selectedCoords, null);
+    });
+
+    test('늦게 온 답은 그 사이 바뀐 핀이나 글자를 덮지 않는다', () => {
+        const coords = { lat: 37.5, lng: 127.0 };
+        w().selectedCoords = { lat: 35, lng: 128 };
+        w().fillPinAddress('regAddress', coords);
+        assert.strictEqual(els.regAddress.value, '');
+        assert.deepStrictEqual(errors, []);
+    });
+
+    test('예전 문구는 빈칸으로 본다', () => {
+        assert.ok(w().isPinPlaceholder('지도에서 선택된 위치') && w().isPinPlaceholder(' Location picked on map '));
+        assert.ok(!w().isPinPlaceholder('서울 광진구') && !w().isPinPlaceholder(null));
+    });
+
+    test('서버와 같은 규칙으로 읽는다', () => {
+        const server = require('../functions/lib/place-search.js');
+        [coord2AddressResult[0], { road_address: null, address: { address_name: '대구 서구 비산동 405-1', region_1depth_name: '대구' } },
+            { road_address: { address_name: '세종특별자치시 한누리대로 1', region_1depth_name: '세종특별자치시' } }, {}, null]
+            .forEach((d) => assert.strictEqual(w().pinAddress(d), server.pinAddress(d)));
     });
 });

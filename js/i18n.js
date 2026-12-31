@@ -255,6 +255,7 @@
         reg_no_edit_perm: { ko: '올린 사람이나 관리자만 고칠 수 있어요', en: 'Only the person who posted it or an admin can edit this.' },
         reg_owner_hint: { ko: '현재 소유자: {nick} (비우면 변경 안 됨)', en: 'Current owner: {nick} (leave blank to keep)' },
         reg_owner_none: { ko: '소유자 없음 (레거시) · 이메일 입력하여 지정', en: 'No owner (legacy) · enter an email to assign' },
+        reg_pin_no_addr: { ko: '핀 위치의 주소를 찾지 못했어요. 주소를 적어 주세요', en: "Couldn't find an address for this pin. Please type it in." },
         reg_map_loc: { ko: '지도에서 선택된 위치', en: 'Location picked on map' },
         reg_login_required: { ko: '로그인하면 팀을 등록할 수 있어요', en: 'Log in to register a team.' },
         reg_name_max: { ko: '팀 이름은 60자까지 쓸 수 있어요', en: 'Team names can be up to 60 characters.' },
